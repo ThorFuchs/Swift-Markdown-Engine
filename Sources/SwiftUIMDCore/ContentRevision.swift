@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import Foundation
 import SwiftGFM
+#if canImport(CryptoKit)
+import CryptoKit
+#endif
 
 /// NR10.5 R2a: portable SHA-256 (FIPS 180-4) for content-derived revisions.
 /// Core has no crypto dependency and stays portable to Linux; this is an
@@ -17,15 +20,29 @@ package enum SHA256Digest {
         0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
     ]
 
+    /// Performance review P1-4: Apple platforms use CryptoKit's hardware-
+    /// accelerated SHA-256 (identical digests); the portable implementation
+    /// below serves Linux and the test of their agreement.
     package static func hash(_ message: [UInt8]) -> [UInt8] {
+        #if canImport(CryptoKit)
+        return Array(SHA256.hash(data: message))
+        #else
+        return portableHash(message)
+        #endif
+    }
+
+    package static func portableHash(_ message: [UInt8]) -> [UInt8] {
         var h: [UInt32] = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
                            0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]
-        var data = message
         let bitLength = UInt64(message.count) &* 8
-        data.append(0x80)
-        while data.count % 64 != 56 { data.append(0) }
-        for shift in stride(from: 56, through: 0, by: -8) {
-            data.append(UInt8(truncatingIfNeeded: bitLength >> UInt64(shift)))
+        let padded = (message.count + 9 + 63) / 64 * 64
+        var data = [UInt8](repeating: 0, count: padded)
+        data.replaceSubrange(0..<message.count, with: message)
+        data.withUnsafeMutableBufferPointer { buffer in
+            buffer[message.count] = 0x80
+            for index in 0..<8 {
+                buffer[padded - 1 - index] = UInt8(truncatingIfNeeded: bitLength >> UInt64(index * 8))
+            }
         }
         var w = [UInt32](repeating: 0, count: 64)
         for chunk in stride(from: 0, to: data.count, by: 64) {

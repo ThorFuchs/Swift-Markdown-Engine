@@ -141,7 +141,7 @@ package final class MarkdownEngineHost {
 
     private var instances: [String: Instance] = [:]
     private var leases: [String: Int] = [:]
-    private var cache: [(key: Key, art: NativeRichPDF)] = []
+    private var cache = LRUMap<Key, NativeRichPDF>()
     private var cachedBytes = 0
     private var inFlight: [Key: Task<NativeRichPDF, any Error>] = [:]
 
@@ -205,34 +205,28 @@ package final class MarkdownEngineHost {
     /// suspending, so a presentation binds it in the update that shows it.
     package func cachedArtwork(_ request: RichArtifactRequest, identity: String) -> NativeRichPDF? {
         let key = Key(identity: identity, request: request)
-        guard let index = cache.firstIndex(where: { $0.key == key }) else { return nil }
-        let entry = cache.remove(at: index)
-        cache.append(entry)
+        guard let art = cache.value(for: key) else { return nil }
         cacheHits += 1
-        return entry.art
+        return art
     }
 
     /// P0-4: highlight runs per code block, keyed by annotation engine (or
     /// provider) identity, language and exact source bytes; shared by every
     /// view and revision.
     private struct CodeKey: Hashable { let identity: String; let language: String; let source: [UInt8] }
-    private var codeRuns: [(key: CodeKey, runs: [PreparedCodeRun])] = []
+    private var codeRuns = LRUMap<CodeKey, [PreparedCodeRun]>()
     package static let maximumCachedCodeBlocks = 512
     package private(set) var codeBlockAnalyses = 0
 
     package func cachedCodeRuns(identity: String, input: CodeHighlightInput) -> [PreparedCodeRun]? {
         let key = CodeKey(identity: identity, language: input.language, source: Array(input.source.utf8))
-        guard let index = codeRuns.firstIndex(where: { $0.key == key }) else { return nil }
-        let entry = codeRuns.remove(at: index)
-        codeRuns.append(entry)
-        return entry.runs
+        return codeRuns.value(for: key)
     }
 
     private func storeCodeRuns(identity: String, input: CodeHighlightInput, runs: [PreparedCodeRun]) {
         let key = CodeKey(identity: identity, language: input.language, source: Array(input.source.utf8))
-        codeRuns.removeAll { $0.key == key }
-        codeRuns.append((key, runs))
-        if codeRuns.count > Self.maximumCachedCodeBlocks { codeRuns.removeFirst() }
+        codeRuns.set(runs, for: key)
+        if codeRuns.count > Self.maximumCachedCodeBlocks { codeRuns.removeOldest() }
     }
 
     /// P0-4: block-scoped analysis. Cached code blocks are reused as they
@@ -343,11 +337,9 @@ package final class MarkdownEngineHost {
     package func render(_ request: RichArtifactRequest,
         with registration: MarkdownArtworkEngineRegistration) async throws -> NativeRichPDF {
         let key = Key(identity: registration.identity, request: request)
-        if let index = cache.firstIndex(where: { $0.key == key }) {
-            let entry = cache.remove(at: index)
-            cache.append(entry)
+        if let art = cache.value(for: key) {
             cacheHits += 1
-            return entry.art
+            return art
         }
         if let running = inFlight[key] {
             cacheHits += 1
@@ -404,11 +396,12 @@ package final class MarkdownEngineHost {
         // Only artwork for exactly this request is shared (0.2.0, P0-2): a
         // provider answering another size or ink is never cached.
         guard art.request == key.request, art.pdf.count <= Self.maximumCachedBytes,
-              !cache.contains(where: { $0.key == key }) else { return }
-        cache.append((key, art))
+              !cache.contains(key) else { return }
+        cache.set(art, for: key)
         cachedBytes += art.pdf.count
-        while cache.count > Self.maximumCachedArtworks || cachedBytes > Self.maximumCachedBytes {
-            cachedBytes -= cache.removeFirst().art.pdf.count
+        while cache.count > Self.maximumCachedArtworks || cachedBytes > Self.maximumCachedBytes,
+              let evicted = cache.removeOldest() {
+            cachedBytes -= evicted.value.pdf.count
         }
     }
 }
