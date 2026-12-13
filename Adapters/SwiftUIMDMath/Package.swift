@@ -3,7 +3,7 @@
 import PackageDescription
 
 // 0.2.0 (P0-8): test harness. The SwiftUIMDMath library is a product of the
-// root package (trait `Math`), which admits Swift Math Engine 0.1.x (NR10.4:
+// root package (trait `Math`), which admits Swift Math Engine 1.0.x (NR10.4:
 // exact release, tag, lock and checkout are verified by CI).
 let package = Package(
     name: "SwiftUIMDMath",

@@ -47,7 +47,9 @@ products += [
 dependencies += [
     // Pre-1.0 producers: minor-compatible ranges (NR01).
     .package(url: "https://github.com/ThorFuchs/Swift-Mermaid.git", .upToNextMinor(from: "0.1.5")),
-    .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", .upToNextMinor(from: "0.1.0")),
+    // Swift Math Engine replaced its 0.1 line with 1.0; until 1.0.0 ships,
+    // its release candidate is the only published release (NR01 exception).
+    .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", .upToNextMinor(from: "1.0.0-rc.1")),
 ]
 targets += [
     .target(name: "SwiftUIMD", dependencies: ["SwiftUIMDCore", .product(name: "SwiftGFM", package: "Swift-GFM")]),

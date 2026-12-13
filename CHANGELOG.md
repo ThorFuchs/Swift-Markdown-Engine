@@ -11,6 +11,12 @@ every edit. Details: [Docs/V020-EDIT-VIEW-CONTRACTS.md](Docs/V020-EDIT-VIEW-CONT
 
 ### Packaging
 
+- Swift Math Engine moved from 0.1 (its tags were withdrawn upstream) to
+  1.0: `SwiftUIMDMath` renders through `FormulaRenderer` with STIX Two PDF
+  output and pins `1.0.0-rc.1..<1.1.0`. Admitting the release candidate is a
+  named NR01 exception that ends when 1.0.0 ships. The provider identity is
+  now `swift-math-engine-1.0/tex-stix-two-pdf-1`.
+
 - The optional engines are products of the root package, so a host resolves
   them by URL: `SwiftUIMDMermaid` (trait `Diagrams`: Swift-Mermaid 0.1.x, with
   the Mermaid-only `MermaidDiagramProvider` and `.mermaidDiagrams`),
