@@ -265,3 +265,40 @@ extension NativeCodeTheme {
         self.init(foreground: base.foreground, background: base.background, scopes: scopes)
     }
 }
+
+// MARK: Performance review P1-1
+
+extension MarkdownView {
+    /// Builds, off the main actor, everything that the views of `document`
+    /// share: the display projection, the semantic plan for this style,
+    /// colour scheme and adjustments, and its occurrence and accessibility
+    /// indexes. Call it after preparing a new revision and before handing
+    /// the revision to the views (for example before
+    /// `MarkdownDocumentModel.update(to:)`): the views then find all of it
+    /// in the shared store and only lay out the blocks that changed.
+    ///
+    /// Pass the same `style`, `adjustments` and `admission` as the views
+    /// (nil uses the embedded canonical default, like the views). Without
+    /// prewarming the views build the same values on the main actor.
+    public static func prewarm(_ document: PreparedMarkdownDocument,
+                               style: SemanticStyleSnapshot? = nil,
+                               colorScheme: ColorScheme,
+                               adjustments: SemanticStyleContract.ReaderThemeAdjustments = .init(),
+                               admission: SpecialContentAdmission = .standard) async {
+        guard let style = try? style ?? SemanticStyleSnapshot.canonicalDefault(),
+              let selection = try? SemanticStyleSelection(snapshot: style,
+                  mode: colorScheme == .dark ? .dark : .light, adjustments: adjustments) else { return }
+        let key = SemanticPlanKey(revision: document.revision, style: style, adjustments: adjustments,
+            mode: selection.mode, admission: admission)
+        let store = SemanticPlanStore.shared
+        guard !store.contains(key) else { return }
+        let built = await Task.detached(priority: .userInitiated) {
+            NativeSemanticSignposts.interval("Prewarm") {
+                SemanticPrewarmedPlan.build(document, selection: selection, admission: admission)
+            }
+        }.value
+        guard let built else { return }
+        store.insert(display: built.display)
+        store.insert(SemanticSharedPlan(key: key, prewarmed: built))
+    }
+}

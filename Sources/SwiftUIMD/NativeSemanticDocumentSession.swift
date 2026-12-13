@@ -80,6 +80,17 @@ final class SemanticSharedPlan {
         self.plan = plan
     }
 
+    /// Performance review P1-1: a plan built off the main actor together
+    /// with its whole-document indexes, so no view computes them on main.
+    init(key: SemanticPlanKey, prewarmed: SemanticPrewarmedPlan) {
+        self.key = key
+        self.plan = prewarmed.plan
+        self.richOccurrences = prewarmed.richOccurrences
+        self.imageOccurrences = prewarmed.imageOccurrences
+        self.inlineAccessibility = prewarmed.inlineAccessibility
+        self.blockAccessibility = prewarmed.blockAccessibility
+    }
+
     private(set) lazy var richOccurrences: [SemanticRichOccurrence] = plan.richOccurrences
     private(set) lazy var imageOccurrences: [SemanticImageOccurrence] = plan.imageOccurrences
     private(set) lazy var inlineAccessibility: [PreparedNodeID: SemanticInlineAccessibility] =
@@ -198,6 +209,44 @@ final class SemanticPlanStore {
     }
 
     var count: Int { entries.count }
+
+    func contains(_ key: SemanticPlanKey) -> Bool { entries.contains { $0.key == key } }
+
+    /// Performance review P1-1: adopts a plan built off the main actor.
+    func insert(_ value: SemanticSharedPlan) {
+        guard !contains(value.key) else { return }
+        if entries.count >= Self.maximumEntries { entries.removeFirst() }
+        entries.append(value)
+    }
+
+    /// Performance review P1-1: adopts a display projection built off the
+    /// main actor.
+    func insert(display value: PreparedDisplayDocument) {
+        guard !displays.contains(where: { $0.revision == value.revision }) else { return }
+        if displays.count >= Self.maximumDisplays { displays.removeFirst() }
+        displays.append(value)
+    }
+}
+
+/// Performance review P1-1: everything a revision's views share, built in
+/// one pass off the main actor.
+struct SemanticPrewarmedPlan: Sendable {
+    let display: PreparedDisplayDocument
+    let plan: SemanticCompoundCompositionPlan
+    let richOccurrences: [SemanticRichOccurrence]
+    let imageOccurrences: [SemanticImageOccurrence]
+    let inlineAccessibility: [PreparedNodeID: SemanticInlineAccessibility]
+    let blockAccessibility: [PreparedNodeID: SemanticBlockAccessibility]
+
+    static func build(_ document: PreparedMarkdownDocument, selection: SemanticStyleSelection,
+        admission: SpecialContentAdmission) -> Self? {
+        let display = PreparedDisplayDocument(document)
+        guard let plan = SemanticCompoundCompositionPlan.prepare(display, selection: selection,
+            admission: admission) else { return nil }
+        return .init(display: display, plan: plan, richOccurrences: plan.richOccurrences,
+            imageOccurrences: plan.imageOccurrences, inlineAccessibility: plan.inlineAccessibility,
+            blockAccessibility: plan.blockAccessibility)
+    }
 }
 
 /// One immutable, revision-consistent presentation: the width-specific
