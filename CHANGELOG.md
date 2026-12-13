@@ -34,6 +34,20 @@ every edit. Details: [Docs/V020-EDIT-VIEW-CONTRACTS.md](Docs/V020-EDIT-VIEW-CONT
   This also repairs the cross-scope custody check, which failed once 1.3.0 was
   released while the root lock still held 1.2.0.
 
+### Editor performance
+
+- `MarkdownDocumentModel` gives top-level blocks row identities that survive
+  revisions (`ForEach(model.rows)`); unchanged blocks keep their prepared
+  presentation.
+- `MarkdownPreparer.prepare(_:applyingTo:)` re-prepares a document after a
+  `MarkdownSourceEdit`. Where it is provably identical, only a window of
+  top-level blocks around the edit is parsed; otherwise the whole document.
+- `MarkdownView.prewarm(_:…)` builds a revision's shared plan off the main
+  actor; identical inputs share native layouts across views.
+- Memoized font metrics, PDF artwork decoded once, coalesced artwork
+  publication, SHA-256 via CryptoKit on Apple platforms, O(1) LRU engine
+  caches and signposts for plan, display and layout.
+
 ### Prepared and block views
 
 - `MarkdownView(document:…)` and `MarkdownView(block:in:…)` take

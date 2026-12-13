@@ -80,6 +80,7 @@ MarkdownPreparationCacheLimits.standard | static let standard: MarkdownPreparati
 MarkdownPreparationError | enum MarkdownPreparationError
 MarkdownPreparationError.depthLimit | case depthLimit
 MarkdownPreparationError.inputLimit | case inputLimit
+MarkdownPreparationError.invalidEdit | case invalidEdit
 MarkdownPreparationError.invalidStructure(path:expected:) | case invalidStructure(path: [Int], expected: String)
 MarkdownPreparationError.nodeLimit | case nodeLimit
 MarkdownPreparationStatistics | struct MarkdownPreparationStatistics
@@ -95,8 +96,14 @@ MarkdownPreparer.init() | init()
 MarkdownPreparer.maximumDepth | static let maximumDepth: Int
 MarkdownPreparer.maximumInputBytes | static let maximumInputBytes: Int
 MarkdownPreparer.maximumNodes | static let maximumNodes: Int
+MarkdownPreparer.prepare(_:applyingTo:) | func prepare(_ edit: MarkdownSourceEdit, applyingTo document: PreparedMarkdownDocument) throws -> PreparedMarkdownDocument
 MarkdownPreparer.prepare(_:configuration:mathRecognition:) | func prepare(_ source: String, configuration: MarkdownConfiguration = .gfm, mathRecognition: MarkdownMathRecognition = .disabled) throws -> PreparedMarkdownDocument
 MarkdownPreparer.prepare(parsed:) | func prepare(parsed: MarkdownDocument) throws -> PreparedMarkdownDocument
+MarkdownSourceEdit | struct MarkdownSourceEdit
+MarkdownSourceEdit.applied(to:) | func applied(to source: String) -> String?
+MarkdownSourceEdit.init(utf8Range:replacement:) | init(utf8Range: Range<Int>, replacement: String)
+MarkdownSourceEdit.replacement | let replacement: String
+MarkdownSourceEdit.utf8Range | let utf8Range: Range<Int>
 MarkdownSourceRequest | struct MarkdownSourceRequest
 MarkdownSourceRequest.==(_:_:) | static func == (lhs: `Self`, rhs: `Self`) -> Bool
 MarkdownSourceRequest.configuration | let configuration: MarkdownConfiguration

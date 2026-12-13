@@ -132,11 +132,18 @@ extension MarkdownPreparer {
     /// process (one linked SwiftGFM). Revisions are process-scoped identities,
     /// not persistent keys.
     static func revision(for parsed: MarkdownDocument) -> UUID {
+        revision(source: parsed.source, profile: profile(of: parsed),
+                 containsTablesWithoutMath: parsed.containsTablesWithoutMath)
+    }
+
+    /// The revision a whole-document parse of `source` under `profile` has;
+    /// shared by the windowed re-preparation (P1-3).
+    static func revision(source: String, profile: [UInt8], containsTablesWithoutMath: Bool) -> UUID {
         var encoder = ContentRevisionEncoder()
         encoder.append(bytes: Array(profileVersion.utf8))
-        encoder.append(bytes: Array(parsed.source.utf8))
-        encoder.append(bytes: profile(of: parsed))
-        encoder.append(integer: parsed.containsTablesWithoutMath ? 1 : 0)
+        encoder.append(bytes: Array(source.utf8))
+        encoder.append(bytes: profile)
+        encoder.append(integer: containsTablesWithoutMath ? 1 : 0)
         return encoder.revision
     }
 

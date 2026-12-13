@@ -31,12 +31,23 @@ public struct PreparedFormula: Sendable {
     /// formulas, which have no exact source bytes.
     public let utf8Range: MarkdownByteRange?
 
-    init(_ occurrence: MarkdownMathOccurrence, utf8Range: MarkdownByteRange?) {
-        index = occurrence.index
+    init(_ occurrence: MarkdownMathOccurrence, utf8Range: MarkdownByteRange?, indexOffset: Int = 0) {
+        index = occurrence.index + indexOffset
         literal = occurrence.literal
         fallback = occurrence.source
         origin = occurrence.origin
         self.utf8Range = utf8Range
+    }
+
+    /// 0.2.0 (P1-3): the same formula at another document position.
+    init(relocating formula: PreparedFormula, indexShift: Int, byteShift: Int) {
+        index = formula.index + indexShift
+        literal = formula.literal
+        fallback = formula.fallback
+        origin = formula.origin
+        utf8Range = formula.utf8Range.map {
+            MarkdownByteRange(lowerBound: $0.lowerBound + byteShift, upperBound: $0.upperBound + byteShift)
+        }
     }
 }
 
@@ -52,6 +63,22 @@ public struct PreparedMarkdownDocument: Sendable {
     public let containsTablesWithoutMath: Bool
     public let blocks: [PreparedBlock]
     public let diagnostics: [RenderDiagnostic]
+    /// 0.2.0 (P1-3): one entry per top-level block, or nil when unknown (a
+    /// scoped document); windowed re-preparation then parses everything.
+    let facts: [TopLevelFacts]?
+
+    init(revision: UUID, source: String, configuration: MarkdownConfiguration,
+         mathRecognition: MarkdownMathRecognition, containsTablesWithoutMath: Bool,
+         blocks: [PreparedBlock], diagnostics: [RenderDiagnostic], facts: [TopLevelFacts]? = nil) {
+        self.revision = revision
+        self.source = source
+        self.configuration = configuration
+        self.mathRecognition = mathRecognition
+        self.containsTablesWithoutMath = containsTablesWithoutMath
+        self.blocks = blocks
+        self.diagnostics = diagnostics
+        self.facts = facts
+    }
 }
 
 public struct RenderDiagnostic: Sendable, Equatable {
