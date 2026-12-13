@@ -212,6 +212,24 @@ final class SemanticPlanStore {
 
     func contains(_ key: SemanticPlanKey) -> Bool { entries.contains { $0.key == key } }
 
+    /// Performance review P1-2: native layouts shared by views of identical
+    /// inputs, least recently used first out.
+    static let maximumLayouts = 256
+    private var layouts = LRUMap<SharedNativeLayoutKey, (value: NativeSemanticDocumentPreparation, owners: [AnyObject])>()
+    private(set) var layoutHits = 0
+
+    func layout(for key: SharedNativeLayoutKey) -> NativeSemanticDocumentPreparation? {
+        guard let entry = layouts.value(for: key) else { return nil }
+        layoutHits += 1
+        return entry.value
+    }
+
+    func insert(layout value: NativeSemanticDocumentPreparation, for key: SharedNativeLayoutKey,
+        owners: [AnyObject]) {
+        layouts.set((value, owners), for: key)
+        if layouts.count > Self.maximumLayouts { layouts.removeOldest() }
+    }
+
     /// Performance review P1-1: adopts a plan built off the main actor.
     func insert(_ value: SemanticSharedPlan) {
         guard !contains(value.key) else { return }
@@ -225,6 +243,24 @@ final class SemanticPlanStore {
         guard !displays.contains(where: { $0.revision == value.revision }) else { return }
         if displays.count >= Self.maximumDisplays { displays.removeFirst() }
         displays.append(value)
+    }
+}
+
+/// Performance review P1-2: identity of a native layout across views. Equal
+/// keys mean the same plan, width, block, attachments, artwork resolutions,
+/// image catalog and host bindings. Hashing uses the cheap parts only.
+struct SharedNativeLayoutKey: Hashable {
+    fileprivate let native: NativeSemanticDocumentSession.NativeKey
+    fileprivate let rich: NativeSemanticDocumentSession.RichKey?
+    let images: UUID?
+    let links: ObjectIdentifier?
+    let navigator: ObjectIdentifier?
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(native.plan.revision)
+        hasher.combine(native.width)
+        hasher.combine(native.block)
+        hasher.combine(native.attachments.count)
     }
 }
 
@@ -372,7 +408,7 @@ final class NativeSemanticDocumentSession {
     @ObservationIgnored private var cachedArtworkBindings = 0
     @ObservationIgnored private var busyRetries = 0
 
-    private typealias PlanKey = SemanticPlanKey
+    fileprivate typealias PlanKey = SemanticPlanKey
     private struct ImageKey: Equatable {
         let revision: UUID
         let catalog: UUID
@@ -389,14 +425,14 @@ final class NativeSemanticDocumentSession {
     }
     /// 0.2.0 (P0-2): the engines are an explicit provider's identity or a
     /// catalog; results are keyed by content in the engine host.
-    private enum RichEngines: Equatable {
+    fileprivate enum RichEngines: Equatable {
         case provider(String)
         case catalog(MarkdownEngineCatalog)
     }
     /// Everything a request derives from: the plan's content and style, but
     /// reader adjustments only where they size the artwork (no explicit size),
     /// so an adjustment never asks an engine again for equal requests.
-    private struct RichKey: Equatable {
+    fileprivate struct RichKey: Equatable {
         let revision: UUID
         let style: SemanticStyleSnapshot
         let mode: SemanticStyleContract.ResolvedThemeColorMode
@@ -415,7 +451,7 @@ final class NativeSemanticDocumentSession {
             self.engines = engines
         }
     }
-    private struct NativeKey: Equatable {
+    fileprivate struct NativeKey: Equatable {
         let plan: PlanKey
         let width: Double
         /// NR10.5 R2c: the one top-level block of a block view.
@@ -490,6 +526,9 @@ final class NativeSemanticDocumentSession {
         /// P0-4: a block view's document reduced to its block.
         let scoped: PreparedDisplayDocument?
         let topInset: Double
+        /// P1-2: the host objects whose bindings a shared layout carries;
+        /// a shared entry retains them, so their identities stay unique.
+        var owners: [AnyObject] = []
 
         var plan: SemanticCompoundCompositionPlan { shared.plan }
 
@@ -764,7 +803,8 @@ final class NativeSemanticDocumentSession {
         }
         let stage = Stage(inputs: inputs, token: token, display: display, shared: shared, images: images,
             links: links, notes: notes, richKey: richKey, providerRegistration: providerRegistration,
-            highlighting: highlighting, scoped: scoped, topInset: topInset)
+            highlighting: highlighting, scoped: scoped, topInset: topInset,
+            owners: [linkAuthority as AnyObject?, navigator as AnyObject?].compactMap { $0 })
 
         // P0-2: artwork the engine host already holds is bound now, in the
         // same update, so an edit never flashes a formula's source.
@@ -841,8 +881,15 @@ final class NativeSemanticDocumentSession {
             notes: Set(stage.notes?.tokensByRun.keys.map { $0 } ?? []),
             language: inputs.language)
         let preparation: NativeSemanticDocumentPreparation
+        let sharedKey = SharedNativeLayoutKey(native: nativeKey, rich: stage.richKey,
+            images: inputs.imageCatalog, links: inputs.linkAuthority, navigator: inputs.navigator)
         if let cached = native, cached.key == nativeKey {
             preparation = cached.value
+        } else if let shared = plans.layout(for: sharedKey) {
+            // P1-2: a recreated view (for example a row a lazy stack scrolled
+            // back in) reuses the layout of an identical earlier view.
+            native = (nativeKey, shared)
+            preparation = shared
         } else {
             let value: NativeSemanticDocumentPreparation
             do {
@@ -866,6 +913,7 @@ final class NativeSemanticDocumentSession {
             }
             nativePreparations += 1
             native = (nativeKey, value)
+            plans.insert(layout: value, for: sharedKey, owners: stage.owners)
             preparation = value
         }
         var codeHighlights: NativeSemanticCodeHighlights?
