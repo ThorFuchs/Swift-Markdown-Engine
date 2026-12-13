@@ -170,7 +170,13 @@ package enum NativeSemanticVerticalRenderer {
         return .init(requestedPoints: requested, naturalPoints: natural)
     }
 
+    /// Memoized per font (performance review P0-2): the probes below build
+    /// two hosting views.
     private static func naturalInterval(font: Font) -> Double? {
+        NativeSemanticMetricsCache.naturalInterval(font) { measureNaturalInterval(font: font) }
+    }
+
+    private static func measureNaturalInterval(font: Font) -> Double? {
         guard let single = intrinsicHeight("H0H", font: font),
               let triple = intrinsicHeight("H0H\nH0H\nH0H", font: font) else { return nil }
         let interval = (triple - single) / 2

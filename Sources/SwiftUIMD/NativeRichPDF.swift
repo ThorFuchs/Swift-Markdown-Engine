@@ -16,6 +16,9 @@ public struct NativeRichPDF: Sendable {
     public let width: Double
     public let height: Double
     public let baseline: Double
+    /// The decoded page, parsed once at admission and shared by every copy,
+    /// so drawing never decodes the PDF again (performance review P0-4).
+    private let parsed: NativeRichPDFPage
 
     public init(request: RichArtifactRequest, pdf: Data, width: Double,
                 height: Double, baseline: Double) throws {
@@ -37,6 +40,7 @@ public struct NativeRichPDF: Sendable {
         self.width = width
         self.height = height
         self.baseline = baseline
+        self.parsed = NativeRichPDFPage(document: document, page: page, box: box)
     }
 
     /// The existing NR06 reservation convention, using measured top baseline.
@@ -60,12 +64,11 @@ public struct NativeRichPDF: Sendable {
         return attachment
     }
 
-    /// Draw the admitted PDF's page in a native graphics context. The PDF
-    /// page is decoded here; no producer invocation or source parsing.
+    /// Draw the admitted PDF's page in a native graphics context. The page
+    /// was decoded once at admission; no producer invocation, source parsing
+    /// or PDF decoding per frame.
     fileprivate func draw(in context: GraphicsContext, size: CGSize) {
-        guard let provider = CGDataProvider(data: pdf as CFData),
-              let document = CGPDFDocument(provider), let page = document.page(at: 1) else { return }
-        let box = page.getBoxRect(.mediaBox)
+        let page = parsed.page, box = parsed.box
         context.withCGContext { cg in
             cg.saveGState()
             defer { cg.restoreGState() }
@@ -74,6 +77,22 @@ public struct NativeRichPDF: Sendable {
             cg.translateBy(x: -box.minX, y: -box.minY)
             cg.drawPDFPage(page)
         }
+    }
+}
+
+/// The immutable decoded page of one admitted PDF. Core Graphics PDF
+/// objects are not annotated `Sendable`; this box never mutates them and
+/// only reads them to draw.
+private final class NativeRichPDFPage: @unchecked Sendable {
+    /// Keeps the document that owns `page` alive.
+    let document: CGPDFDocument
+    let page: CGPDFPage
+    let box: CGRect
+
+    init(document: CGPDFDocument, page: CGPDFPage, box: CGRect) {
+        self.document = document
+        self.page = page
+        self.box = box
     }
 }
 

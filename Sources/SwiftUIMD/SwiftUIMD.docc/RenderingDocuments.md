@@ -22,6 +22,7 @@ A prepared document never shows a preparation phase: the view presents it in the
 
 A block editor such as View Markdown's Edit view shows one `MarkdownView(block:in:)` per top-level block in a host-owned stack and prepares the whole document again after every edit. Every edit therefore produces a new revision and new node identities, but most blocks did not change. The block views are built for that:
 
+- **Stable rows.** Adopt each new revision in a `MarkdownDocumentModel` and use its rows, `ForEach(model.rows)`, as the stack's identity. Each row has a `MarkdownBlockID` that unchanged, moved and edited blocks keep across revisions. `PreparedBlock.id` belongs to one revision; a stack keyed by it would rebuild every row on every edit and keep nothing.
 - **Kept blocks.** Each `PreparedBlock` has a `contentKey` that stays the same while the block's exact source bytes, prepared content and endnote context are unchanged, wherever the block moved. When a block view receives a new revision and its block's content key and all other inputs are unchanged, it keeps its presentation: no new layout, no artwork or code requests and no flash. Link activations from a kept block reach the authority with the current revision's occurrence. A block whose images changed, or that takes part in endnote navigation while a navigator is bound, is presented again.
 - **Shared work.** The display projection, the semantic plan, the occurrence indexes, link and endnote bindings are made once per revision and shared by every view of it. Each block view has its own budgets: 32 artworks, 32 images, 32 code blocks and 128 inline attachments.
 - **Artwork and code without flashing.** Artwork is cached process-wide by engine identity and exact request (kind, UTF-8 source, appearance, point size and ink), never by revision, and bound in the same update that presents a block. Highlighted code is cached per code block by engine, language and exact source. Identical concurrent requests share one render; an engine that answers ``RichArtifactError/busy`` is asked again and never recorded as failed.
@@ -30,8 +31,8 @@ A block editor such as View Markdown's Edit view shows one `MarkdownView(block:i
 - **Refusals.** A refused block view shows its own block's source (the host's `fallbackSource`, or the block's exact UTF-8 range), never the document. A document-level refusal, such as a refused style, is a compact placeholder over that source. `onMarkdownRefusal(_:)` reports the block and the reason.
 
 ```swift
-ForEach(document.blocks) { block in
-    MarkdownView(block: block, in: document, style: style, artwork: provider, edges: .documentFlow)
+ForEach(model.rows) { row in
+    MarkdownView(block: row.block, in: model.document, style: style, artwork: provider, edges: .documentFlow)
 }
 .markdownCodeThemes(light: lightTheme, dark: darkTheme)
 .onMarkdownRefusal { block, reason in log(block, reason) }

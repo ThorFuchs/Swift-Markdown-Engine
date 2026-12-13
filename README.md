@@ -62,7 +62,7 @@ The host owns outer paper/padding and scroll. Links stay inert unless a host `Na
 
 ## Editors: a stack of block views (0.2.0)
 
-An editor that shows one row per top-level block prepares the document after every edit and renders each block with `MarkdownView(block:in:)`:
+An editor that shows one row per top-level block prepares the document after every edit (off the main actor), adopts it in a `MarkdownDocumentModel` and renders each row with `MarkdownView(block:in:)`. The model gives every row a stable `MarkdownBlockID`: unchanged, moved and edited blocks keep their row, so SwiftUI keeps their views and they keep their presentation without new work. Never use `ForEach(document.blocks)` for an editor: `PreparedBlock.id` belongs to one revision, so every edit would rebuild every row.
 
 ```swift
 import SwiftUIMD
@@ -74,9 +74,10 @@ let engines = try MarkdownEngineCatalog.none
         kinds: [.mathInline, .mathDisplay], concurrencyLimit: 2) { HostKaTeXProvider() }!)
     .adding(.mermaidDiagrams)
 
-ForEach(document.blocks) { block in
-    MarkdownView(block: block, in: document, style: style, edges: .documentFlow)
-        .onMarkdownBlockHeightChange { height in rowHeights[block.contentKey] = height }
+// After each edit: model.update(to: try MarkdownPreparer().prepare(text))
+ForEach(model.rows) { row in
+    MarkdownView(block: row.block, in: model.document, style: style, edges: .documentFlow)
+        .onMarkdownBlockHeightChange { height in rowHeights[row.id] = height }
 }
 .markdownEngineCatalog(engines)
 .onMarkdownRefusal { block, reason in log(block, reason) }

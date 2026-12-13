@@ -39,10 +39,20 @@ package struct SemanticMarkdownRequest: Equatable, Sendable {
         self.block = block
     }
 
-    /// Prepared documents compare by their content-derived revision.
+    /// Prepared documents compare by their content-derived revision, which
+    /// already covers the exact source, configuration and math profile; the
+    /// source text is compared byte for byte only for source requests.
+    /// Every block view compares its inputs on every update, so this must
+    /// not scale with the document (performance review P0-3).
     package static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.source == rhs.source && lhs.style == rhs.style && lhs.adjustments == rhs.adjustments &&
-            lhs.prepared?.revision == rhs.prepared?.revision && lhs.block == rhs.block
+        guard lhs.block == rhs.block, lhs.adjustments == rhs.adjustments, lhs.style == rhs.style else {
+            return false
+        }
+        switch (lhs.prepared, rhs.prepared) {
+        case let (left?, right?): return left.revision == right.revision
+        case (nil, nil): return lhs.source == rhs.source
+        default: return false
+        }
     }
 }
 
@@ -180,7 +190,7 @@ final class SemanticPlanStore {
             displays.append(value)
             return value
         }
-        let value = PreparedDisplayDocument(document)
+        let value = NativeSemanticSignposts.interval("DisplayProjection") { PreparedDisplayDocument(document) }
         displayBuilds += 1
         if displays.count >= Self.maximumDisplays { displays.removeFirst() }
         displays.append(value)
@@ -620,8 +630,10 @@ final class NativeSemanticDocumentSession {
                 let value = try plans.shared(for: planKey) {
                     let selection = try SemanticStyleSelection(snapshot: inputs.request.style,
                         mode: inputs.mode, adjustments: inputs.request.adjustments)
-                    guard let value = SemanticCompoundCompositionPlan.prepare(display, selection: selection,
-                        admission: inputs.admission) else {
+                    guard let value = NativeSemanticSignposts.interval("SemanticPlan", {
+                        SemanticCompoundCompositionPlan.prepare(display, selection: selection,
+                            admission: inputs.admission)
+                    }) else {
                         throw NativeSemanticSessionFailure.compositionRefused
                     }
                     return value
@@ -785,10 +797,12 @@ final class NativeSemanticDocumentSession {
         } else {
             let value: NativeSemanticDocumentPreparation
             do {
-                guard let prepared = try NativeSemanticSequenceRenderer.prepare(plan,
+                guard let prepared = try NativeSemanticSignposts.interval("NativeLayout", {
+                    try NativeSemanticSequenceRenderer.prepare(plan,
                         availableWidth: inputs.width, attachments: attachments, links: stage.links,
                         notes: stage.notes, block: block,
-                        blockAccessibility: stage.shared.blockAccessibility) else {
+                        blockAccessibility: stage.shared.blockAccessibility)
+                }) else {
                     throw NativeSemanticSessionFailure.preparationRefused
                 }
                 value = prepared
@@ -895,6 +909,7 @@ final class NativeSemanticDocumentSession {
         if let richKey = stage.richKey {
             await renderWithEngines(stage, richKey: richKey)
             if stale(token) { return }
+            flushPublish()
             // P0-2: an engine that stayed busy is asked again a little later,
             // without waiting for another input change.
             var round = 0
@@ -904,6 +919,7 @@ final class NativeSemanticDocumentSession {
                 if stale(token) { return }
                 await renderWithEngines(stage, richKey: richKey)
                 if stale(token) { return }
+                flushPublish()
             }
         }
         if generation == token, !pendingBusy { finished = true }
@@ -1011,12 +1027,35 @@ final class NativeSemanticDocumentSession {
         }
     }
 
+    /// Performance review P0-5: an arriving artwork no longer publishes (and
+    /// lays out) on its own. Results that arrive in the same main-actor turn
+    /// share one publication; `finish` flushes the last one before it returns.
     @discardableResult
     private func record(_ occurrence: SemanticRichOccurrence, _ resolution: NativeRichResolution,
         stage: Stage, richKey: RichKey) -> Bool {
         guard rich?.key == richKey else { return false }
         rich?.value[occurrence.id] = resolution
-        return publish(stage)
+        schedulePublish(stage)
+        return true
+    }
+
+    @ObservationIgnored private var pendingPublish: Stage?
+    @ObservationIgnored private(set) var coalescedPublications = 0
+
+    private func schedulePublish(_ stage: Stage) {
+        if pendingPublish != nil { coalescedPublications += 1 }
+        let scheduled = pendingPublish != nil
+        pendingPublish = stage
+        guard !scheduled else { return }
+        Task { @MainActor [weak self] in self?.flushPublish() }
+    }
+
+    /// Publishes a scheduled presentation of the current generation, if any.
+    private func flushPublish() {
+        guard let stage = pendingPublish else { return }
+        pendingPublish = nil
+        guard generation == stage.token else { return }
+        _ = publish(stage)
     }
 }
 

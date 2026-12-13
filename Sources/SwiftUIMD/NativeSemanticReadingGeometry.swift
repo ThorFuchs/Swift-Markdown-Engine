@@ -102,7 +102,12 @@ package enum NativeSemanticReadingRenderer {
         return width
     }
 
+    /// Memoized per font (performance review P0-2).
     private static func intrinsicZero(font: Font) -> Double? {
+        NativeSemanticMetricsCache.intrinsicZero(font) { measureIntrinsicZero(font: font) }
+    }
+
+    private static func measureIntrinsicZero(font: Font) -> Double? {
         let probe = Text(verbatim: "0").font(font).fixedSize()
         #if os(macOS)
         let host = NSHostingView(rootView: probe)

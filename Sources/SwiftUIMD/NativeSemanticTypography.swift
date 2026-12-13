@@ -30,14 +30,17 @@ package struct NativeSemanticFontResolution {
 /// No font registration, download, arbitrary file or URL resolution.
 @MainActor
 package enum NativeSemanticFontResolver {
+    /// Built once per font environment (performance review P0-2).
     static func installedFamilies() -> Set<String> {
-        #if os(macOS)
-        return Set(NSFontManager.shared.availableFontFamilies)
-        #elseif os(iOS)
-        return Set(UIFont.familyNames)
-        #else
-        return []
-        #endif
+        NativeSemanticMetricsCache.installedFamilies {
+            #if os(macOS)
+            return Set(NSFontManager.shared.availableFontFamilies)
+            #elseif os(iOS)
+            return Set(UIFont.familyNames)
+            #else
+            return []
+            #endif
+        }
     }
 
     package static func resolve(_ plan: SemanticNativeFontPlan) -> NativeSemanticFontResolution? {

@@ -41,6 +41,23 @@ LinkReference.title | let title: String
 MarkdownAnnotationEngineRegistration | struct MarkdownAnnotationEngineRegistration
 MarkdownAnnotationEngineRegistration.identity | let identity: String
 MarkdownAnnotationEngineRegistration.init(identity:make:) | init?(identity: String, make: @escaping @Sendable () throws -> any CodeHighlightProvider)
+MarkdownBlockID | struct MarkdownBlockID
+MarkdownBlockID.description | var description: String { get }
+MarkdownBlockRow | struct MarkdownBlockRow
+MarkdownBlockRow.block | let block: PreparedBlock
+MarkdownBlockRow.id | let id: MarkdownBlockID
+MarkdownDocumentChange | struct MarkdownDocumentChange
+MarkdownDocumentChange.changed | let changed: [MarkdownBlockID]
+MarkdownDocumentChange.inserted | let inserted: [MarkdownBlockID]
+MarkdownDocumentChange.isEmpty | var isEmpty: Bool { get }
+MarkdownDocumentChange.removed | let removed: [MarkdownBlockID]
+MarkdownDocumentModel | struct MarkdownDocumentModel
+MarkdownDocumentModel.document | var document: PreparedMarkdownDocument { get }
+MarkdownDocumentModel.id(of:) | func id(of block: PreparedNodeID) -> MarkdownBlockID?
+MarkdownDocumentModel.init(_:) | init(_ document: PreparedMarkdownDocument)
+MarkdownDocumentModel.row(_:) | func row(_ id: MarkdownBlockID) -> MarkdownBlockRow?
+MarkdownDocumentModel.rows | var rows: [MarkdownBlockRow] { get }
+MarkdownDocumentModel.update(to:) | @discardableResult mutating func update(to newDocument: PreparedMarkdownDocument) -> MarkdownDocumentChange
 MarkdownImageResourceKey | struct MarkdownImageResourceKey
 MarkdownImageResourceKey.destination | var destination: String { get }
 MarkdownImageResourceKey.init(_:) | init?(_ destination: String)
@@ -575,6 +592,7 @@ SemanticStyleSelection.mode | let mode: SemanticStyleContract.ResolvedThemeColor
 SemanticStyleSelection.resolvedMode | var resolvedMode: SemanticStyleContract.ResolvedThemeMode { get }
 SemanticStyleSelection.snapshot | let snapshot: SemanticStyleSnapshot
 SemanticStyleSnapshot | struct SemanticStyleSnapshot
+SemanticStyleSnapshot.==(_:_:) | static func == (lhs: `Self`, rhs: `Self`) -> Bool
 SemanticStyleSnapshot.canonicalDefault() | static func canonicalDefault() throws -> SemanticStyleSnapshot
 SemanticStyleSnapshot.canonicalDefaultDonorRevision | static let canonicalDefaultDonorRevision: String
 SemanticStyleSnapshot.capability(role:property:) | func capability(role: SemanticStyleContract.DocumentStyleRole, property: SemanticStyleContract.DocumentStyleProperty) -> NativeSemanticPropertyCapability
