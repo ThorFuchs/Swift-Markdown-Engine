@@ -23,7 +23,14 @@ MINIMA = {
     "swift-gfm": (1, 3, 0),
     "swift-highlight": (1, 1, 0),
     "swift-katex": (0, 2, 1),
-    "swift-mermaid": (0, 1, 5),
+    # 0.3.0: Swift-Mermaid 0.4 is shared by the Diagrams trait and the rich adapter.
+    "swift-mermaid": (0, 4, 0),
+    # Swift-Diagrams and the engines it links (pre-1.0: minor-compatible).
+    "swift-diagrams": (0, 1, 0),
+    "swift-echarts": (0, 2, 0),
+    "swift-vega-lite": (0, 1, 0),
+    "swift-antv": (0, 1, 0),
+    "swift-vectorkit": (0, 2, 0),
     "swift-math-engine": (1, 0, 0),
     # Transitive producers of Swift Math Engine, at its declared minima.
     "swift-crypto": (5, 2, 0),
@@ -36,6 +43,11 @@ URLS = {
     "swift-highlight": "https://github.com/ThorFuchs/Swift-Highlight.git",
     "swift-katex": "https://github.com/ThorFuchs/Swift-KaTeX.git",
     "swift-mermaid": "https://github.com/ThorFuchs/Swift-Mermaid.git",
+    "swift-diagrams": "https://github.com/ThorFuchs/Swift-Diagrams.git",
+    "swift-echarts": "https://github.com/ThorFuchs/Swift-ECharts.git",
+    "swift-vega-lite": "https://github.com/ThorFuchs/Swift-Vega-Lite.git",
+    "swift-antv": "https://github.com/ThorFuchs/Swift-AntV.git",
+    "swift-vectorkit": "https://github.com/ThorFuchs/Swift-VectorKit.git",
     "swift-math-engine": "https://github.com/ThorFuchs/Swift-Math-Engine.git",
     "swift-crypto": "https://github.com/apple/swift-crypto.git",
     "swift-asn1": "https://github.com/apple/swift-asn1.git",
@@ -74,7 +86,7 @@ def check(scope, checkout_dir):
     # from 1.4.0 it depends on Swift-JSON, which then belongs to the closure.
     highlight = actual.get("swift-highlight", {}).get("state", {}).get("version")
     if "swift-highlight" in expected and isinstance(highlight, str) and \
-            stable_tuple(highlight, "swift-highlight") >= (1, 4, 0):
+            stable_tuple(highlight, "swift-highlight") >= (1, 4, 0) and "swift-json" not in expected:
         expected = list(expected) + ["swift-json"]
     checker.require(len(entries) == len(actual) and set(actual) == set(expected), "Unexpected pin closure")
     checkouts = checkout_dir or package / ".build/checkouts"

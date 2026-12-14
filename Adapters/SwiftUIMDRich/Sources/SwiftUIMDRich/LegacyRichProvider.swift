@@ -19,7 +19,7 @@ public struct LegacyRichStatistics: Sendable {
 /// reuse across provider revisions. No failed or cancelled result is retained.
 @MainActor
 public final class LegacyRichProvider: NativeRichArtifactProvider {
-    public nonisolated static let revision = "katex-0.2.1/mermaid-0.1.5/pdf-profile-1"
+    public nonisolated static let revision = "katex-0.2.1/mermaid-0.4/pdf-profile-1"
     private struct Entry {
         let key: RichArtifactRequest
         let value: NativeRichPDF

@@ -5,7 +5,6 @@ import CoreGraphics
 @testable import SwiftUIMDCore
 import Testing
 @testable import SwiftUIMDRich
-import SwiftUIMDMermaid
 #if os(macOS)
 import AppKit
 #endif
@@ -110,30 +109,5 @@ private func containsInk(_ artwork: NativeRichPDF) throws -> Bool {
     } catch {
         #expect(provider.statistics().retainedEntries == 0)
     }
-}
-
-@Test @MainActor func nr105MermaidRegistrationRendersOnlyDiagramsThroughTheEngineHost() async throws {
-    #if os(macOS)
-    _ = NSApplication.shared
-    #endif
-    let registration = MarkdownArtworkEngineRegistration.mermaidDiagrams
-    // 0.2.0: Mermaid-only provider of the root package's `Diagrams` trait.
-    #expect(registration.identity == MermaidDiagramProvider.revision)
-    #expect(registration.kinds == [.mermaid])
-    let catalog = try MarkdownEngineCatalog.none.adding(registration)
-    let host = MarkdownEngineHost()
-    let session = NativeSemanticDocumentSession(engines: host)
-    let semantic = SemanticMarkdownRequest(source: .init(
-        "```mermaid\ngraph LR\n  A --> B\n```\n\nInline $x$ stays source.\n", mathRecognition: .enabled),
-        style: try .canonicalDefault())
-    let inputs = NativeSemanticSourceRequest.inputs(semantic, colorScheme: .light, width: 480,
-        resources: nil, highlighting: nil, richProvider: nil, mathPointSize: 0, engineCatalog: catalog)
-    await session.load(inputs, resources: nil, highlighting: nil, richProvider: nil)
-    guard case .ready(let presentation) = session.phase(for: inputs) else {
-        Issue.record("Semantic presentation is not ready"); return
-    }
-    let artwork = try #require(presentation.richArtwork)
-    #expect(artwork.blockIDs.count == 1 && artwork.inlineAttachments.isEmpty)
-    #expect(host.creations == 1 && host.renders == 1)
 }
 

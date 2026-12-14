@@ -8,7 +8,7 @@ A document-oriented, native SwiftUI Markdown rendering package. GFM semantics ar
 - tables, lists, quotes, code, endnotes and images;
 - host-authorized links, with accessibility and localized navigation;
 - prepared-document and block views for editors, with per-block identity across revisions;
-- the optional Mermaid, Swift Math Engine and highlighting engines as products of this package (KaTeX stays a local adapter until its retirement);
+- the optional diagram (Swift-Diagrams: Mermaid, Vega-Lite, ECharts, AntV G2), Swift Math Engine and highlighting engines as products of this package (KaTeX stays a local adapter until its retirement);
 - a cross-renderer comparison against View Markdown (NR09D/NR09E).
 
 See the [audit and completion plan](Docs/NR10-AUDIT-2026-12-09.md), the [0.2.0 Edit-view contracts](Docs/V020-EDIT-VIEW-CONTRACTS.md) and the [ROADMAP](Docs/ROADMAP.md).
@@ -21,7 +21,7 @@ Add the package by URL. Every library is a product of this one package:
 .package(url: "https://github.com/ThorFuchs/SwiftUI-MD.git", from: "0.2.0"),
 // in a target:
 .product(name: "SwiftUIMD", package: "SwiftUI-MD"),
-.product(name: "SwiftUIMDMermaid", package: "SwiftUI-MD"),    // Mermaid diagram artwork
+.product(name: "SwiftUIMDDiagrams", package: "SwiftUI-MD"),   // diagram artwork (Swift-Diagrams)
 .product(name: "SwiftUIMDMath", package: "SwiftUI-MD"),       // Swift Math Engine artwork
 .product(name: "SwiftUIMDHighlight", package: "SwiftUI-MD"),  // Swift-Highlight analysis
 ```
@@ -31,10 +31,10 @@ Add the package by URL. Every library is a product of this one package:
 | `SwiftUIMDCore` | — | Swift-GFM ≥ 1.3.0 < 2.0.0 | Linux, macOS 15, iOS 18 |
 | `SwiftUIMD` | — | — | macOS 15, iOS 18 |
 | `SwiftUIMDHighlight` | `Highlighting` | Swift-Highlight ≥ 1.1.0 < 2.0.0 | Linux, macOS 15, iOS 18 |
-| `SwiftUIMDMermaid` | `Diagrams` | Swift-Mermaid 0.1.x (≥ 0.1.5) | macOS 15, iOS 18 |
+| `SwiftUIMDDiagrams` | `Diagrams` | Swift-Diagrams 0.1.x (≥ 0.1.0) | macOS 15, iOS 18 |
 | `SwiftUIMDMath` | `Math` | Swift-Math-Engine 0.1.x | macOS 15, iOS 18 |
 
-All three traits are on by default. A host that wants fewer engines lists the traits it wants, for example `.package(url: …, from: "0.2.0", traits: ["Highlighting"])`; the code of a disabled trait is not compiled and its dependency is not fetched. The visible renderer and the semantic IR stay WebKit/HTML-free; only `SwiftUIMDMermaid` uses Swift-Mermaid's offscreen WebKit producer. By owner decision (2026-12-10) Swift-KaTeX is not in this package's graph: the transitional KaTeX + Mermaid `LegacyRichProvider` stays in the local `Adapters/SwiftUIMDRich` package until KaTeX is retired. A host that already depends on Swift-KaTeX registers its own KaTeX provider (see below).
+All three traits are on by default. A host that wants fewer engines lists the traits it wants, for example `.package(url: …, from: "0.2.0", traits: ["Highlighting"])`; the code of a disabled trait is not compiled and its dependency is not fetched. The visible renderer and the semantic IR stay WebKit/HTML-free; only `SwiftUIMDDiagrams` uses offscreen producers (Swift-Mermaid's WebKit host; the chart engines run in JavaScriptCore). By owner decision (2026-12-10) Swift-KaTeX is not in this package's graph: the transitional KaTeX + Mermaid `LegacyRichProvider` stays in the local `Adapters/SwiftUIMDRich` package until KaTeX is retired. A host that already depends on Swift-KaTeX registers its own KaTeX provider (see below).
 
 ## Portable preparation
 
@@ -66,13 +66,13 @@ An editor that shows one row per top-level block prepares the document after eve
 
 ```swift
 import SwiftUIMD
-import SwiftUIMDMermaid
+import SwiftUIMDDiagrams
 
-// Formulas from the host's own KaTeX provider, diagrams from Mermaid.
+// Formulas from the host's own KaTeX provider, diagrams from Swift-Diagrams.
 let engines = try MarkdownEngineCatalog.none
     .adding(MarkdownArtworkEngineRegistration(identity: "app-katex/pdf-1",
         kinds: [.mathInline, .mathDisplay], concurrencyLimit: 2) { HostKaTeXProvider() }!)
-    .adding(.mermaidDiagrams)
+    .adding(.diagrams)
 
 // After each edit: model.update(to: try MarkdownPreparer().prepare(text))
 ForEach(model.rows) { row in
@@ -80,6 +80,7 @@ ForEach(model.rows) { row in
         .onMarkdownBlockHeightChange { height in rowHeights[row.id] = height }
 }
 .markdownEngineCatalog(engines)
+.markdownSpecialContentAdmission(.standardWithDiagrams)  // mermaid, vega-lite, echarts, g2 fences
 .onMarkdownRefusal { block, reason in log(block, reason) }
 ```
 
@@ -100,7 +101,7 @@ Only the host API is public: the views (`MarkdownView`, `NativeRichMarkdownView`
 
 ## Optional rich artwork (NR07A)
 
-`Adapters/SwiftUIMDRich` is an explicit Apple-only, Swift 6.4 local package (not resolvable by URL). It requires compatible Swift-KaTeX 0.2.1 and Swift-Mermaid 0.1.5 releases, using their local offscreen WebKit hosts to prepare PDFs; the visible renderer stays WebKit-free. Mermaid alone is the root product `SwiftUIMDMermaid` (trait `Diagrams`). Pass its `LegacyRichProvider` as `artwork:` to `MarkdownView(document:)` or `MarkdownView(block:in:)`, or use `NativeRichMarkdownView(markdown:provider:)`, which renders actual `math` and `mermaid` fences via native PDF drawing. Pending/failed blocks retain source. NR07B.2 opts into typed dollar math in NativeRichMarkdownView; inline formulas use the baseline-aware TextRenderer. Ordinary MarkdownView and MarkdownPreparer default to disabled math recognition. Pending/failed formulas retain delimited source. No extra Markdown parser.
+`Adapters/SwiftUIMDRich` is an explicit Apple-only, Swift 6.4 local package (not resolvable by URL). It requires compatible Swift-KaTeX 0.2.1 and Swift-Mermaid 0.4 releases, using their local offscreen WebKit hosts to prepare PDFs; the visible renderer stays WebKit-free. Diagrams alone are the root product `SwiftUIMDDiagrams` (trait `Diagrams`). Pass its `LegacyRichProvider` as `artwork:` to `MarkdownView(document:)` or `MarkdownView(block:in:)`, or use `NativeRichMarkdownView(markdown:provider:)`, which renders actual `math` and `mermaid` fences via native PDF drawing. Pending/failed blocks retain source. NR07B.2 opts into typed dollar math in NativeRichMarkdownView; inline formulas use the baseline-aware TextRenderer. Ordinary MarkdownView and MarkdownPreparer default to disabled math recognition. Pending/failed formulas retain delimited source. No extra Markdown parser.
 
 See the [adapter README](Adapters/SwiftUIMDRich/README.md).
 

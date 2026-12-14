@@ -214,11 +214,24 @@ jobs:
           swift test --package-path Adapters/SwiftUIMDMath 2>&1 | tee "$SWIFTUIMD_MATH_EVIDENCE_DIR/tests.log"
           python3 Scripts/verify-nr07c-math.py tests "$SWIFTUIMD_MATH_EVIDENCE_DIR/tests.log" "$SWIFTUIMD_MATH_EVIDENCE_DIR"
           python3 Scripts/verify-nr07c-math.py custody
+      - name: Resolve Swift-Diagrams harness (0.3.0)
+        if: runner.os == 'macOS'
+        run: |
+          swift package --package-path Adapters/SwiftUIMDDiagrams resolve
+          python3 Scripts/verify-diagrams.py custody
+      - name: Swift-Diagrams harness tests (0.3.0)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p "$RUNNER_TEMP/swiftuimd-evidence/diagrams"
+          set -o pipefail
+          swift test --package-path Adapters/SwiftUIMDDiagrams 2>&1 | tee "$RUNNER_TEMP/swiftuimd-evidence/diagrams/tests.log"
+          python3 Scripts/verify-diagrams.py tests "$RUNNER_TEMP/swiftuimd-evidence/diagrams/tests.log"
+          python3 Scripts/verify-diagrams.py custody
       - name: Public API baseline and documentation (NR10.1)
         run: |
           set -euo pipefail
           # 0.2.0: every public product has a baseline; DocC for modules with a catalog.
-          if [ "$RUNNER_OS" = macOS ]; then MODULES="SwiftUIMD SwiftUIMDMermaid SwiftUIMDMath SwiftUIMDHighlight SwiftUIMDEditor"; DOCC="xcrun docc"; else MODULES="SwiftUIMDCore SwiftUIMDHighlight"; DOCC="$(dirname "$(readlink -f "$(command -v swift)")")/docc"; fi
+          if [ "$RUNNER_OS" = macOS ]; then MODULES="SwiftUIMD SwiftUIMDDiagrams SwiftUIMDMath SwiftUIMDHighlight SwiftUIMDEditor"; DOCC="xcrun docc"; else MODULES="SwiftUIMDCore SwiftUIMDHighlight"; DOCC="$(dirname "$(readlink -f "$(command -v swift)")")/docc"; fi
           echo "DocC: $DOCC"; $DOCC --help >/dev/null
           for MODULE in $MODULES; do
             SG="$RUNNER_TEMP/symbolgraphs-$MODULE"
