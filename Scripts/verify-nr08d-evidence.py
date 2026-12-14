@@ -89,14 +89,17 @@ def integrated_receipt(directory):
     expected = {
         "richOccurrences": "7", "richReady": "6", "richRefused": "1",
         "inlineAttachments": "3", "standaloneImages": "1", "highlightedBlocks": "2",
-        "planBuilds": "3", "analysisAttempts": "1", "nativePreparations": "13",
+        "planBuilds": "3", "analysisAttempts": "1",
+        # Editor performance P1-2: a return to an earlier appearance or style
+        # reuses the shared native layout of identical inputs (13 before).
+        "nativePreparations": "11",
         # 0.2.0 (P0-2): repeats are answered by the content-keyed engine
         # host, so the provider's own cache reports no hits.
         "producerCalls": "12", "cacheHits": "0",
     }
-    for key, value in expected.items():
-        checker.require(actual.get(key) == value,
-                        f"Incorrect integrated receipt {key}: {actual.get(key)!r} != {value!r}")
+    wrong = [f"{key}: {actual.get(key)!r} != {value!r}" for key, value in expected.items()
+             if actual.get(key) != value]
+    checker.require(not wrong, "Incorrect integrated receipt " + "; ".join(wrong))
     wide = png_size(directory / "nr08d-light-wide.png")
     narrow = png_size(directory / "nr08d-light-narrow.png")
     checker.require(wide[0] == 664 and narrow[0] == 264 and narrow[1] > wide[1],
