@@ -117,6 +117,11 @@ struct NativeSemanticSourceContent: View {
         switch request {
         case .failure(let error):
             failure(String(describing: error), blockLocal: false, block: nil)
+        case .success(let request) where layout == .lazy && request.block == nil && request.prepared != nil:
+            // 0.2.0 (P1-6): a lazy prepared document lays out each top-level
+            // block only when its row appears.
+            NativeSemanticLazyDocument(request: request, highlighting: highlighting,
+                richProvider: richProvider, mathPointSize: mathPointSize, links: links, navigator: navigator)
         case .success(let request):
             let richProvider = artworkProvider
             let inputs = NativeSemanticSourceRequest.inputs(request, colorScheme: colorScheme,

@@ -7,6 +7,9 @@ import SwiftUIMDCore
 /// The host owns the scroll container, paper, padding and selection.
 /// Eager is the previous deterministic offscreen/short-document behavior.
 /// Lazy creates only the top-level block views SwiftUI currently needs.
+/// 0.2.0 (P1-6): for a prepared document, lazy also prepares each top-level
+/// block's native layout only when its row first appears, so a long document
+/// opens in time independent of its length.
 public enum MarkdownLayoutMode: Sendable, Equatable {
     case eager, lazy
 }

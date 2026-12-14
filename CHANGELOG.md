@@ -42,6 +42,8 @@ every edit. Details: [Docs/V020-EDIT-VIEW-CONTRACTS.md](Docs/V020-EDIT-VIEW-CONT
 - `MarkdownPreparer.prepare(_:applyingTo:)` re-prepares a document after a
   `MarkdownSourceEdit`. Where it is provably identical, only a window of
   top-level blocks around the edit is parsed; otherwise the whole document.
+- `layout: .lazy` with a prepared document lays out each top-level block
+  only when its row first appears (rows share one semantic plan).
 - `MarkdownView.prewarm(_:…)` builds a revision's shared plan off the main
   actor; identical inputs share native layouts across views.
 - Memoized font metrics, PDF artwork decoded once, coalesced artwork
