@@ -2,6 +2,11 @@
 import Foundation
 import Observation
 import SwiftUI
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 import SwiftUIMD
 import SwiftUIMDCore
 
@@ -138,6 +143,9 @@ public struct MarkdownBlockEditor<Editor: View>: View {
             ForEach(model.rows) { row in
                 if row.id == model.activeBlock {
                     editor($model.draft)
+                        // Until the source editor can size itself to its text
+                        // (Swift-Highlight issue draft), reserve its lines.
+                        .frame(height: Self.height(of: model.draft))
                         .onKeyPress(.escape) {
                             Task { await model.commit() }
                             return .handled
@@ -150,5 +158,17 @@ public struct MarkdownBlockEditor<Editor: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The draft's lines in the system monospaced font, plus editor insets.
+    static func height(of draft: String) -> CGFloat {
+        let lines = draft.reduce(1) { $1 == "\n" ? $0 + 1 : $0 }
+        #if os(macOS)
+        let font = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        let line = NSLayoutManager().defaultLineHeight(for: font)
+        #else
+        let line = UIFont.monospacedSystemFont(ofSize: UIFont.systemFontSize, weight: .regular).lineHeight
+        #endif
+        return ceil(CGFloat(min(lines, 400)) * line) + 16
     }
 }
