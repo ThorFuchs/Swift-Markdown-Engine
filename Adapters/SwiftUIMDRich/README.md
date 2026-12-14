@@ -1,6 +1,6 @@
 # SwiftUIMDRich — transitional rich artwork
 
-Opt-in local SwiftPM adapter in the SwiftUI-MD checkout. Requires Swift 6.4 and an Apple SDK/WebKit content process. Root package also requires Swift tools 6.4+, but retains no KaTeX, Mermaid or WebKit dependency. Both packages declare macOS 15/iOS 18 deployment floors; runtime minimum-OS qualification is open.
+Opt-in local SwiftPM adapter in the SwiftUI-MD checkout. Owner decision 2026-12-10: KaTeX stays out of the root package, so this transitional provider stays here until KaTeX is retired; Mermaid alone is the root product `SwiftUIMDMermaid` (trait `Diagrams`). Requires Swift 6.4 and an Apple SDK/WebKit content process. The visible renderer and semantic IR stay WebKit-free. macOS 15/iOS 18 deployment floors; runtime minimum-OS qualification of rich rendering is open.
 
 Exact releases: Swift-KaTeX 0.2.1 (KaTeX 0.19.1), Swift-Mermaid 0.1.5 (Mermaid 12.3.0). Both use local offscreen WebKit hosts. The actual document uses native SwiftUI Text, Grid and Canvas, not visible WebViews. PDF artifacts are prepared asynchronously outside body. Bundled packages' local-resource/content-rule/trust policies apply; not a general sandbox or hard resource guarantee.
 
@@ -31,7 +31,9 @@ swift test --package-path Adapters/SwiftUIMDRich
 swift run --package-path Adapters/SwiftUIMDRich SwiftUIMDRichSpecimen
 ```
 
-This nested package is for local development/qualification, not direct remote subdirectory installation by URL. Final packaging follows release review.
+This nested package is for local development/qualification, not remote subdirectory installation by URL.
+
+0.2.0: pass the provider as `artwork:` to `MarkdownView(document:)` or `MarkdownView(block:in:)`, or set it with `.markdownArtworkProvider(provider)`. Its `artworkIdentity` is `LegacyRichProvider.revision`, so results are shared across instances; KaTeX draws in the role's ink from the style.
 
 ## NR08C media specimen
 

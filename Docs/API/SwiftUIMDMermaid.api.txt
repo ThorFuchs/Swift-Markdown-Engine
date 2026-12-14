@@ -1,0 +1,7 @@
+MarkdownArtworkEngineRegistration.mermaidDiagrams | static let mermaidDiagrams: MarkdownArtworkEngineRegistration
+MermaidDiagramProvider | @MainActor final class MermaidDiagramProvider
+MermaidDiagramProvider.artworkIdentity | nonisolated var artworkIdentity: String? { get }
+MermaidDiagramProvider.init() | @MainActor init()
+MermaidDiagramProvider.producerCalls | @MainActor var producerCalls: Int { get }
+MermaidDiagramProvider.render(_:) | @MainActor func render(_ request: RichArtifactRequest) async throws -> NativeRichPDF
+MermaidDiagramProvider.revision | nonisolated static let revision: String

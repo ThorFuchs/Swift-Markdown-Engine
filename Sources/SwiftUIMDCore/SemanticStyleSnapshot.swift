@@ -52,12 +52,23 @@ public struct SemanticStyleSnapshot: Sendable, Equatable {
     public static let maximumTransferBytes = 256 * 1024
     public let theme: SemanticStyleContract.ResolvedDocumentTheme
     public let purpose: SemanticStylePurpose
+    /// SHA-256 of the canonical (sorted-key) JSON of `theme`. The canonical
+    /// bytes determine the decoded theme (the round trip is verified at
+    /// admission), so equal fingerprints mean equal themes. Views compare
+    /// snapshots on every update; this keeps that comparison O(1) instead of
+    /// a deep walk of every role (performance review P0-3).
+    private let fingerprint: [UInt64]
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.purpose == rhs.purpose && lhs.fingerprint == rhs.fingerprint
+    }
 
     public init(encodedTheme: Data, purpose: SemanticStylePurpose = .saved) throws {
         guard !encodedTheme.isEmpty, encodedTheme.count <= Self.maximumTransferBytes else {
             throw SemanticStyleAdmissionError.inputBudget
         }
         let decoded: SemanticStyleContract.ResolvedDocumentTheme
+        let canonical: Data
         do {
             decoded = try JSONDecoder().decode(SemanticStyleContract.ResolvedDocumentTheme.self, from: encodedTheme)
             // A source-owned encoder omits absent optional fields. Detect
@@ -71,6 +82,7 @@ public struct SemanticStyleSnapshot: Sendable, Equatable {
             guard before == after else {
                 throw SemanticStyleAdmissionError.unknownOrNoncanonicalFields
             }
+            canonical = after
         } catch let failure as SemanticStyleAdmissionError {
             throw failure
         } catch {
@@ -79,6 +91,10 @@ public struct SemanticStyleSnapshot: Sendable, Equatable {
         try Self.validate(decoded, purpose: purpose)
         self.theme = decoded
         self.purpose = purpose
+        let digest = SHA256Digest.hash(Array(canonical))
+        self.fingerprint = stride(from: 0, to: 32, by: 8).map { offset in
+            digest[offset..<offset + 8].reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
+        }
     }
 
     public func style(for role: SemanticStyleContract.DocumentStyleRole,

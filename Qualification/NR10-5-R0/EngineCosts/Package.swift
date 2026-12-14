@@ -8,15 +8,16 @@ let package = Package(
     name: "NR105EngineCosts",
     platforms: [.macOS(.v15), .iOS(.v18)],
     dependencies: [
-        .package(name: "SwiftUI-MD", path: "../../.."),
-        .package(name: "SwiftUIMDMath", path: "../../../Adapters/SwiftUIMDMath"),
+        // 0.2.0 (P0-8): math is a trait-guarded root product; the
+        // transitional KaTeX + Mermaid provider stays in its local package.
+        .package(name: "SwiftUI-MD", path: "../../..", traits: ["Math"]),
         .package(name: "SwiftUIMDRich", path: "../../../Adapters/SwiftUIMDRich"),
     ],
     targets: [
         .testTarget(name: "EngineCostTests", dependencies: [
             .product(name: "SwiftUIMDCore", package: "SwiftUI-MD"),
             .product(name: "SwiftUIMD", package: "SwiftUI-MD"),
-            .product(name: "SwiftUIMDMath", package: "SwiftUIMDMath"),
+            .product(name: "SwiftUIMDMath", package: "SwiftUI-MD"),
             .product(name: "SwiftUIMDRich", package: "SwiftUIMDRich"),
         ]),
     ],

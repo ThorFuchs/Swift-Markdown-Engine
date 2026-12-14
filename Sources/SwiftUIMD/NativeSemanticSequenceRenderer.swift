@@ -183,11 +183,12 @@ package enum NativeSemanticSequenceRenderer {
         attachments: [PreparedNodeID: NativeInlineAttachment] = [:],
         links: NativeSemanticLinks? = nil,
         notes: NativeSemanticNotes? = nil,
-        block: PreparedNodeID? = nil) throws
+        block: PreparedNodeID? = nil,
+        blockAccessibility: [PreparedNodeID: SemanticBlockAccessibility]? = nil) throws
         -> NativeSemanticDocumentPreparation? {
         guard let sequences = try prepareSubtree(plan, startingAt: plan.root,
             availableWidth: availableWidth, attachments: attachments, links: links,
-            notes: notes, rootBlock: block) else { return nil }
+            notes: notes, rootBlock: block, blockAccessibility: blockAccessibility) else { return nil }
         return .init(revision: plan.revision, selection: plan.selection,
             root: plan.root, sequences: sequences)
     }
@@ -200,7 +201,8 @@ package enum NativeSemanticSequenceRenderer {
         startingAt sequenceID: SemanticBlockSequenceID, availableWidth: Double,
         attachments: [PreparedNodeID: NativeInlineAttachment],
         links: NativeSemanticLinks?, notes: NativeSemanticNotes?,
-        rootBlock: PreparedNodeID? = nil) throws
+        rootBlock: PreparedNodeID? = nil,
+        blockAccessibility shared: [PreparedNodeID: SemanticBlockAccessibility]? = nil) throws
         -> [SemanticBlockSequenceID: NativeSemanticSequencePlacement]? {
         // NR09B.7c.1: explicit admission boundary before any measurement.
         guard plan.selection.snapshot.theme.profile == .markdownV2 else {
@@ -268,7 +270,8 @@ package enum NativeSemanticSequenceRenderer {
         if let notes, notes.revision != plan.revision {
             throw NativeSemanticLinkError.foreignRevision
         }
-        let blockAccessibility = plan.blockAccessibility
+        // 0.2.0 (P0-4): block views pass the map the revision store holds.
+        let blockAccessibility = shared ?? plan.blockAccessibility
         var inlineStyle = NativeInlineStyle()
         inlineStyle.linkTokens = links?.tokensByRun ?? [:]
         inlineStyle.noteTokens = notes?.tokensByRun ?? [:]

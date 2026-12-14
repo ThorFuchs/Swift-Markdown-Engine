@@ -1,3 +1,5 @@
+BlockContentKey | struct BlockContentKey
+BlockContentKey.description | var description: String { get }
 CodeHighlightDisposition | enum CodeHighlightDisposition
 CodeHighlightDisposition.inputBudgetExceeded | case inputBudgetExceeded
 CodeHighlightDisposition.outputBudgetExceeded | case outputBudgetExceeded
@@ -17,6 +19,16 @@ CodeHighlightLanguage | enum CodeHighlightLanguage
 CodeHighlightLanguage.explicit(for:) | static func explicit(for code: PreparedCode) -> String?
 CodeHighlightProvider | protocol CodeHighlightProvider : AnyObject, Sendable
 CodeHighlightProvider.prepare(_:) | func prepare(_ document: PreparedDisplayDocument) async throws -> PreparedCodeHighlights
+CodeTokenPalette | struct CodeTokenPalette
+CodeTokenPalette.Style | struct Style
+CodeTokenPalette.Style.bold | var bold: Bool
+CodeTokenPalette.Style.color | var color: SemanticStyleContract.ResolvedThemeColor?
+CodeTokenPalette.Style.init(color:bold:italic:) | init(color: SemanticStyleContract.ResolvedThemeColor? = nil, bold: Bool = false, italic: Bool = false)
+CodeTokenPalette.Style.init(from:) | init(from decoder: any Decoder) throws
+CodeTokenPalette.Style.italic | var italic: Bool
+CodeTokenPalette.init(from:) | init(from decoder: any Decoder) throws
+CodeTokenPalette.init(scopes:) | init(scopes: [String : Style])
+CodeTokenPalette.scopes | var scopes: [String : Style]
 InlineTraits | struct InlineTraits
 InlineTraits.emphasis | static let emphasis: InlineTraits
 InlineTraits.init(rawValue:) | init(rawValue: UInt8)
@@ -29,6 +41,23 @@ LinkReference.title | let title: String
 MarkdownAnnotationEngineRegistration | struct MarkdownAnnotationEngineRegistration
 MarkdownAnnotationEngineRegistration.identity | let identity: String
 MarkdownAnnotationEngineRegistration.init(identity:make:) | init?(identity: String, make: @escaping @Sendable () throws -> any CodeHighlightProvider)
+MarkdownBlockID | struct MarkdownBlockID
+MarkdownBlockID.description | var description: String { get }
+MarkdownBlockRow | struct MarkdownBlockRow
+MarkdownBlockRow.block | let block: PreparedBlock
+MarkdownBlockRow.id | let id: MarkdownBlockID
+MarkdownDocumentChange | struct MarkdownDocumentChange
+MarkdownDocumentChange.changed | let changed: [MarkdownBlockID]
+MarkdownDocumentChange.inserted | let inserted: [MarkdownBlockID]
+MarkdownDocumentChange.isEmpty | var isEmpty: Bool { get }
+MarkdownDocumentChange.removed | let removed: [MarkdownBlockID]
+MarkdownDocumentModel | struct MarkdownDocumentModel
+MarkdownDocumentModel.document | var document: PreparedMarkdownDocument { get }
+MarkdownDocumentModel.id(of:) | func id(of block: PreparedNodeID) -> MarkdownBlockID?
+MarkdownDocumentModel.init(_:) | init(_ document: PreparedMarkdownDocument)
+MarkdownDocumentModel.row(_:) | func row(_ id: MarkdownBlockID) -> MarkdownBlockRow?
+MarkdownDocumentModel.rows | var rows: [MarkdownBlockRow] { get }
+MarkdownDocumentModel.update(to:) | @discardableResult mutating func update(to newDocument: PreparedMarkdownDocument) -> MarkdownDocumentChange
 MarkdownImageResourceKey | struct MarkdownImageResourceKey
 MarkdownImageResourceKey.destination | var destination: String { get }
 MarkdownImageResourceKey.init(_:) | init?(_ destination: String)
@@ -51,6 +80,7 @@ MarkdownPreparationCacheLimits.standard | static let standard: MarkdownPreparati
 MarkdownPreparationError | enum MarkdownPreparationError
 MarkdownPreparationError.depthLimit | case depthLimit
 MarkdownPreparationError.inputLimit | case inputLimit
+MarkdownPreparationError.invalidEdit | case invalidEdit
 MarkdownPreparationError.invalidStructure(path:expected:) | case invalidStructure(path: [Int], expected: String)
 MarkdownPreparationError.nodeLimit | case nodeLimit
 MarkdownPreparationStatistics | struct MarkdownPreparationStatistics
@@ -66,8 +96,14 @@ MarkdownPreparer.init() | init()
 MarkdownPreparer.maximumDepth | static let maximumDepth: Int
 MarkdownPreparer.maximumInputBytes | static let maximumInputBytes: Int
 MarkdownPreparer.maximumNodes | static let maximumNodes: Int
+MarkdownPreparer.prepare(_:applyingTo:) | func prepare(_ edit: MarkdownSourceEdit, applyingTo document: PreparedMarkdownDocument) throws -> PreparedMarkdownDocument
 MarkdownPreparer.prepare(_:configuration:mathRecognition:) | func prepare(_ source: String, configuration: MarkdownConfiguration = .gfm, mathRecognition: MarkdownMathRecognition = .disabled) throws -> PreparedMarkdownDocument
 MarkdownPreparer.prepare(parsed:) | func prepare(parsed: MarkdownDocument) throws -> PreparedMarkdownDocument
+MarkdownSourceEdit | struct MarkdownSourceEdit
+MarkdownSourceEdit.applied(to:) | func applied(to source: String) -> String?
+MarkdownSourceEdit.init(utf8Range:replacement:) | init(utf8Range: Range<Int>, replacement: String)
+MarkdownSourceEdit.replacement | let replacement: String
+MarkdownSourceEdit.utf8Range | let utf8Range: Range<Int>
 MarkdownSourceRequest | struct MarkdownSourceRequest
 MarkdownSourceRequest.==(_:_:) | static func == (lhs: `Self`, rhs: `Self`) -> Bool
 MarkdownSourceRequest.configuration | let configuration: MarkdownConfiguration
@@ -104,9 +140,12 @@ PreparedBlock.Content.paragraph(_:) | case paragraph([PreparedInline])
 PreparedBlock.Content.quote(_:) | case quote([PreparedBlock])
 PreparedBlock.Content.table(_:) | case table(PreparedTable)
 PreparedBlock.Content.thematicBreak | case thematicBreak
+PreparedBlock.alert | let alert: MarkdownAlert.Kind?
 PreparedBlock.content | let content: Content
+PreparedBlock.contentKey | let contentKey: BlockContentKey
 PreparedBlock.id | let id: PreparedNodeID
 PreparedBlock.sourceRange | let sourceRange: MarkdownSourceRange?
+PreparedBlock.utf8Range | let utf8Range: MarkdownByteRange?
 PreparedCode | struct PreparedCode
 PreparedCode.fence | let fence: MarkdownCodeFence?
 PreparedCode.info | let info: String
@@ -139,6 +178,7 @@ PreparedFormula.fallback | let fallback: String
 PreparedFormula.index | let index: Int
 PreparedFormula.literal | let literal: String
 PreparedFormula.origin | let origin: MarkdownMathOrigin
+PreparedFormula.utf8Range | let utf8Range: MarkdownByteRange?
 PreparedImage | struct PreparedImage
 PreparedImage.alt | let alt: [PreparedInline]
 PreparedImage.destination | let destination: String
@@ -159,6 +199,7 @@ PreparedInline.link | let link: LinkReference?
 PreparedInline.semanticRolePath | let semanticRolePath: [SemanticStyleContract.DocumentStyleRole]
 PreparedInline.sourceRange | let sourceRange: MarkdownSourceRange?
 PreparedInline.traits | let traits: InlineTraits
+PreparedInline.utf8Range | let utf8Range: MarkdownByteRange?
 PreparedList | struct PreparedList
 PreparedList.items | let items: [PreparedListItem]
 PreparedList.style | let style: MarkdownListStyle
@@ -170,13 +211,16 @@ PreparedListItem.checked | let checked: Bool?
 PreparedListItem.id | let id: PreparedNodeID
 PreparedListItem.sourceRange | let sourceRange: MarkdownSourceRange?
 PreparedMarkdownDocument | struct PreparedMarkdownDocument
+PreparedMarkdownDocument.block(withContentKey:) | func block(withContentKey key: BlockContentKey) -> PreparedBlock?
 PreparedMarkdownDocument.blocks | let blocks: [PreparedBlock]
 PreparedMarkdownDocument.configuration | let configuration: MarkdownConfiguration
 PreparedMarkdownDocument.containsTablesWithoutMath | let containsTablesWithoutMath: Bool
 PreparedMarkdownDocument.diagnostics | let diagnostics: [RenderDiagnostic]
+PreparedMarkdownDocument.gap(before:style:mode:adjustments:) | func gap(before block: PreparedBlock, style: SemanticStyleSnapshot, mode: SemanticStyleContract.ResolvedThemeColorMode, adjustments: SemanticStyleContract.ReaderThemeAdjustments = .init()) throws -> Double
 PreparedMarkdownDocument.mathRecognition | let mathRecognition: MarkdownMathRecognition
 PreparedMarkdownDocument.revision | let revision: UUID
 PreparedMarkdownDocument.source | let source: String
+PreparedMarkdownDocument.source(of:) | func source(of block: PreparedBlock) -> Substring?
 PreparedNodeID | struct PreparedNodeID
 PreparedNodeID.path | let path: [Int]
 PreparedNodeID.revision | let revision: UUID
@@ -216,7 +260,9 @@ RichArtifactAppearance.light | case light
 RichArtifactRequest | struct RichArtifactRequest
 RichArtifactRequest.appearance | let appearance: RichArtifactAppearance
 RichArtifactRequest.content | let content: RichArtifactSource
-RichArtifactRequest.init(content:appearance:mathPointSize:) | init?(content: RichArtifactSource, appearance: RichArtifactAppearance = .light, mathPointSize: Double = 18)
+RichArtifactRequest.foreground | let foreground: SemanticStyleContract.ResolvedThemeColor?
+RichArtifactRequest.init(content:appearance:mathPointSize:foreground:) | init?(content: RichArtifactSource, appearance: RichArtifactAppearance = .light, mathPointSize: Double = 18, foreground: SemanticStyleContract.ResolvedThemeColor? = nil)
+RichArtifactRequest.inkHex | var inkHex: String { get }
 RichArtifactRequest.mathPointSize | let mathPointSize: Double
 RichArtifactSource | struct RichArtifactSource
 RichArtifactSource.init(code:admission:) | init?(code: PreparedCode, admission: SpecialContentAdmission)
@@ -424,6 +470,7 @@ SemanticStyleContract.ResolvedSemanticStyle.specifiedProperties | var specifiedP
 SemanticStyleContract.ResolvedSemanticStyle.surface | let surface: ResolvedThemeSurface?
 SemanticStyleContract.ResolvedSemanticStyle.text | let text: SemanticTextOverrides
 SemanticStyleContract.ResolvedThemeColor | struct ResolvedThemeColor
+SemanticStyleContract.ResolvedThemeColor.hash(into:) | func hash(into hasher: inout Hasher)
 SemanticStyleContract.ResolvedThemeColor.hex | var hex: String { get }
 SemanticStyleContract.ResolvedThemeColor.init(from:) | init(from decoder: any Decoder) throws
 SemanticStyleContract.ResolvedThemeColor.init(hex:) | init?(hex: String)
@@ -552,6 +599,7 @@ SemanticStyleSelection.mode | let mode: SemanticStyleContract.ResolvedThemeColor
 SemanticStyleSelection.resolvedMode | var resolvedMode: SemanticStyleContract.ResolvedThemeMode { get }
 SemanticStyleSelection.snapshot | let snapshot: SemanticStyleSnapshot
 SemanticStyleSnapshot | struct SemanticStyleSnapshot
+SemanticStyleSnapshot.==(_:_:) | static func == (lhs: `Self`, rhs: `Self`) -> Bool
 SemanticStyleSnapshot.canonicalDefault() | static func canonicalDefault() throws -> SemanticStyleSnapshot
 SemanticStyleSnapshot.canonicalDefaultDonorRevision | static let canonicalDefaultDonorRevision: String
 SemanticStyleSnapshot.capability(role:property:) | func capability(role: SemanticStyleContract.DocumentStyleRole, property: SemanticStyleContract.DocumentStyleProperty) -> NativeSemanticPropertyCapability

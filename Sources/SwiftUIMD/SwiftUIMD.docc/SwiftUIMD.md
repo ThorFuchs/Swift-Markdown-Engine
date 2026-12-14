@@ -30,6 +30,7 @@ The renderer never opens a URL, fetches a resource or executes code. Links becom
 - <doc:RenderingDocuments>
 - ``MarkdownView``
 - ``MarkdownLayoutMode``
+- ``MarkdownBlockEdges``
 
 - ``NativeRichMarkdownView``
 

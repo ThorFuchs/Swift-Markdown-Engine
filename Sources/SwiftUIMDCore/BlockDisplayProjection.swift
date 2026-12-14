@@ -70,7 +70,7 @@ package struct BlockDisplayProjection: Sendable, Identifiable {
 
     // Recursion is bounded by the admitted NR01 AST depth. The original
     // source remains available on the document; no source range slicing.
-    private static func preview(_ block: PreparedBlock, _ profile: MarkdownConfiguration) -> String {
+    package static func preview(_ block: PreparedBlock, _ profile: MarkdownConfiguration) -> String {
         func inline(_ runs: [PreparedInline]) -> String {
             InlineTextProjection(runs, configuration: profile).plainText
         }

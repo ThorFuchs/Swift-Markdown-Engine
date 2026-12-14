@@ -71,7 +71,9 @@ private func snapshotHasInk(_ image: CGImage) throws -> Bool {
     }
     #expect(occurrences[0].source == occurrences[1].source)
     #expect(provider.statistics().producerCalls == 4)
-    #expect(provider.statistics().hits == 1)
+    // 0.2.0 (P0-2): the engine host coalesces the repeated formula, so the
+    // provider's own cache is not asked.
+    #expect(provider.statistics().hits == 0)
     let artwork = try #require(wideDocument.richArtwork)
     #expect(artwork.inlineAttachments.count == 3 && artwork.blockIDs.count == 2)
     guard case .displayMath = root[2].content, case .quote = root[3].content else {

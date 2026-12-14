@@ -16,8 +16,14 @@ checker.PINS["swift-highlight"] = ("1.1.0", "50b0dcf73cb8c27d0d402f52efa1e294cc3
 HIGHLIGHT = ROOT / "Adapters/SwiftUIMDHighlight"
 INTEGRATED = ROOT / "Qualification/NR08D"
 PACKAGES = {"root": ROOT, "adapter": checker.ADAPTER, "highlight": HIGHLIGHT, "integrated": INTEGRATED}
+# 0.2.0 (P0-8): the root itself resolves every trait-guarded engine
+# dependency (Swift Math Engine brings swift-crypto and swift-asn1);
+# consumers that select traits resolve only those.
+ROOT_PINS = ["swift-gfm", "swift-highlight"] + (
+    ["swift-asn1", "swift-crypto", "swift-math-engine", "swift-mermaid"]
+    if sys.platform == "darwin" else [])
 PINS = {
-    "root": ["swift-gfm"],
+    "root": ROOT_PINS,
     "adapter": ["swift-gfm", "swift-katex", "swift-mermaid"],
     "highlight": ["swift-gfm", "swift-highlight"],
     "integrated": ["swift-gfm", "swift-highlight", "swift-katex", "swift-mermaid"],
@@ -83,12 +89,17 @@ def integrated_receipt(directory):
     expected = {
         "richOccurrences": "7", "richReady": "6", "richRefused": "1",
         "inlineAttachments": "3", "standaloneImages": "1", "highlightedBlocks": "2",
-        "planBuilds": "3", "analysisAttempts": "1", "nativePreparations": "13",
-        "producerCalls": "12", "cacheHits": "2",
+        "planBuilds": "3", "analysisAttempts": "1",
+        # Editor performance P1-2: a return to an earlier appearance or style
+        # reuses the shared native layout of identical inputs (13 before).
+        "nativePreparations": "11",
+        # 0.2.0 (P0-2): repeats are answered by the content-keyed engine
+        # host, so the provider's own cache reports no hits.
+        "producerCalls": "12", "cacheHits": "0",
     }
-    for key, value in expected.items():
-        checker.require(actual.get(key) == value,
-                        f"Incorrect integrated receipt {key}: {actual.get(key)!r} != {value!r}")
+    wrong = [f"{key}: {actual.get(key)!r} != {value!r}" for key, value in expected.items()
+             if actual.get(key) != value]
+    checker.require(not wrong, "Incorrect integrated receipt " + "; ".join(wrong))
     wide = png_size(directory / "nr08d-light-wide.png")
     narrow = png_size(directory / "nr08d-light-narrow.png")
     checker.require(wide[0] == 664 and narrow[0] == 264 and narrow[1] > wide[1],

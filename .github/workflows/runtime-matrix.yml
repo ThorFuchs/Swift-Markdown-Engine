@@ -43,9 +43,20 @@ jobs:
           set -o pipefail
           export TOOLCHAINS="$(plutil -extract CFBundleIdentifier raw /Library/Developer/Toolchains/swift-6.4.3-RELEASE.xctoolchain/Info.plist)"
           swift --version | tee "$RUNNER_TEMP/evidence/macos15-swift-version.txt"
-          swift test --xunit-output "$RUNNER_TEMP/evidence/macos15-root.xml" 2>&1 | tee "$RUNNER_TEMP/evidence/macos15-root-tests.log"
+          # 0.2.0 (P0-8): the root tests need no engine; the engine traits
+          # are qualified by their harness lanes (math below).
+          swift test --disable-default-traits --xunit-output "$RUNNER_TEMP/evidence/macos15-root.xml" 2>&1 | tee "$RUNNER_TEMP/evidence/macos15-root-tests.log"
           python3 -I Scripts/verify-test-results.py xunit "$RUNNER_TEMP/evidence/macos15-root-swift-testing.xml" \
             SwiftUIMDCoreTests=Tests/SwiftUIMDCoreTests SwiftUIMDTests=Tests/SwiftUIMDTests
+      - name: Default-trait products on macOS 15 (0.2.0)
+        run: |
+          set -o pipefail
+          export TOOLCHAINS="$(plutil -extract CFBundleIdentifier raw /Library/Developer/Toolchains/swift-6.4.3-RELEASE.xctoolchain/Info.plist)"
+          # What a consumer gets by default: every engine trait on.
+          for product in SwiftUIMD SwiftUIMDHighlight SwiftUIMDMermaid SwiftUIMDMath; do
+            swift build --scratch-path "$RUNNER_TEMP/default-traits" --product "$product" 2>&1 \
+              | tee -a "$RUNNER_TEMP/evidence/macos15-default-traits.log" | grep -E "error:|Build complete" | tail -5
+          done
       - name: Swift Math Engine adapter on macOS 15 (NR10.4)
         env:
           SWIFTUIMD_MATH_EVIDENCE_DIR: ${{ runner.temp }}/evidence/math
@@ -102,13 +113,27 @@ jobs:
           dev="$(xcrun --sdk iphonesimulator --show-sdk-platform-path)/Developer"
           echo "SDK: $sdk" | tee "$RUNNER_TEMP/evidence/ios18-sdk.txt"
           ls "$dev/Library/Frameworks" "$dev/usr/lib" | tee -a "$RUNNER_TEMP/evidence/ios18-sdk.txt"
-          swift build --build-tests --triple arm64-apple-ios18.0-simulator --sdk "$sdk" \
+          swift build --build-tests --disable-default-traits --triple arm64-apple-ios18.0-simulator --sdk "$sdk" \
             -Xswiftc -F -Xswiftc "$dev/Library/Frameworks" -Xswiftc -I -Xswiftc "$dev/usr/lib" \
             -Xlinker -F -Xlinker "$dev/Library/Frameworks" -Xlinker -L -Xlinker "$dev/usr/lib" \
             2>&1 | tee "$RUNNER_TEMP/evidence/ios18-build.log" | grep -E "error:|warning: .*(Testing|XCTest)|Build complete|Compiling.*Tests" | tail -40
           find "$PWD/.build" -maxdepth 5 -name "*.xctest" | sort | tee "$RUNNER_TEMP/evidence/ios18-bundles.txt"
           swiftc -swift-version 5 -target arm64-apple-ios18.0-simulator -sdk "$sdk" \
             Qualification/NR10-3/IOSTestRunner.swift -o "$RUNNER_TEMP/IOSTestRunner"
+      - name: Build default-trait products for the iOS 18 floor (0.2.0)
+        run: |
+          set -euo pipefail
+          export TOOLCHAINS="$(plutil -extract CFBundleIdentifier raw /Library/Developer/Toolchains/swift-6.4.3-RELEASE.xctoolchain/Info.plist)"
+          sdk="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          dev="$(xcrun --sdk iphonesimulator --show-sdk-platform-path)/Developer"
+          for product in SwiftUIMD SwiftUIMDHighlight SwiftUIMDMermaid SwiftUIMDMath; do
+            # Native build system: compiles and links for the floor without
+            # code-signing resource bundles (no signing identity on CI).
+            swift build --build-system native --scratch-path "$RUNNER_TEMP/ios-default-traits" --product "$product" \
+              --triple arm64-apple-ios18.0-simulator --sdk "$sdk" \
+              -Xswiftc -F -Xswiftc "$dev/Library/Frameworks" -Xswiftc -I -Xswiftc "$dev/usr/lib" \
+              2>&1 | tee -a "$RUNNER_TEMP/evidence/ios18-default-traits.log" | grep -E "error:|complete!" | tail -5
+          done
       - name: Run root tests on the iOS 18.6 Simulator
         run: |
           set -euo pipefail

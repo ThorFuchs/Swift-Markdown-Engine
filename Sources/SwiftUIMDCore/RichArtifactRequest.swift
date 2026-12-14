@@ -32,14 +32,33 @@ public enum RichArtifactAppearance: String, Sendable, Hashable {
 public struct RichArtifactRequest: Sendable, Hashable {
     public let content: RichArtifactSource
     public let appearance: RichArtifactAppearance
+    /// The text size the artwork should match, in points. The views derive
+    /// it from the resolved style (the role's size, for example
+    /// `math.inline`), unless the host passes an explicit size.
     public let mathPointSize: Double
+    /// 0.2.0 (P0-7): the ink, the resolved foreground of the occurrence's
+    /// role in the current colour mode. Nil asks the provider for its own
+    /// appearance default (black on light, white on dark).
+    public let foreground: SemanticStyleContract.ResolvedThemeColor?
 
     public init?(content: RichArtifactSource, appearance: RichArtifactAppearance = .light,
-                 mathPointSize: Double = 18) {
+                 mathPointSize: Double = 18,
+                 foreground: SemanticStyleContract.ResolvedThemeColor? = nil) {
         guard !content.utf8.isEmpty, content.utf8.count <= content.kind.utf8Limit,
               mathPointSize.isFinite, (1...128).contains(mathPointSize) else { return nil }
         self.content = content
         self.appearance = appearance
         self.mathPointSize = mathPointSize
+        self.foreground = foreground
     }
+
+    /// The ink as `#RRGGBB`: the foreground, or the appearance default.
+    public var inkHex: String {
+        foreground?.hex ?? (appearance == .dark ? "#FFFFFF" : "#000000")
+    }
+}
+
+/// 0.2.0: the ink is part of the artwork request identity.
+extension SemanticStyleContract.ResolvedThemeColor: Hashable {
+    public func hash(into hasher: inout Hasher) { hasher.combine(rgb) }
 }

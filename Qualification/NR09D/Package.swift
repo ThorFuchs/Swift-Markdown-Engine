@@ -8,9 +8,9 @@ let package = Package(
     name: "SwiftUIMDCrossRendererQualification",
     platforms: [.macOS(.v15), .iOS(.v18)],
     dependencies: [
-        .package(name: "SwiftUI-MD", path: "../.."),
+        .package(name: "SwiftUI-MD", path: "../..", traits: []),
         .package(path: "../NR09A"),
-        .package(url: "https://github.com/ThorFuchs/Swift-GFM.git", from: "1.2.0"),
+        .package(url: "https://github.com/ThorFuchs/Swift-GFM.git", from: "1.3.0"),
     ],
     targets: [
         .testTarget(name: "CrossRendererComparisonTests", dependencies: [

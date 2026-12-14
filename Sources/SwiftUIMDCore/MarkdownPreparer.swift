@@ -7,6 +7,9 @@ public enum MarkdownPreparationError: Error, Sendable, Equatable {
     case nodeLimit
     case depthLimit
     case invalidStructure(path: [Int], expected: String)
+    /// 0.2.0 (P1-3): the edit's byte range is outside the source or splits a
+    /// UTF-8 scalar.
+    case invalidEdit
 }
 
 /// Bounded, synchronous preparation. Consumers schedule it outside SwiftUI body.
@@ -53,22 +56,13 @@ public struct MarkdownPreparer: Sendable {
         guard parsed.source.utf8.count <= Self.maximumInputBytes else {
             throw MarkdownPreparationError.inputLimit
         }
-        var pending: [(MarkdownNode, Int)] = [(parsed.root, 1)]
-        var visited = 0
-        while let (node, depth) = pending.popLast() {
-            guard depth <= Self.maximumDepth else { throw MarkdownPreparationError.depthLimit }
-            visited += 1
-            guard visited <= Self.maximumNodes else { throw MarkdownPreparationError.nodeLimit }
-            let children = node.children
-            guard children.count <= Self.maximumNodes - visited - pending.count else {
-                throw MarkdownPreparationError.nodeLimit
-            }
-            for child in children.reversed() { pending.append((child, depth + 1)) }
-        }
-        var projection = Projection(revision: Self.revision(for: parsed))
+        let bounded = try Self.bound(parsed)
+        var projection = Projection(revision: Self.revision(for: parsed), parsed: parsed,
+            keys: BlockKeyContext(profile: Self.profile(of: parsed), referenceCounts: bounded.referenceCounts))
         guard case .document(let blocks) = try projection.project(parsed.root, path: []) else {
             throw MarkdownPreparationError.invalidStructure(path: [], expected: "document")
         }
+        let facts = Self.facts(nodes: bounded.nodes, projection: projection)
         let recognition: MarkdownMathRecognition
         if !parsed.mathRecognitionEnabled {
             recognition = .disabled
@@ -82,18 +76,65 @@ public struct MarkdownPreparer: Sendable {
             mathRecognition: recognition,
             containsTablesWithoutMath: parsed.containsTablesWithoutMath,
             blocks: blocks,
-            diagnostics: projection.diagnostics
+            diagnostics: projection.diagnostics,
+            facts: facts
         )
+    }
+
+    /// Bounds the parse's shape before recursive projection and counts the
+    /// backend nodes of each top-level block (for windowed re-preparation).
+    static func bound(_ parsed: MarkdownDocument) throws
+        -> (nodes: [Int], referenceCounts: [String: Int]) {
+        // (node, depth, top-level index; -1 for the root)
+        var pending: [(MarkdownNode, Int, Int)] = [(parsed.root, 1, -1)]
+        var visited = 0
+        var nodes: [Int] = []
+        // 0.2.0: footnote reference counts feed endnote content keys.
+        var referenceCounts: [String: Int] = [:]
+        while let (node, depth, top) = pending.popLast() {
+            guard depth <= Self.maximumDepth else { throw MarkdownPreparationError.depthLimit }
+            visited += 1
+            guard visited <= Self.maximumNodes else { throw MarkdownPreparationError.nodeLimit }
+            if top >= 0 { nodes[top] += 1 }
+            if case .footnoteReference(let literal) = node.kind { referenceCounts[literal, default: 0] += 1 }
+            let children = node.children
+            guard children.count <= Self.maximumNodes - visited - pending.count else {
+                throw MarkdownPreparationError.nodeLimit
+            }
+            if top < 0 {
+                nodes = Array(repeating: 0, count: children.count)
+                for (index, child) in children.enumerated().reversed() { pending.append((child, depth + 1, index)) }
+            } else {
+                for child in children.reversed() { pending.append((child, depth + 1, top)) }
+            }
+        }
+        return (nodes, referenceCounts)
+    }
+
+    static func facts(nodes: [Int], projection: Projection) -> [TopLevelFacts]? {
+        guard nodes.count == projection.topLevel.count else { return nil }
+        return zip(nodes, projection.topLevel).map { .init(nodes: $0, formulas: $1.formulas, tables: $1.tables) }
     }
 }
 
-private struct InlineContext {
+/// 0.2.0 (P1-3): what windowed re-preparation needs to know about each
+/// top-level block without walking it again.
+struct TopLevelFacts: Sendable, Equatable {
+    /// Backend nodes in the block's subtree, the block included.
+    let nodes: Int
+    /// Formulas (inline and display) in the block, in document order.
+    let formulas: Int
+    /// Whether the block is or contains a table.
+    let tables: Bool
+}
+
+struct InlineContext {
     var traits: InlineTraits = []
     var roles: [SemanticStyleContract.DocumentStyleRole] = []
     var link: LinkReference?
 }
 
-private enum ProjectedNode {
+enum ProjectedNode {
     case document([PreparedBlock])
     case block(PreparedBlock)
     case inline([PreparedInline])
@@ -102,9 +143,29 @@ private enum ProjectedNode {
     case cell(PreparedTableCell)
 }
 
-private struct Projection {
+struct Projection {
     let revision: UUID
+    let parsed: MarkdownDocument
+    let keys: BlockKeyContext
+    /// 0.2.0 (P1-3): a windowed parse projects into a whole document: its
+    /// top-level blocks start at `topLevelOffset`, its byte ranges are moved
+    /// by `byteOffset` and its formula indices by `formulaOffset`.
+    var topLevelOffset = 0
+    var byteOffset = 0
+    var formulaOffset = 0
     var diagnostics: [RenderDiagnostic] = []
+    /// Top-level endnote definitions seen so far (their numbers).
+    var definitions = 0
+    /// Formulas and tables seen so far, and per top-level block.
+    private(set) var formulas = 0
+    private(set) var tables = 0
+    private(set) var topLevel: [(formulas: Int, tables: Bool)] = []
+
+    init(revision: UUID, parsed: MarkdownDocument, keys: BlockKeyContext) {
+        self.revision = revision
+        self.parsed = parsed
+        self.keys = keys
+    }
 
     mutating func project(
         _ node: MarkdownNode,
@@ -113,8 +174,21 @@ private struct Projection {
     ) throws -> ProjectedNode {
         let id = PreparedNodeID(revision: revision, path: path)
         let range = node.range
+        let local = node.byteRange
+        let byteOffset = self.byteOffset
+        let bytes = local.map {
+            MarkdownByteRange(lowerBound: $0.lowerBound + byteOffset, upperBound: $0.upperBound + byteOffset)
+        }
         func block(_ content: PreparedBlock.Content) -> ProjectedNode {
-            .block(.init(id: id, sourceRange: range, content: content))
+            var number: Int?
+            if path.count == 1, case .footnoteDefinition = content {
+                definitions += 1
+                number = definitions
+            }
+            let key = Self.contentKey(content, bytes: local.flatMap { parsed.bytes(in: $0) },
+                keys: keys, definitionNumber: number)
+            return .block(.init(id: id, sourceRange: range, content: content, utf8Range: bytes,
+                contentKey: key, alert: path.count == 1 ? node.alert?.kind : nil))
         }
         func inline(_ content: PreparedInline.Content) -> ProjectedNode {
             let leaf: SemanticStyleContract.DocumentStyleRole?
@@ -128,16 +202,18 @@ private struct Projection {
             }
             var roles = context.roles
             if let leaf { roles.append(leaf) }
-            return .inline([.init(id: id, sourceRange: range, traits: context.traits,
+            return .inline([.init(id: id, sourceRange: range, utf8Range: bytes, traits: context.traits,
                                   semanticRolePath: roles, link: context.link, content: content)])
         }
         // The typed producer view is the authority; never interpret a custom
         // node's enter text, HTML marker, source range or dollar substring.
         switch node.semanticKind {
         case .inlineMath(let formula):
-            return inline(.mathInline(.init(formula)))
+            formulas += 1
+            return inline(.mathInline(.init(formula, utf8Range: bytes, indexOffset: formulaOffset)))
         case .displayMath(let formula):
-            return block(.mathDisplay(.init(formula)))
+            formulas += 1
+            return block(.mathDisplay(.init(formula, utf8Range: bytes, indexOffset: formulaOffset)))
         case .markdown: break
         }
         // Exhaustive over the pinned upstream node catalogue. Adding an AST
@@ -216,6 +292,7 @@ private struct Projection {
             let alt = try inlines(node, path: path, context: .init())
             return inline(.image(.init(destination: destination, title: title, alt: alt)))
         case .table(let alignments):
+            tables += 1
             var rows: [PreparedTableRow] = []
             for (index, child) in node.children.enumerated() {
                 let childPath = path + [index]
@@ -247,13 +324,90 @@ private struct Projection {
         }
     }
 
+    /// 0.2.0: see `BlockContentKey`. Children contribute their own keys, so
+    /// the structural part is linear in the document size.
+    static func contentKey(_ content: PreparedBlock.Content, bytes: ArraySlice<UInt8>?,
+        keys: BlockKeyContext, definitionNumber: Int?) -> BlockContentKey {
+        func children(_ blocks: [PreparedBlock], into encoder: inout BlockContentEncoder) {
+            encoder.integer(blocks.count)
+            for child in blocks { encoder.key(child.contentKey) }
+        }
+        var encoder: BlockContentEncoder
+        switch content {
+        case .paragraph(let runs):
+            encoder = .init(context: keys, tag: "paragraph", bytes: bytes)
+            encoder.inlines(runs, context: keys)
+        case .heading(let level, let runs):
+            encoder = .init(context: keys, tag: "heading", bytes: bytes)
+            encoder.integer(level)
+            encoder.inlines(runs, context: keys)
+        case .quote(let blocks):
+            encoder = .init(context: keys, tag: "quote", bytes: bytes)
+            children(blocks, into: &encoder)
+        case .list(let list):
+            encoder = .init(context: keys, tag: "list", bytes: bytes)
+            encoder.text(String(describing: list.style))
+            encoder.integer(list.tight ? 1 : 0)
+            encoder.integer(list.items.count)
+            for item in list.items {
+                encoder.integer(item.backendIndex)
+                encoder.integer(item.checked.map { $0 ? 2 : 1 } ?? 0)
+                children(item.blocks, into: &encoder)
+            }
+        case .table(let table):
+            encoder = .init(context: keys, tag: "table", bytes: bytes)
+            encoder.integer(table.alignments.count)
+            for alignment in table.alignments { encoder.text(String(describing: alignment)) }
+            encoder.integer(table.rows.count)
+            for row in table.rows {
+                encoder.integer(row.isHeader ? 1 : 0)
+                encoder.integer(row.cells.count)
+                for cell in row.cells { encoder.inlines(cell.content, context: keys) }
+            }
+        case .code(let code):
+            encoder = .init(context: keys, tag: "code", bytes: bytes)
+            encoder.text(code.literal)
+            encoder.text(code.info)
+            encoder.text(code.fence.map { String(describing: $0) } ?? "indented")
+        case .mathDisplay(let formula):
+            encoder = .init(context: keys, tag: "math", bytes: bytes)
+            encoder.formula(formula)
+        case .thematicBreak:
+            encoder = .init(context: keys, tag: "rule", bytes: bytes)
+        case .opaque(.html(let value)):
+            encoder = .init(context: keys, tag: "html", bytes: bytes)
+            encoder.text(value)
+        case .opaque(.custom(let enter, let exit, let hasChildren)):
+            encoder = .init(context: keys, tag: "custom", bytes: bytes)
+            encoder.text(enter)
+            encoder.text(exit)
+            encoder.integer(hasChildren ? 1 : 0)
+        case .footnoteDefinition(let literal, let blocks):
+            encoder = .init(context: keys, tag: "endnote", bytes: bytes)
+            encoder.text(literal)
+            // Its number is its position among the root's definitions; its
+            // backlinks are the references carrying that number.
+            if let number = definitionNumber {
+                encoder.integer(number)
+                encoder.integer(keys.referenceCounts[String(number)] ?? 0)
+            } else {
+                encoder.integer(0)
+            }
+            children(blocks, into: &encoder)
+        }
+        return encoder.key
+    }
+
     private mutating func blocks(_ node: MarkdownNode, path: [Int]) throws -> [PreparedBlock] {
         var result: [PreparedBlock] = []
+        let root = path.isEmpty
         for (index, child) in node.children.enumerated() {
-            let childPath = path + [index]
+            let childPath = path + [root ? index + topLevelOffset : index]
+            let before = (formulas, tables)
             guard case .block(let block) = try project(child, path: childPath) else {
                 throw invalid(childPath, "block")
             }
+            if root { topLevel.append((formulas - before.0, tables > before.1)) }
             result.append(block)
         }
         return result

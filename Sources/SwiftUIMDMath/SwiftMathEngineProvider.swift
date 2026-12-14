@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+// 0.2.0 (P0-8): compiled only with the `Math` package trait (on by default).
+#if Math
 import Foundation
 import SwiftMathNative
 import SwiftUIMD
@@ -20,14 +22,14 @@ public struct SwiftMathEngineStatistics: Sendable, Equatable {
     public let retainedPDFBytes: Int
 }
 
-/// NR07C/NR10.4: native math artwork and metrics from Swift Math Engine 0.1.x
-/// (its single public TeX source profile, OpenType PDF output). Markdown math
+/// NR07C/NR10.4: native math artwork and metrics from Swift Math Engine 1.0
+/// (its single public TeX source profile, STIX Two OpenType PDF output). Markdown math
 /// recognition stays in SwiftGFM. The engine receives only the typed formula
 /// literal, mode, point size and appearance colour.
 @MainActor
 public final class SwiftMathEngineProvider: NativeRichArtifactProvider {
     public nonisolated static let revision =
-        "swift-math-engine-0.1/tex-opentype-pdf-1"
+        "swift-math-engine-1.0/tex-stix-two-pdf-1"
 
     private struct Entry {
         let key: RichArtifactRequest
@@ -42,7 +44,7 @@ public final class SwiftMathEngineProvider: NativeRichArtifactProvider {
 
     private static let maximumEntries = 16
     private static let maximumBytes = 16 * 1024 * 1024
-    private let engine = HeadlessEngine(openTypeResources: .packaged)
+    private let engine = FormulaRenderer(fontResources: .packaged)
     private var cache: [Entry] = []
     private var bytes = 0
     private var hits = 0
@@ -50,9 +52,21 @@ public final class SwiftMathEngineProvider: NativeRichArtifactProvider {
 
     public init() {}
 
+    /// 0.2.0 (P0-2): equal revisions render equal requests identically, so
+    /// the views share results across provider instances.
+    public nonisolated var artworkIdentity: String? { Self.revision }
+
+    /// 0.2.0 (P0-7): the request's ink (the role foreground), or the
+    /// appearance default.
+    nonisolated static func ink(_ request: RichArtifactRequest) -> RGBAColor {
+        let rgb = request.foreground?.rgb ?? (request.appearance == .dark ? 0xFFFFFF : 0x000000)
+        return RGBAColor(red: Double((rgb >> 16) & 0xFF) / 255, green: Double((rgb >> 8) & 0xFF) / 255,
+            blue: Double(rgb & 0xFF) / 255)
+    }
+
     public func render(_ request: RichArtifactRequest) async throws -> NativeRichPDF {
         try Task.checkCancellation()
-        let mode: HeadlessMode
+        let mode: MathMode
         switch request.content.kind {
         case .mathInline: mode = .inline
         case .mathDisplay: mode = .display
@@ -65,18 +79,19 @@ public final class SwiftMathEngineProvider: NativeRichArtifactProvider {
             return entry.value
         }
         calls += 1
-        let headless = HeadlessRequest(tex: request.content.source, mode: mode, output: .pdf(.openType),
+        let headless = RenderRequest(tex: request.content.source, mode: mode, output: .pdf(.stixTwo),
             pointSize: request.mathPointSize, padding: 0,
-            foreground: request.appearance == .dark ? .init(red: 1, green: 1, blue: 1) : .black,
-            background: .clear, documentID: "swiftuimd-math")
+            // 0.2.0 (P0-7): the role's ink from the style.
+            foreground: Self.ink(request),
+            background: .clear)
         let engine = self.engine
         // The engine is synchronous and keeps its native resources on the
         // calling thread: one detached task per render, cancellation forwarded.
         let work = Task.detached(priority: .userInitiated) { () throws -> Output in
-            let result: HeadlessResult
+            let result: RenderResult
             do {
                 result = try engine.render(headless)
-            } catch let failure as HeadlessFailure {
+            } catch let failure as RenderFailure {
                 throw SwiftMathEngineProviderError.engineRefused(stage: failure.stage.rawValue,
                     message: String(failure.message.prefix(500)))
             }
@@ -117,3 +132,4 @@ extension MarkdownArtworkEngineRegistration {
         identity: SwiftMathEngineProvider.revision, kinds: [.mathInline, .mathDisplay],
         concurrencyLimit: 2) { SwiftMathEngineProvider() }!
 }
+#endif

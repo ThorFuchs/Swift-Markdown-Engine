@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import Foundation
 import SwiftGFM
+#if canImport(CryptoKit)
+import CryptoKit
+#endif
 
 /// NR10.5 R2a: portable SHA-256 (FIPS 180-4) for content-derived revisions.
 /// Core has no crypto dependency and stays portable to Linux; this is an
@@ -17,15 +20,29 @@ package enum SHA256Digest {
         0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
     ]
 
+    /// Performance review P1-4: Apple platforms use CryptoKit's hardware-
+    /// accelerated SHA-256 (identical digests); the portable implementation
+    /// below serves Linux and the test of their agreement.
     package static func hash(_ message: [UInt8]) -> [UInt8] {
+        #if canImport(CryptoKit)
+        return Array(SHA256.hash(data: message))
+        #else
+        return portableHash(message)
+        #endif
+    }
+
+    package static func portableHash(_ message: [UInt8]) -> [UInt8] {
         var h: [UInt32] = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
                            0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]
-        var data = message
         let bitLength = UInt64(message.count) &* 8
-        data.append(0x80)
-        while data.count % 64 != 56 { data.append(0) }
-        for shift in stride(from: 56, through: 0, by: -8) {
-            data.append(UInt8(truncatingIfNeeded: bitLength >> UInt64(shift)))
+        let padded = (message.count + 9 + 63) / 64 * 64
+        var data = [UInt8](repeating: 0, count: padded)
+        data.replaceSubrange(0..<message.count, with: message)
+        data.withUnsafeMutableBufferPointer { buffer in
+            buffer[message.count] = 0x80
+            for index in 0..<8 {
+                buffer[padded - 1 - index] = UInt8(truncatingIfNeeded: bitLength >> UInt64(index * 8))
+            }
         }
         var w = [UInt32](repeating: 0, count: 64)
         for chunk in stride(from: 0, to: data.count, by: 64) {
@@ -67,6 +84,8 @@ package struct ContentRevisionEncoder {
 
     package init() {}
 
+    package var bytesSoFar: [UInt8] { bytes }
+
     package mutating func append(bytes value: [UInt8]) {
         append(integer: UInt64(value.count))
         bytes += value
@@ -87,6 +106,9 @@ package struct ContentRevisionEncoder {
         }
     }
 
+    /// The full SHA-256 of everything appended so far.
+    package var digest: [UInt8] { SHA256Digest.hash(bytes) }
+
     package var revision: UUID {
         var digest = Array(SHA256Digest.hash(bytes).prefix(16))
         digest[6] = (digest[6] & 0x0f) | 0x80
@@ -100,7 +122,7 @@ package struct ContentRevisionEncoder {
 extension MarkdownPreparer {
     /// Bumped whenever the projection from a SwiftGFM parse to
     /// `PreparedMarkdownDocument` changes for the same input.
-    static let profileVersion = "swiftuimd.prepared/1"
+    static let profileVersion = "swiftuimd.prepared/2"
 
     /// NR10.5 R2a: identical parse input gives the identical revision, so
     /// prepared values, plans and artwork are shared across re-preparation,
@@ -110,9 +132,27 @@ extension MarkdownPreparer {
     /// process (one linked SwiftGFM). Revisions are process-scoped identities,
     /// not persistent keys.
     static func revision(for parsed: MarkdownDocument) -> UUID {
+        revision(source: parsed.source, profile: profile(of: parsed),
+                 containsTablesWithoutMath: parsed.containsTablesWithoutMath)
+    }
+
+    /// The revision a whole-document parse of `source` under `profile` has;
+    /// shared by the windowed re-preparation (P1-3).
+    static func revision(source: String, profile: [UInt8], containsTablesWithoutMath: Bool) -> UUID {
         var encoder = ContentRevisionEncoder()
         encoder.append(bytes: Array(profileVersion.utf8))
-        encoder.append(bytes: Array(parsed.source.utf8))
+        encoder.append(bytes: Array(source.utf8))
+        encoder.append(bytes: profile)
+        encoder.append(integer: containsTablesWithoutMath ? 1 : 0)
+        return encoder.revision
+    }
+
+    /// The configuration and math profile; part of the revision and of every
+    /// block content key. Whole-document facts (such as whether the document
+    /// contains a table) are not: they would change every block's key.
+    static func profile(of parsed: MarkdownDocument) -> [UInt8] {
+        var encoder = ContentRevisionEncoder()
+        encoder.append(bytes: Array(profileVersion.utf8))
         let configuration = parsed.configuration
         encoder.append(integer: UInt64(configuration.extensions.rawValue))
         encoder.append(integer: UInt64(configuration.options.rawValue))
@@ -122,7 +162,6 @@ extension MarkdownPreparer {
         encoder.append(optional: configuration.limits.maximumASTDepth)
         encoder.append(integer: parsed.mathRecognitionEnabled ? 1 : 0)
         encoder.append(integer: parsed.tableMathPolicy == .decodedCellContent ? 1 : 0)
-        encoder.append(integer: parsed.containsTablesWithoutMath ? 1 : 0)
-        return encoder.revision
+        return encoder.bytesSoFar
     }
 }

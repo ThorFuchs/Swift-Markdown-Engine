@@ -1,9 +1,12 @@
 # SwiftUIMDHighlight
 
-Optional local portable SwiftPM adapter, Swift tools 6.4. It depends on the
-root SwiftUIMDCore and Swift-Highlight 1.1.0 (exact revision
-`50b0dcf73cb8c27d0d402f52efa1e294cc3d50ee`). The portable library has no SwiftUI, WebKit, HTML renderer, code-card or execution dependency. Apple-hosted native test/specimen targets additionally use SwiftUIMD. The root manifest and
-the existing SwiftUIMDRich dependency graph remain unchanged.
+0.2.0: `SwiftUIMDHighlight` is a portable product of the root package,
+behind the `Highlighting` package trait (on by default); hosts add
+`.product(name: "SwiftUIMDHighlight", package: "SwiftUI-MD")`. This
+directory is its test and specimen harness. Swift tools 6.4; Swift-Highlight
+1.1.0 or a later compatible release. The portable library has no SwiftUI,
+WebKit, HTML renderer, code-card or execution dependency. Apple-hosted
+native test/specimen targets additionally use SwiftUIMD.
 
 ```swift
 import SwiftUIMDCore

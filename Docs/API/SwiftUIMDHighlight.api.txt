@@ -1,0 +1,11 @@
+CodeHighlightPreparation | actor CodeHighlightPreparation
+CodeHighlightPreparation.init() | init()
+CodeHighlightPreparation.language(for:) | nonisolated static func language(for code: PreparedCode) -> String?
+CodeHighlightPreparation.maximumBatchBytes | static let maximumBatchBytes: Int
+CodeHighlightPreparation.maximumBatchRuns | static let maximumBatchRuns: Int
+CodeHighlightPreparation.maximumBlockBytes | static let maximumBlockBytes: Int
+CodeHighlightPreparation.maximumBlocks | static let maximumBlocks: Int
+CodeHighlightPreparation.maximumTokensPerBlock | static let maximumTokensPerBlock: Int
+CodeHighlightPreparation.prepare(_:) | func prepare(_ document: PreparedDisplayDocument) async throws -> PreparedCodeHighlights
+CodeHighlightPreparation.revision | static let revision: String
+MarkdownAnnotationEngineRegistration.swiftHighlight | static let swiftHighlight: MarkdownAnnotationEngineRegistration

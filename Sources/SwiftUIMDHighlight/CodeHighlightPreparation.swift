@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+// 0.2.0 (P0-8): compiled only with the `Highlighting` package trait (on by default).
+#if Highlighting
 import Foundation
 import SwiftHighlight
 import SwiftUIMDCore
@@ -115,3 +117,4 @@ extension MarkdownAnnotationEngineRegistration {
     public static let swiftHighlight = MarkdownAnnotationEngineRegistration(
         identity: CodeHighlightPreparation.revision) { CodeHighlightPreparation() }!
 }
+#endif

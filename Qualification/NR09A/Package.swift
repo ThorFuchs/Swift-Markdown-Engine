@@ -9,7 +9,7 @@ let package = Package(
     platforms: [.macOS(.v15), .iOS(.v18)],
     // NR09D: the cross-renderer qualification consumes the same donor model.
     products: [.library(name: "CanonicalThemeWitness", targets: ["CanonicalThemeWitness"])],
-    dependencies: [.package(name: "SwiftUI-MD", path: "../..")],
+    dependencies: [.package(name: "SwiftUI-MD", path: "../..", traits: [])],
     targets: [
         .target(name: "CanonicalThemeWitness"),
         .testTarget(name: "SemanticStyleWitnessTests", dependencies: [

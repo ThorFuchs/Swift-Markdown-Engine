@@ -27,6 +27,10 @@ Preparation never fetches resources, executes code or opens links. Unsupported c
 - ``PreparedDisplayDocument``
 - ``MarkdownPreparationCache``
 
+### Block identity
+
+- ``BlockContentKey``
+
 ### Semantic style
 
 - ``SemanticStyleSnapshot``

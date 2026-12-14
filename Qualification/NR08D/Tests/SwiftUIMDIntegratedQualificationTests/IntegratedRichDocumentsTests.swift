@@ -211,7 +211,9 @@ private func checkComposition(_ presentation: NativeSemanticPresentation) throws
     try checkRich(light, dark: false)
     let blocks = try checkComposition(light)
     #expect(harness.rich.statistics().producerCalls == 6)
-    #expect(harness.rich.statistics().hits == 1)
+    // 0.2.0 (P0-2): the content-keyed engine host answers repeats, so the
+    // provider's own cache is not asked.
+    #expect(harness.rich.statistics().hits == 0)
     #expect(harness.session.statistics().analysisAttempts == 1)
     // Image-only publication of the same source never carries math.
     let imageOnly = try await harness.present(source, resources: catalog, rich: false,
@@ -248,7 +250,7 @@ private func checkComposition(_ presentation: NativeSemanticPresentation) throws
     let darkInk = try ink(darkImage)
     #expect(darkInk.green > 1000 && darkInk.red > 5)
     #expect(harness.rich.statistics().producerCalls == 12)
-    #expect(harness.rich.statistics().hits == 2)
+    #expect(harness.rich.statistics().hits == 0)
     #expect(harness.session.statistics().planBuilds == 2)
 
     // A host reading adjustment selects another plan of the same revision.

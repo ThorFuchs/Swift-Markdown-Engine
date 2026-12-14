@@ -107,7 +107,18 @@ package enum NativeSemanticCompoundPlacementRenderer {
         validExtent(value.before) && validExtent(value.after)
     }
 
+    /// Ordinary bullets and counters are memoized by label, font and glyph
+    /// size, the only inputs of their width (performance review P0-2).
+    /// Task markers keep the direct measurement.
     private static func markerWidth(_ marker: NativeSemanticMarkerPreparation) -> Double? {
+        guard marker.taskMarker == nil, let label = marker.ordinaryLabel,
+              let font = marker.ordinaryFont?.font else { return measureMarkerWidth(marker) }
+        let key = NativeSemanticMetricsCache.MarkerKey(label: String(describing: label), font: font,
+            glyphSize: marker.ordinaryGlyphSizePoints)
+        return NativeSemanticMetricsCache.markerWidth(key) { measureMarkerWidth(marker) }
+    }
+
+    private static func measureMarkerWidth(_ marker: NativeSemanticMarkerPreparation) -> Double? {
         let view = NativeSemanticMarkerView(preparation: marker)
         #if os(macOS)
         let host = NSHostingView(rootView: view)

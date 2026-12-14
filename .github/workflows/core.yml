@@ -120,6 +120,12 @@ jobs:
           python3 Scripts/verify-nr09b-producer.py witness
       - name: Verify embedded canonical default style
         run: python3 Scripts/generate-nr09b7-canonical-default.py --check
+      - name: Edit-path benchmark, release build (0.2.0)
+        run: |
+          set -o pipefail
+          swift run -c release --package-path Qualification/V020-Benchmark EditBenchmark 2>&1 \
+            | tee "$RUNNER_TEMP/swiftuimd-evidence/v020-benchmark.txt"
+          grep -q "V020_BENCH kept_block_keys=" "$RUNNER_TEMP/swiftuimd-evidence/v020-benchmark.txt"
       - name: Build highlight specimen
         if: runner.os == 'macOS'
         run: swift build --package-path Adapters/SwiftUIMDHighlight --product SwiftUIMDHighlightSpecimen
@@ -211,20 +217,25 @@ jobs:
       - name: Public API baseline and documentation (NR10.1)
         run: |
           set -euo pipefail
-          SG="$RUNNER_TEMP/symbolgraphs"
-          rm -rf "$SG" && mkdir -p "$SG/only"
-          if [ "$RUNNER_OS" = macOS ]; then MODULE=SwiftUIMD; DOCC="xcrun docc"; else MODULE=SwiftUIMDCore; DOCC="$(dirname "$(readlink -f "$(command -v swift)")")/docc"; fi
+          # 0.2.0: every public product has a baseline; DocC for modules with a catalog.
+          if [ "$RUNNER_OS" = macOS ]; then MODULES="SwiftUIMD SwiftUIMDMermaid SwiftUIMDMath SwiftUIMDHighlight SwiftUIMDEditor"; DOCC="xcrun docc"; else MODULES="SwiftUIMDCore SwiftUIMDHighlight"; DOCC="$(dirname "$(readlink -f "$(command -v swift)")")/docc"; fi
           echo "DocC: $DOCC"; $DOCC --help >/dev/null
-          # A fresh scratch build always emits the graphs (no stale incremental skip).
-          swift build --scratch-path "$SG/build" --target "$MODULE" -Xswiftc -emit-symbol-graph -Xswiftc -emit-symbol-graph-dir \
-            -Xswiftc "$SG" -Xswiftc -symbol-graph-minimum-access-level -Xswiftc public
-          python3 -I Scripts/public-api.py list "$SG" "$MODULE" > "$RUNNER_TEMP/swiftuimd-evidence/$MODULE.api.txt"
-          python3 -I Scripts/public-api.py check "$SG" "$MODULE" "Docs/API/$MODULE.api.txt"
-          cp "$SG/$MODULE".symbols.json "$SG/only/"
-          for extension in "$SG/$MODULE"@*.symbols.json; do if [ -e "$extension" ]; then cp "$extension" "$SG/only/"; fi; done
-          $DOCC convert "Sources/$MODULE/$MODULE.docc" --additional-symbol-graph-dir "$SG/only" \
-            --fallback-display-name "$MODULE" --fallback-bundle-identifier "org.swiftuimd.$MODULE" \
-            --output-dir "$RUNNER_TEMP/$MODULE.doccarchive" --warnings-as-errors
+          for MODULE in $MODULES; do
+            SG="$RUNNER_TEMP/symbolgraphs-$MODULE"
+            rm -rf "$SG" && mkdir -p "$SG/only"
+            # A fresh scratch build always emits the graphs (no stale incremental skip).
+            swift build --scratch-path "$SG/build" --target "$MODULE" -Xswiftc -emit-symbol-graph -Xswiftc -emit-symbol-graph-dir \
+              -Xswiftc "$SG" -Xswiftc -symbol-graph-minimum-access-level -Xswiftc public
+            python3 -I Scripts/public-api.py list "$SG" "$MODULE" > "$RUNNER_TEMP/swiftuimd-evidence/$MODULE.api.txt"
+            python3 -I Scripts/public-api.py check "$SG" "$MODULE" "Docs/API/$MODULE.api.txt"
+            if [ -d "Sources/$MODULE/$MODULE.docc" ]; then
+              cp "$SG/$MODULE".symbols.json "$SG/only/"
+              for extension in "$SG/$MODULE"@*.symbols.json; do if [ -e "$extension" ]; then cp "$extension" "$SG/only/"; fi; done
+              $DOCC convert "Sources/$MODULE/$MODULE.docc" --additional-symbol-graph-dir "$SG/only" \
+                --fallback-display-name "$MODULE" --fallback-bundle-identifier "org.swiftuimd.$MODULE" \
+                --output-dir "$RUNNER_TEMP/$MODULE.doccarchive" --warnings-as-errors
+            fi
+          done
       - name: Reverify root producer custody
         run: python3 Scripts/verify-nr09b-producer.py root
       - name: Retain qualification evidence

@@ -48,17 +48,21 @@ package struct NativeSemanticRichArtwork {
 
     package var blockIDs: Set<PreparedNodeID> { Set(blocks.values.keys) }
 
+    /// 0.2.0 (P0-4): `occurrences` and `spoken` may come from the shared
+    /// revision store; nil computes them from the plan here.
     @MainActor
     package static func prepare(_ resolutions: [PreparedNodeID: NativeRichResolution],
         plan: SemanticCompoundCompositionPlan,
         strings: SemanticAccessibilityStrings = .english,
-        within block: PreparedNodeID? = nil) -> Self {
+        within block: PreparedNodeID? = nil,
+        occurrences scoped: [SemanticRichOccurrence]? = nil,
+        spoken shared: [PreparedNodeID: SemanticInlineAccessibility]? = nil) -> Self {
         var blocks: [PreparedNodeID: NativeRichResolution] = [:]
         var inline: [PreparedNodeID: NativeInlineAttachment] = [:]
         var bytes = 0
-        let spoken = plan.inlineAccessibility
+        let spoken = shared ?? plan.inlineAccessibility
         // NR10.5 R2c: a block view's budget covers its own occurrences only.
-        let occurrences = block.map { block in
+        let occurrences = scoped ?? block.map { block in
             plan.richOccurrences.filter { $0.id.path.starts(with: block.path) }
         } ?? plan.richOccurrences
         for occurrence in occurrences.prefix(maximumOccurrences) {

@@ -98,7 +98,9 @@ private func hasContrast(_ image: CGImage, dark: Bool) throws -> Bool {
     }
     let lightDisplay = try check(doc, dark: false)
     #expect(provider.statistics().producerCalls == 6)
-    #expect(provider.statistics().hits == 1)
+    // 0.2.0 (P0-2): repeats and revisits are served by the content-keyed
+    // engine host (coalesced or bound synchronously), not the adapter cache.
+    #expect(provider.statistics().hits == 0)
     #expect(session.statistics().renderRequests == 7)
     let lightImage = try sessionSnapshot(semanticView(doc), width: 520, dark: false)
     let lightFormula = try sessionSnapshot(NativeRichPDFView(artwork: lightDisplay), width: 220, dark: false)
@@ -110,7 +112,7 @@ private func hasContrast(_ image: CGImage, dark: Bool) throws -> Bool {
     #expect(darkDoc.plan.selection.mode == .dark)
     let darkDisplay = try check(darkDoc, dark: true)
     #expect(provider.statistics().producerCalls == 12)
-    #expect(provider.statistics().hits == 2)
+    #expect(provider.statistics().hits == 0)
     let darkImage = try sessionSnapshot(semanticView(darkDoc), width: 520, dark: true)
     let darkFormula = try sessionSnapshot(NativeRichPDFView(artwork: darkDisplay), width: 220, dark: true)
     #expect(try hasContrast(darkImage, dark: true))
@@ -122,10 +124,10 @@ private func hasContrast(_ image: CGImage, dark: Bool) throws -> Bool {
     // NR10.5 R2b: the plan store keeps the light plan; returning to light
     // reuses it instead of building a third plan.
     #expect(session.statistics().planBuilds == 2)
-    // Six success occurrences hit the adapter cache; one invalid formula is
-    // not retained and must make a new producer attempt.
+    // Six success occurrences are bound from the engine host's cache; one
+    // invalid formula is not retained and must make a new producer attempt.
     #expect(provider.statistics().producerCalls == 13)
-    #expect(provider.statistics().hits == 8)
+    #expect(provider.statistics().hits == 0)
     #expect(provider.statistics().retainedEntries == 10)
     let narrowDoc = try await semanticPresentation(session, source: source, width: 180, rich: provider)
     let narrow = try sessionSnapshot(semanticView(narrowDoc), width: 180, dark: false)

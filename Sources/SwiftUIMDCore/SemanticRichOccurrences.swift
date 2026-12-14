@@ -102,3 +102,29 @@ extension SemanticCompoundCompositionPlan {
         return result
     }
 }
+
+/// 0.2.0 (P0-7): the style inputs of one occurrence's artwork.
+package struct SemanticArtworkStyle: Sendable, Hashable {
+    /// The occurrence role's resolved text size in points (1 to 128).
+    package let pointSize: Double
+    /// The occurrence role's resolved foreground in the plan's colour mode.
+    package let ink: SemanticStyleContract.ResolvedThemeColor?
+}
+
+extension SemanticCompoundCompositionPlan {
+    /// 0.2.0 (P0-7): size and ink come from the style snapshot: the
+    /// occurrence's role (`math.inline`, `math.display`, the containing
+    /// heading, …) with reader adjustments, falling back to body text.
+    /// Never a per-view or appearance-only choice.
+    package func artworkStyle(for id: PreparedNodeID) -> SemanticArtworkStyle {
+        let body: [SemanticStyleContract.DocumentStyleRole] = [.body, .paragraph]
+        let path = context.rolePath(for: id)
+        let size = path.flatMap { SemanticTypographyProjection.resolve(selection: selection, rolePath: $0) }?
+            .logicalFontPixels
+            ?? SemanticTypographyProjection.resolve(selection: selection, rolePath: body)?.logicalFontPixels
+            ?? 18
+        let ink = path.flatMap { SemanticPaintProjection.foreground(selection: selection, rolePath: $0) }?.color
+            ?? SemanticPaintProjection.foreground(selection: selection, rolePath: body)?.color
+        return .init(pointSize: min(max(size, 1), 128), ink: ink)
+    }
+}

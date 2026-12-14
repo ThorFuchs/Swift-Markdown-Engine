@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """NR07C/NR10.4: Swift Math Engine custody and math adapter test inventory.
 
-The temporary NR01 revision exception ended with the engine's first release
-(0.1.0). The optional Adapters/SwiftUIMDMath package now admits only a stable
-0.1.x release (pre-1.0: minor-compatible range) whose public tag, lock and
-clean checkout agree. Revisions, branches and other minors are refused.
+The engine replaced its 0.1 line with 1.0 and withdrew the 0.1 tags. The
+math adapter admits a 1.0.x release whose public tag, lock and clean checkout
+agree. Until 1.0.0 ships, its 1.0.0 release candidates are admitted as a
+named NR01 exception; revisions, branches and other minors are refused.
 """
 import importlib.util
 import json
@@ -24,7 +24,9 @@ spec.loader.exec_module(checker)
 PACKAGE = ROOT / "Adapters/SwiftUIMDMath"
 ENGINE = "swift-math-engine"
 ENGINE_URL = "https://github.com/thorfuchs/swift-math-engine"
-ENGINE_MINOR = (0, 1)
+ENGINE_MINOR = (1, 0)
+# NR01 exception: release candidates of 1.0.0 only, until 1.0.0 ships.
+ENGINE_PRERELEASE = r"(-rc\.(0|[1-9]\d*))?"
 EXPECTED_TESTS = 6
 
 def normalize(url):
@@ -42,10 +44,11 @@ def custody():
     state = engine["state"]
     checker.require(set(state) == {"version", "revision"}, "Engine is not a released version")
     version, revision = state["version"], state["revision"]
-    checker.require(isinstance(version, str) and re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", version),
-                    "Engine version is not a stable release")
-    checker.require(tuple(map(int, version.split(".")))[:2] == ENGINE_MINOR,
-                    f"Engine {version} is outside the admitted 0.1.x range")
+    checker.require(isinstance(version, str) and re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)" + ENGINE_PRERELEASE, version)
+                    and ("-" not in version or version.startswith("1.0.0-")),
+                    "Engine version is not a release")
+    checker.require(tuple(map(int, version.split("-")[0].split(".")))[:2] == ENGINE_MINOR,
+                    f"Engine {version} is outside the admitted 1.0.x range")
     checker.require(re.fullmatch(r"[0-9a-f]{40}", revision), "Engine revision is not a full commit")
     ref = "refs/tags/" + version
     raw = subprocess.check_output(["git", "ls-remote", "--tags", ENGINE_URL, ref, ref + "^{}"], text=True)

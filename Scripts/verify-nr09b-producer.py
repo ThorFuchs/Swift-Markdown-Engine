@@ -20,22 +20,38 @@ spec.loader.exec_module(module)
 checker = module.checker
 
 MINIMA = {
-    "swift-gfm": (1, 2, 0),
+    "swift-gfm": (1, 3, 0),
     "swift-highlight": (1, 1, 0),
     "swift-katex": (0, 2, 1),
     "swift-mermaid": (0, 1, 5),
+    "swift-math-engine": (1, 0, 0),
+    # Transitive producers of Swift Math Engine, at its declared minima.
+    "swift-crypto": (5, 2, 0),
+    "swift-asn1": (1, 2, 0),
+    # Transitive producer of Swift-Highlight 1.4.0 and later.
+    "swift-json": (1, 11, 0),
 }
 URLS = {
     "swift-gfm": "https://github.com/ThorFuchs/Swift-GFM.git",
     "swift-highlight": "https://github.com/ThorFuchs/Swift-Highlight.git",
     "swift-katex": "https://github.com/ThorFuchs/Swift-KaTeX.git",
     "swift-mermaid": "https://github.com/ThorFuchs/Swift-Mermaid.git",
+    "swift-math-engine": "https://github.com/ThorFuchs/Swift-Math-Engine.git",
+    "swift-crypto": "https://github.com/apple/swift-crypto.git",
+    "swift-asn1": "https://github.com/apple/swift-asn1.git",
+    "swift-json": "https://github.com/ThorFuchs/Swift-JSON.git",
 }
 
 def normalize(url):
     return url.rstrip("/").removesuffix(".git").lower()
 
-def stable_tuple(version):
+# NR01 exception: Swift Math Engine withdrew its 0.1 tags; until 1.0.0 ships,
+# its 1.0.0 release candidates count as the 1.0.0 floor. No other prerelease.
+PRERELEASE = {"swift-math-engine": r"1\.0\.0-rc\.(0|[1-9]\d*)"}
+
+def stable_tuple(version, identity=None):
+    if identity in PRERELEASE and isinstance(version, str) and re.fullmatch(PRERELEASE[identity], version):
+        return tuple(map(int, version.split("-")[0].split(".")))
     checker.require(isinstance(version, str) and re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", version),
                     "Expected stable SemVer, not a branch or prerelease")
     return tuple(map(int, version.split(".")))
@@ -54,6 +70,12 @@ def check(scope, checkout_dir):
     lock = package / "Package.resolved"
     entries = json.loads(lock.read_text())["pins"]
     actual = {entry["identity"]: entry for entry in entries}
+    # A scope without a lock resolves the newest compatible Swift-Highlight;
+    # from 1.4.0 it depends on Swift-JSON, which then belongs to the closure.
+    highlight = actual.get("swift-highlight", {}).get("state", {}).get("version")
+    if "swift-highlight" in expected and isinstance(highlight, str) and \
+            stable_tuple(highlight, "swift-highlight") >= (1, 4, 0):
+        expected = list(expected) + ["swift-json"]
     checker.require(len(entries) == len(actual) and set(actual) == set(expected), "Unexpected pin closure")
     checkouts = checkout_dir or package / ".build/checkouts"
     receipt = {}
@@ -63,7 +85,7 @@ def check(scope, checkout_dir):
         checker.require(entry["kind"] == "remoteSourceControl" and normalize(entry["location"]) == normalize(URLS[identity]),
                         "Unexpected source identity: " + identity)
         version = state.get("version")
-        selected = stable_tuple(version)
+        selected = stable_tuple(version, identity)
         floor = MINIMA[identity]
         ceiling = (floor[0] + 1, 0, 0) if floor[0] else (0, floor[1] + 1, 0)
         checker.require(floor <= selected < ceiling, "Outside admitted compatible range: " + identity)

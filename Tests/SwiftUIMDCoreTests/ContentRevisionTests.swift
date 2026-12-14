@@ -27,6 +27,17 @@ private func hex(_ bytes: [UInt8]) -> String {
     }
 }
 
+// Performance review P1-4: the platform SHA-256 (CryptoKit on Apple) and
+// the portable implementation give identical digests.
+@Test func portableSHA256AgreesWithThePlatformDigest() {
+    #expect(hex(SHA256Digest.portableHash(Array("abc".utf8))) ==
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    for count in [0, 1, 55, 56, 63, 64, 65, 119, 120, 128, 1_000, 65_537] {
+        let message = (0..<count).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ 7) }
+        #expect(SHA256Digest.portableHash(message) == SHA256Digest.hash(message))
+    }
+}
+
 @Test func nr105IdenticalInputGivesTheIdenticalRevision() throws {
     let source = "# Title\n\nSame $x$ text.\n\n```mermaid\ngraph LR\nA --> B\n```\n"
     let a = try MarkdownPreparer().prepare(source, mathRecognition: .enabled)

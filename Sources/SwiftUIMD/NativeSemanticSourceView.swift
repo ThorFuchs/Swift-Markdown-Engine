@@ -38,17 +38,22 @@ enum NativeSemanticSourceRequest {
         navigator: (any NativeDocumentNavigator)? = nil,
         language: SemanticAccessibilityStrings.Language = .english,
         admission: SpecialContentAdmission = .standard,
-        engineCatalog: MarkdownEngineCatalog = .none)
+        engineCatalog: MarkdownEngineCatalog = .none,
+        codeThemes: MarkdownCodeThemes? = nil,
+        edges: MarkdownBlockEdges = .hostOwned)
         -> NativeSemanticPresentationInputs {
         let dark = colorScheme == .dark
+        // 0.2.0 (P0-7): host themes win over the options' themes.
+        let theme = codeThemes.map { dark ? $0.dark : $0.light }
+            ?? highlighting.map { dark ? $0.dark : $0.light }
         return .init(request: request, mode: dark ? .dark : .light, width: width,
             imageCatalog: resources?.identity,
             highlightProvider: highlighting.map { ObjectIdentifier($0.provider) },
-            codeTheme: highlighting.map { dark ? $0.dark : $0.light },
+            codeTheme: theme,
             richProvider: richProvider.map { ObjectIdentifier($0) },
             mathPointSize: mathPointSize, linkAuthority: links.map { ObjectIdentifier($0) },
             navigator: navigator.map { ObjectIdentifier($0) }, language: language, admission: admission,
-            engineCatalog: engineCatalog)
+            engineCatalog: engineCatalog, edges: edges)
     }
 }
 
@@ -63,6 +68,8 @@ struct NativeSemanticPresentationView: View {
             codeHighlights: presentation.codeHighlights, richArtwork: presentation.richArtwork,
             images: presentation.images, layout: layout, links: presentation.links,
             notes: presentation.notes)
+            // 0.2.0 (P0-5): `.documentFlow` block edges.
+            .padding(.top, CGFloat(presentation.topInset))
     }
 }
 
@@ -76,7 +83,14 @@ struct NativeSemanticSourceContent: View {
     let source: String
     var links: (any NativeLinkAuthority)? = nil
     var navigator: (any NativeDocumentNavigator)? = nil
+    /// 0.2.0 (P0-5): outer edges of a block view.
+    var edges: MarkdownBlockEdges = .hostOwned
+    /// 0.2.0 (P0-6): a block view's own source; nil for a document view.
+    var blockSource: String? = nil
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.markdownArtworkProvider) private var environmentArtwork
+    @Environment(\.markdownCodeThemes) private var codeThemes
+    @Environment(\.markdownRefusalHandler) private var refusalHandler
     @Environment(\.locale) private var locale
     private var strings: SemanticAccessibilityStrings { .init(localeIdentifier: locale.identifier) }
     @Environment(\.nativeImageResources) private var resources
@@ -94,16 +108,28 @@ struct NativeSemanticSourceContent: View {
             } action: { width = $0 }
     }
 
+    /// 0.2.0 (P0-1): the view's own provider, then the environment's.
+    private var artworkProvider: (any NativeRichArtifactProvider)? {
+        richProvider ?? environmentArtwork?.provider
+    }
+
     @ViewBuilder private var content: some View {
         switch request {
         case .failure(let error):
-            NativeSemanticSourceFailure(reason: String(describing: error), source: source, strings: strings)
+            failure(String(describing: error), blockLocal: false, block: nil)
+        case .success(let request) where layout == .lazy && request.block == nil && request.prepared != nil:
+            // 0.2.0 (P1-6): a lazy prepared document lays out each top-level
+            // block only when its row appears.
+            NativeSemanticLazyDocument(request: request, highlighting: highlighting,
+                richProvider: richProvider, mathPointSize: mathPointSize, links: links, navigator: navigator)
         case .success(let request):
+            let richProvider = artworkProvider
             let inputs = NativeSemanticSourceRequest.inputs(request, colorScheme: colorScheme,
                 width: width, resources: resources, highlighting: highlighting,
                 richProvider: richProvider, mathPointSize: mathPointSize, links: links,
                 navigator: navigator,
-                language: strings.language, admission: admission, engineCatalog: engineCatalog)
+                language: strings.language, admission: admission, engineCatalog: engineCatalog,
+                codeThemes: codeThemes, edges: edges)
             Group {
                 switch session.phase(for: inputs) {
                 case .idle, .loading:
@@ -119,7 +145,7 @@ struct NativeSemanticSourceContent: View {
                 case .ready(let presentation):
                     NativeSemanticPresentationView(presentation: presentation, layout: layout)
                 case .failed(let reason):
-                    NativeSemanticSourceFailure(reason: reason, source: source, strings: strings)
+                    failure(reason, blockLocal: session.failureIsBlockLocal, block: request.block)
                 }
             }
             .onChange(of: inputs, initial: true) {
@@ -136,6 +162,52 @@ struct NativeSemanticSourceContent: View {
                     richProvider: richProvider, links: links, navigator: navigator)
             }
         }
+    }
+}
+
+extension NativeSemanticSourceContent {
+    /// 0.2.0 (P0-6): a block view never shows the document; a document-level
+    /// refusal inside a block view is a compact placeholder.
+    @ViewBuilder
+    func failure(_ reason: String, blockLocal: Bool, block: PreparedNodeID?) -> some View {
+        Group {
+            if let blockSource {
+                NativeSemanticBlockFailure(reason: reason, source: blockSource, compact: !blockLocal,
+                    strings: strings)
+            } else {
+                NativeSemanticSourceFailure(reason: reason, source: source, strings: strings)
+            }
+        }
+        .onAppear { refusalHandler?.action(block, reason) }
+        .onChange(of: reason) { refusalHandler?.action(block, reason) }
+    }
+}
+
+/// 0.2.0 (P0-6): a refused block view shows its own block's source; a
+/// document-level refusal is a compact placeholder over that source.
+@MainActor
+private struct NativeSemanticBlockFailure: View {
+    let reason: String
+    let source: String
+    let compact: Bool
+    let strings: SemanticAccessibilityStrings
+
+    var body: some View {
+        let preview = String(source.prefix(4096))
+        VStack(alignment: .leading, spacing: 4) {
+            Label { Text(verbatim: strings.preparationFailed) } icon: {
+                Image(systemName: "exclamationmark.triangle")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .help(Text(verbatim: reason))
+            Text(verbatim: preview)
+                .font(.system(.body, design: .monospaced))
+                .lineLimit(compact ? 3 : nil)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -1,6 +1,6 @@
 # Security policy
 
-SwiftUI-MD is pre-release software. No version is published yet.
+SwiftUI-MD is pre-1.0 software. Security fixes are made on `main` and in the latest 0.x release only (0.2.x once 0.2.0 is tagged).
 
 ## Reporting a vulnerability
 

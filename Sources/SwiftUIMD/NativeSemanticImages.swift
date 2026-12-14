@@ -29,17 +29,23 @@ package final class NativeSemanticImages {
         self.standalone = standalone
     }
 
+    /// 0.2.0 (P0-4): `occurrences`, `spoken` and `sourceMatches` let a
+    /// block view pass its own occurrences (its own budget) and values the
+    /// shared revision store computed once; nil computes them here.
     package static func prepare(resources: NativeImageResources, display: PreparedDisplayDocument,
         plan: SemanticCompoundCompositionPlan,
-        strings: SemanticAccessibilityStrings = .english) -> NativeSemanticImages {
+        strings: SemanticAccessibilityStrings = .english,
+        occurrences: [SemanticImageOccurrence]? = nil,
+        spoken: [PreparedNodeID: SemanticInlineAccessibility]? = nil,
+        sourceMatches: Bool? = nil) -> NativeSemanticImages {
         guard plan.revision == display.revision,
-              resources.matches(source: display.document.source) else {
+              sourceMatches ?? resources.matches(source: display.document.source) else {
             return .init(revision: plan.revision, inlineAttachments: [:], standalone: [:])
         }
         var inline: [PreparedNodeID: NativeInlineAttachment] = [:]
         var standalone: [PreparedNodeID: NativeStandaloneImage] = [:]
-        let spoken = plan.inlineAccessibility
-        for occurrence in plan.imageOccurrences.prefix(maximumOccurrences) {
+        let spoken = spoken ?? plan.inlineAccessibility
+        for occurrence in (occurrences ?? plan.imageOccurrences).prefix(maximumOccurrences) {
             guard occurrence.id.revision == plan.revision,
                   let image = resources.image(for: occurrence.reference) else { continue }
             let label = occurrence.reference.accessibilityLabel

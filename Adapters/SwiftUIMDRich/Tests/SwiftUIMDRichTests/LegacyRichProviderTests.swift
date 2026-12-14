@@ -5,6 +5,7 @@ import CoreGraphics
 @testable import SwiftUIMDCore
 import Testing
 @testable import SwiftUIMDRich
+import SwiftUIMDMermaid
 #if os(macOS)
 import AppKit
 #endif
@@ -116,7 +117,8 @@ private func containsInk(_ artwork: NativeRichPDF) throws -> Bool {
     _ = NSApplication.shared
     #endif
     let registration = MarkdownArtworkEngineRegistration.mermaidDiagrams
-    #expect(registration.identity == LegacyRichProvider.revision)
+    // 0.2.0: Mermaid-only provider of the root package's `Diagrams` trait.
+    #expect(registration.identity == MermaidDiagramProvider.revision)
     #expect(registration.kinds == [.mermaid])
     let catalog = try MarkdownEngineCatalog.none.adding(registration)
     let host = MarkdownEngineHost()

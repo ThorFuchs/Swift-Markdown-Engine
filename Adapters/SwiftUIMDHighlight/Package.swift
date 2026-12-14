@@ -2,16 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import PackageDescription
 
-// Optional portable analysis adapter. The root package does not resolve or
-// link the highlighter. The portable library does not depend on WebKit or SwiftUI.
-var products: [Product] = [.library(name: "SwiftUIMDHighlight", targets: ["SwiftUIMDHighlight"])]
+// 0.2.0 (P0-8): test and specimen harness. The SwiftUIMDHighlight library
+// is a product of the root package (trait `Highlighting`), so hosts resolve
+// it by URL; this package keeps its tests and specimen.
+var products: [Product] = []
 var targets: [Target] = [
-    .target(name: "SwiftUIMDHighlight", dependencies: [
-        .product(name: "SwiftUIMDCore", package: "SwiftUI-MD"),
-        .product(name: "SwiftHighlight", package: "Swift-Highlight"),
-    ]),
     .testTarget(name: "SwiftUIMDHighlightTests", dependencies: [
-        "SwiftUIMDHighlight", .product(name: "SwiftUIMDCore", package: "SwiftUI-MD"),
+        .product(name: "SwiftUIMDHighlight", package: "SwiftUI-MD"),
+        .product(name: "SwiftUIMDCore", package: "SwiftUI-MD"),
     ]),
 ]
 
@@ -19,10 +17,12 @@ var targets: [Target] = [
 products.append(.executable(name: "SwiftUIMDHighlightSpecimen", targets: ["SwiftUIMDHighlightSpecimen"]))
 targets += [
     .executableTarget(name: "SwiftUIMDHighlightSpecimen", dependencies: [
-        "SwiftUIMDHighlight", .product(name: "SwiftUIMD", package: "SwiftUI-MD"),
+        .product(name: "SwiftUIMDHighlight", package: "SwiftUI-MD"),
+        .product(name: "SwiftUIMD", package: "SwiftUI-MD"),
     ]),
     .testTarget(name: "SwiftUIMDHighlightNativeTests", dependencies: [
-        "SwiftUIMDHighlight", .product(name: "SwiftUIMD", package: "SwiftUI-MD"),
+        .product(name: "SwiftUIMDHighlight", package: "SwiftUI-MD"),
+        .product(name: "SwiftUIMD", package: "SwiftUI-MD"),
         .product(name: "SwiftUIMDCore", package: "SwiftUI-MD"),
     ]),
 ]
@@ -33,8 +33,7 @@ let package = Package(
     platforms: [.macOS(.v15), .iOS(.v18)],
     products: products,
     dependencies: [
-        .package(name: "SwiftUI-MD", path: "../.."),
-        .package(url: "https://github.com/ThorFuchs/Swift-Highlight.git", from: "1.1.0"),
+        .package(name: "SwiftUI-MD", path: "../..", traits: ["Highlighting"]),
     ],
     targets: targets,
     swiftLanguageModes: [.v6]

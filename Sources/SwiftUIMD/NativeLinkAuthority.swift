@@ -29,6 +29,9 @@ package struct NativeSemanticLinks {
     let authority: (any NativeLinkAuthority)?
     let tokensByRun: [PreparedNodeID: URL]
     let occurrenceByToken: [URL: SemanticLinkOccurrence]
+    /// 0.2.0 (P0-3): a block view that kept its presentation across
+    /// revisions activates the occurrence in the current revision.
+    var rebase: NativeSemanticRebase? = nil
 
     package static func prepare(authority: (any NativeLinkAuthority)?,
                                plan: SemanticCompoundCompositionPlan) -> NativeSemanticLinks {
@@ -59,8 +62,28 @@ package struct NativeSemanticLinks {
     @discardableResult
     package func route(_ url: URL) -> OpenURLAction.Result {
         guard let occurrence = occurrenceByToken[url], let authority else { return .discarded }
-        authority.activate(occurrence)
+        authority.activate(rebase?.apply(occurrence) ?? occurrence)
         return .handled
+    }
+}
+
+/// 0.2.0 (P0-3): maps the IDs of a block view's kept presentation (an
+/// earlier revision with the same block content key) to the block's IDs
+/// in the current revision. Updated without republishing the view.
+@MainActor
+package final class NativeSemanticRebase {
+    package private(set) var from: PreparedNodeID?
+    package private(set) var to: PreparedNodeID?
+
+    package init() {}
+
+    package func set(from old: PreparedNodeID?, to new: PreparedNodeID?) {
+        if old == new { from = nil; to = nil } else { from = old; to = new }
+    }
+
+    package func apply(_ occurrence: SemanticLinkOccurrence) -> SemanticLinkOccurrence? {
+        guard let from, let to else { return nil }
+        return occurrence.rebased(from: from, to: to)
     }
 }
 
