@@ -22,7 +22,9 @@ PACKAGES = {"root": ROOT, "adapter": checker.ADAPTER, "highlight": HIGHLIGHT, "i
 ROOT_PINS = ["swift-gfm", "swift-highlight"] + (
     ["swift-asn1", "swift-crypto", "swift-math-engine"]
     # 0.3.0: the `Diagrams` trait resolves Swift-Diagrams and its engines.
-    + ["swift-diagrams", "swift-mermaid", "swift-echarts", "swift-vega-lite", "swift-antv", "swift-vectorkit"]
+    # The engines need Swift-JSON whatever Swift-Highlight resolves to.
+    + ["swift-diagrams", "swift-mermaid", "swift-echarts", "swift-vega-lite", "swift-antv", "swift-vectorkit",
+       "swift-json"]
     if sys.platform == "darwin" else [])
 PINS = {
     "root": ROOT_PINS,

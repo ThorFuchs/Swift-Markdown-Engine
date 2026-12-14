@@ -30,7 +30,7 @@ MINIMA = {
     "swift-echarts": (0, 1, 0),
     "swift-vega-lite": (0, 1, 0),
     "swift-antv": (0, 1, 0),
-    "swift-vectorkit": (0, 1, 0),
+    "swift-vectorkit": (0, 2, 0),
     "swift-math-engine": (1, 0, 0),
     # Transitive producers of Swift Math Engine, at its declared minima.
     "swift-crypto": (5, 2, 0),
@@ -86,7 +86,7 @@ def check(scope, checkout_dir):
     # from 1.4.0 it depends on Swift-JSON, which then belongs to the closure.
     highlight = actual.get("swift-highlight", {}).get("state", {}).get("version")
     if "swift-highlight" in expected and isinstance(highlight, str) and \
-            stable_tuple(highlight, "swift-highlight") >= (1, 4, 0):
+            stable_tuple(highlight, "swift-highlight") >= (1, 4, 0) and "swift-json" not in expected:
         expected = list(expected) + ["swift-json"]
     checker.require(len(entries) == len(actual) and set(actual) == set(expected), "Unexpected pin closure")
     checkouts = checkout_dir or package / ".build/checkouts"
