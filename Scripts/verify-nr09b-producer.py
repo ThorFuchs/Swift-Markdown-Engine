@@ -27,7 +27,7 @@ MINIMA = {
     "swift-mermaid": (0, 4, 0),
     # Swift-Diagrams and the engines it links (pre-1.0: minor-compatible).
     "swift-diagrams": (0, 1, 0),
-    "swift-echarts": (0, 1, 0),
+    "swift-echarts": (0, 2, 0),
     "swift-vega-lite": (0, 1, 0),
     "swift-antv": (0, 1, 0),
     "swift-vectorkit": (0, 2, 0),
