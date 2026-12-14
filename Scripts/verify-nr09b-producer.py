@@ -28,6 +28,8 @@ MINIMA = {
     # Transitive producers of Swift Math Engine, at its declared minima.
     "swift-crypto": (5, 2, 0),
     "swift-asn1": (1, 2, 0),
+    # Transitive producer of Swift-Highlight 1.4.0 and later.
+    "swift-json": (1, 11, 0),
 }
 URLS = {
     "swift-gfm": "https://github.com/ThorFuchs/Swift-GFM.git",
@@ -37,6 +39,7 @@ URLS = {
     "swift-math-engine": "https://github.com/ThorFuchs/Swift-Math-Engine.git",
     "swift-crypto": "https://github.com/apple/swift-crypto.git",
     "swift-asn1": "https://github.com/apple/swift-asn1.git",
+    "swift-json": "https://github.com/ThorFuchs/Swift-JSON.git",
 }
 
 def normalize(url):
@@ -67,6 +70,12 @@ def check(scope, checkout_dir):
     lock = package / "Package.resolved"
     entries = json.loads(lock.read_text())["pins"]
     actual = {entry["identity"]: entry for entry in entries}
+    # A scope without a lock resolves the newest compatible Swift-Highlight;
+    # from 1.4.0 it depends on Swift-JSON, which then belongs to the closure.
+    highlight = actual.get("swift-highlight", {}).get("state", {}).get("version")
+    if "swift-highlight" in expected and isinstance(highlight, str) and \
+            stable_tuple(highlight, "swift-highlight") >= (1, 4, 0):
+        expected = list(expected) + ["swift-json"]
     checker.require(len(entries) == len(actual) and set(actual) == set(expected), "Unexpected pin closure")
     checkouts = checkout_dir or package / ".build/checkouts"
     receipt = {}
