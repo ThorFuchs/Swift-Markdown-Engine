@@ -1,0 +1,15 @@
+MarkdownBlockEditor | struct MarkdownBlockEditor<Editor> where Editor : View
+MarkdownBlockEditor.body | var body: some View { get }
+MarkdownBlockEditor.init(_:style:editor:) | init(_ model: MarkdownBlockEditorModel, style: SemanticStyleSnapshot? = nil, @ViewBuilder editor: @escaping (Binding<String>) -> Editor)
+MarkdownBlockEditorModel | @MainActor @Observable final class MarkdownBlockEditorModel
+MarkdownBlockEditorModel.activate(_:) | func activate(_ id: MarkdownBlockID) async
+MarkdownBlockEditorModel.activeBlock | var activeBlock: MarkdownBlockID? { get }
+MarkdownBlockEditorModel.cancel() | func cancel()
+MarkdownBlockEditorModel.commit() | func commit() async
+MarkdownBlockEditorModel.document | var document: PreparedMarkdownDocument { get }
+MarkdownBlockEditorModel.draft | var draft: String { get set }
+MarkdownBlockEditorModel.hasChanges | var hasChanges: Bool { get }
+MarkdownBlockEditorModel.init(document:) | init(document: PreparedMarkdownDocument)
+MarkdownBlockEditorModel.lastError | var lastError: (any Error)? { get }
+MarkdownBlockEditorModel.replace(with:) | func replace(with document: PreparedMarkdownDocument)
+MarkdownBlockEditorModel.rows | var rows: [MarkdownBlockRow] { get }

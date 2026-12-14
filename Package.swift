@@ -43,6 +43,9 @@ products += [
     .library(name: "SwiftUIMDMermaid", targets: ["SwiftUIMDMermaid"]),
     .library(name: "SwiftUIMDMath", targets: ["SwiftUIMDMath"]),
     .executable(name: "SwiftUIMDSpecimen", targets: ["SwiftUIMDSpecimen"]),
+    // Block editor: rendered rows, the active block as host-supplied source
+    // editor, rendering on leaving a block. No dependency of its own.
+    .library(name: "SwiftUIMDEditor", targets: ["SwiftUIMDEditor"]),
 ]
 dependencies += [
     // Pre-1.0 producers: minor-compatible ranges (NR01).
@@ -64,7 +67,8 @@ targets += [
         .product(name: "SwiftMathNative", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
     ]),
     .executableTarget(name: "SwiftUIMDSpecimen", dependencies: ["SwiftUIMD", "SwiftUIMDCore"]),
-    .testTarget(name: "SwiftUIMDTests", dependencies: ["SwiftUIMD", "SwiftUIMDCore"]),
+    .target(name: "SwiftUIMDEditor", dependencies: ["SwiftUIMD", "SwiftUIMDCore"]),
+    .testTarget(name: "SwiftUIMDTests", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDEditor"]),
 ]
 #endif
 

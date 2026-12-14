@@ -44,6 +44,10 @@ every edit. Details: [Docs/V020-EDIT-VIEW-CONTRACTS.md](Docs/V020-EDIT-VIEW-CONT
   top-level blocks around the edit is parsed; otherwise the whole document.
 - `layout: .lazy` with a prepared document lays out each top-level block
   only when its row first appears (rows share one semantic plan).
+- New product `SwiftUIMDEditor`: `MarkdownBlockEditor` and
+  `MarkdownBlockEditorModel`. The active block is plain source in a
+  host-supplied editor (for example Swift-Highlight's `CodeEditor`); it is
+  rendered only when the block is left.
 - `MarkdownView.prewarm(_:…)` builds a revision's shared plan off the main
   actor; identical inputs share native layouts across views.
 - Memoized font metrics, PDF artwork decoded once, coalesced artwork
