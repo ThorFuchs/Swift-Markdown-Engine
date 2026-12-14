@@ -3,6 +3,32 @@
 All notable changes to SwiftUI-MD. The project follows [Semantic Versioning](https://semver.org);
 before 1.0.0 a minor version may contain source-breaking changes, which are listed here.
 
+## Unreleased (0.3.0)
+
+### Breaking changes
+
+- `SwiftUIMDMermaid` is replaced by `SwiftUIMDDiagrams` (same trait,
+  `Diagrams`). It renders every engine of
+  [Swift-Diagrams](https://github.com/ThorFuchs/Swift-Diagrams) 0.1.x:
+  Mermaid, Vega-Lite, ECharts and AntV G2 (macOS and iOS), and Graphviz and
+  PlantUML once Swift-Diagrams links them. Replace
+  `MarkdownArtworkEngineRegistration.mermaidDiagrams` with `.diagrams` and
+  `MermaidDiagramProvider` with `DiagramArtworkProvider`.
+- The root no longer depends on Swift-Mermaid directly; Swift-Diagrams brings
+  Swift-Mermaid 0.4. The local rich adapter moves to Swift-Mermaid 0.4 too and
+  no longer enables a root trait.
+
+### Added
+
+- `SpecialContentKind.diagram(_:)`: one `diagram.<language>` kind per diagram
+  language (`diagram.mermaid` is the existing `.mermaid`).
+- `SpecialContentAdmission.addingDiagramFences(_:)` and
+  `.standardWithDiagrams`: the `mermaid`, `vega-lite`, `echarts` and `g2`
+  fences, matched exactly like every fence.
+- `Adapters/SwiftUIMDDiagrams`: test harness with real engine output, and
+  `Scripts/verify-diagrams.py` for release custody of Swift-Diagrams and its
+  engines.
+
 ## 0.2.0 (prepared, not yet tagged)
 
 The contracts that View Markdown's Edit view needs: a host-owned stack of

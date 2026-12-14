@@ -7,10 +7,13 @@ import PackageDescription
 // default. A host that depends on SwiftUI-MD by URL gets every product;
 // `traits: []` (or a subset) removes an engine's code and its dependency,
 // which SwiftPM then does not even fetch. The visible renderer and the
-// semantic IR stay WebKit/HTML-free: only SwiftUIMDMermaid (trait
-// `Diagrams`) uses Swift-Mermaid's offscreen WebKit producer. Owner decision
+// semantic IR stay WebKit/HTML-free: only SwiftUIMDDiagrams (trait
+// `Diagrams`) uses the diagram engines of Swift-Diagrams, among them
+// Swift-Mermaid's offscreen WebKit producer. Owner decision
 // 2026-12-10: KaTeX stays out of this package's graph; the transitional
 // KaTeX+Mermaid provider remains in Adapters/SwiftUIMDRich until R6.
+// 0.3.0: Swift-Diagrams (Mermaid, Vega-Lite, ECharts, AntV G2) replaces the
+// Mermaid-only product.
 var products: [Product] = [
     .library(name: "SwiftUIMDCore", targets: ["SwiftUIMDCore"]),
     .library(name: "SwiftUIMDHighlight", targets: ["SwiftUIMDHighlight"]),
@@ -40,7 +43,7 @@ var targets: [Target] = [
 #if os(macOS)
 products += [
     .library(name: "SwiftUIMD", targets: ["SwiftUIMD"]),
-    .library(name: "SwiftUIMDMermaid", targets: ["SwiftUIMDMermaid"]),
+    .library(name: "SwiftUIMDDiagrams", targets: ["SwiftUIMDDiagrams"]),
     .library(name: "SwiftUIMDMath", targets: ["SwiftUIMDMath"]),
     .executable(name: "SwiftUIMDSpecimen", targets: ["SwiftUIMDSpecimen"]),
     // Block editor: rendered rows, the active block as host-supplied source
@@ -49,17 +52,18 @@ products += [
 ]
 dependencies += [
     // Pre-1.0 producers: minor-compatible ranges (NR01).
-    .package(url: "https://github.com/ThorFuchs/Swift-Mermaid.git", .upToNextMinor(from: "0.1.5")),
+    .package(url: "https://github.com/ThorFuchs/Swift-Diagrams.git", .upToNextMinor(from: "0.1.0")),
     // Swift Math Engine replaced its 0.1 line with 1.0; until 1.0.0 ships,
     // its release candidate is the only published release (NR01 exception).
     .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", .upToNextMinor(from: "1.0.0-rc.1")),
 ]
 targets += [
     .target(name: "SwiftUIMD", dependencies: ["SwiftUIMDCore", .product(name: "SwiftGFM", package: "Swift-GFM")]),
-    // Mermaid diagrams through Swift-Mermaid's offscreen WebKit producer.
-    .target(name: "SwiftUIMDMermaid", dependencies: [
+    // Diagrams of every Swift-Diagrams engine, as PDF artwork.
+    .target(name: "SwiftUIMDDiagrams", dependencies: [
         "SwiftUIMD", "SwiftUIMDCore",
-        .product(name: "Mermaid", package: "Swift-Mermaid", condition: .when(traits: ["Diagrams"])),
+        .product(name: "Diagrams", package: "Swift-Diagrams", condition: .when(traits: ["Diagrams"])),
+        .product(name: "DiagramEngines", package: "Swift-Diagrams", condition: .when(traits: ["Diagrams"])),
     ]),
     // Native math artwork with Swift Math Engine.
     .target(name: "SwiftUIMDMath", dependencies: [
@@ -78,7 +82,7 @@ let package = Package(
     products: products,
     traits: [
         .default(enabledTraits: ["Diagrams", "Math", "Highlighting"]),
-        .trait(name: "Diagrams", description: "SwiftUIMDMermaid: Mermaid diagram artwork (offscreen WebKit producer)."),
+        .trait(name: "Diagrams", description: "SwiftUIMDDiagrams: diagram artwork from Swift-Diagrams (Mermaid, Vega-Lite, ECharts, AntV G2)."),
         .trait(name: "Math", description: "SwiftUIMDMath: native math artwork with Swift Math Engine."),
         .trait(name: "Highlighting", description: "SwiftUIMDHighlight: code highlighting with Swift-Highlight."),
     ],

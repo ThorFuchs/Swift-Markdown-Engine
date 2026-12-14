@@ -20,7 +20,9 @@ PACKAGES = {"root": ROOT, "adapter": checker.ADAPTER, "highlight": HIGHLIGHT, "i
 # dependency (Swift Math Engine brings swift-crypto and swift-asn1);
 # consumers that select traits resolve only those.
 ROOT_PINS = ["swift-gfm", "swift-highlight"] + (
-    ["swift-asn1", "swift-crypto", "swift-math-engine", "swift-mermaid"]
+    ["swift-asn1", "swift-crypto", "swift-math-engine"]
+    # 0.3.0: the `Diagrams` trait resolves Swift-Diagrams and its engines.
+    + ["swift-diagrams", "swift-mermaid", "swift-echarts", "swift-vega-lite", "swift-antv", "swift-vectorkit"]
     if sys.platform == "darwin" else [])
 PINS = {
     "root": ROOT_PINS,
@@ -36,7 +38,8 @@ def tests(scope, log):
         expected = [51, 45]
     elif scope == "adapter":
         groups = [checker.inventory(checker.ADAPTER / "Tests")]
-        expected = [8]
+        # 0.3.0: the Mermaid registration test moved to the diagrams harness.
+        expected = [7]
     elif scope == "integrated":
         groups = [checker.inventory(INTEGRATED / "Tests")]
         expected = [2]
@@ -61,7 +64,7 @@ def highlight_ios_floors(logfile, integrated=False):
     floors = {"SwiftUIMDCore": (18, 0), "SwiftUIMDHighlight": (18, 0), "SwiftHighlight": (18, 0)}
     if integrated:
         floors.update({"SwiftUIMDIntegratedQualification": (18, 0), "SwiftUIMD": (18, 0),
-                       "SwiftUIMDRich": (18, 0), "KaTeX": (17, 0), "Mermaid": (17, 0)})
+                       "SwiftUIMDRich": (18, 0), "KaTeX": (17, 0), "Mermaid": (18, 0)})
     for module, floor in floors.items():
         checker.require(targets[module] == {(a, floor) for a in ("arm64", "x86_64")},
                         f"Unexpected compiler targets for {module}: {targets[module]}")
