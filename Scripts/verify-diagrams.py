@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """0.3.0: Swift-Diagrams custody and diagrams harness test inventory.
 
-The `Diagrams` trait admits Swift-Diagrams 0.1.x. Every package the harness
+The `Diagrams` trait admits Swift-Diagrams 0.3.x. Every package the harness
 resolves must be a released version whose public tag, lock and clean
 checkout agree; branches and revisions are refused (NR01). Identities that
 the root also resolves must be the very same releases.
@@ -24,7 +24,7 @@ spec.loader.exec_module(checker)
 PACKAGE = ROOT / "Adapters/SwiftUIMDDiagrams"
 PRODUCER = "swift-diagrams"
 PRODUCER_URL = "https://github.com/thorfuchs/swift-diagrams"
-PRODUCER_MINOR = (0, 1)
+PRODUCER_MINOR = (0, 3)
 EXPECTED_TESTS = 6
 
 def normalize(url):
@@ -57,7 +57,7 @@ def custody():
                         "Modified checkout: " + identity)
     version = actual[PRODUCER]["state"]["version"]
     checker.require(tuple(map(int, version.split(".")))[:2] == PRODUCER_MINOR,
-                    f"Swift-Diagrams {version} is outside the admitted 0.1.x range")
+                    f"Swift-Diagrams {version} is outside the admitted 0.3.x range")
     # Same receipt shape as verify-nr09b-producer.py, so shared identities compare exactly.
     receipt = {identity: {**entry["state"], "location": entry["location"]}
                for identity, entry in sorted(actual.items())}

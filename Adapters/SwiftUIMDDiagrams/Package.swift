@@ -3,7 +3,7 @@
 import PackageDescription
 
 // 0.3.0: test harness. The SwiftUIMDDiagrams library is a product of the
-// root package (trait `Diagrams`), which admits Swift-Diagrams 0.1.x (exact
+// root package (trait `Diagrams`), which admits Swift-Diagrams 0.3.x (exact
 // release, tag, lock and checkout are verified by CI).
 let package = Package(
     name: "SwiftUIMDDiagrams",

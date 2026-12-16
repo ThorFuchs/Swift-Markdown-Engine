@@ -24,12 +24,14 @@ MINIMA = {
     "swift-highlight": (1, 1, 0),
     "swift-katex": (0, 2, 1),
     # 0.3.0: Swift-Mermaid 0.4 is shared by the Diagrams trait and the rich adapter.
-    "swift-mermaid": (0, 4, 0),
+    "swift-mermaid": (0, 4, 1),
     # Swift-Diagrams and the engines it links (pre-1.0: minor-compatible).
-    "swift-diagrams": (0, 1, 0),
-    "swift-echarts": (0, 2, 0),
-    "swift-vega-lite": (0, 1, 0),
-    "swift-antv": (0, 1, 0),
+    "swift-diagrams": (0, 3, 0),
+    "swift-echarts": (0, 2, 1),
+    "swift-vega-lite": (0, 1, 1),
+    "swift-antv": (0, 1, 1),
+    "swift-graphviz": (0, 1, 0),
+    "swift-plantuml": (0, 1, 0),
     "swift-vectorkit": (0, 2, 0),
     "swift-math-engine": (1, 0, 0),
     # Transitive producers of Swift Math Engine, at its declared minima.
@@ -47,6 +49,8 @@ URLS = {
     "swift-echarts": "https://github.com/ThorFuchs/Swift-ECharts.git",
     "swift-vega-lite": "https://github.com/ThorFuchs/Swift-Vega-Lite.git",
     "swift-antv": "https://github.com/ThorFuchs/Swift-AntV.git",
+    "swift-graphviz": "https://github.com/ThorFuchs/Swift-GraphViz.git",
+    "swift-plantuml": "https://github.com/ThorFuchs/Swift-PlantUML.git",
     "swift-vectorkit": "https://github.com/ThorFuchs/Swift-VectorKit.git",
     "swift-math-engine": "https://github.com/ThorFuchs/Swift-Math-Engine.git",
     "swift-crypto": "https://github.com/apple/swift-crypto.git",

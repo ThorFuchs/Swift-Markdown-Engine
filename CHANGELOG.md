@@ -9,13 +9,13 @@ before 1.0.0 a minor version may contain source-breaking changes, which are list
 
 - `SwiftUIMDMermaid` is replaced by `SwiftUIMDDiagrams` (same trait,
   `Diagrams`). It renders every engine of
-  [Swift-Diagrams](https://github.com/ThorFuchs/Swift-Diagrams) 0.1.x:
-  Mermaid, Vega-Lite, ECharts and AntV G2 (macOS and iOS), and Graphviz and
-  PlantUML once Swift-Diagrams links them. Replace
+  [Swift-Diagrams](https://github.com/ThorFuchs/Swift-Diagrams) 0.3.x:
+  Mermaid, Vega-Lite and ECharts, and AntV G2, Graphviz and PlantUML on macOS
+  and iOS. Replace
   `MarkdownArtworkEngineRegistration.mermaidDiagrams` with `.diagrams` and
   `MermaidDiagramProvider` with `DiagramArtworkProvider`.
 - The root no longer depends on Swift-Mermaid directly; Swift-Diagrams brings
-  Swift-Mermaid 0.4. The local rich adapter moves to Swift-Mermaid 0.4 too and
+  Swift-Mermaid 0.4.1. The local rich adapter moves to Swift-Mermaid 0.4 too and
   no longer enables a root trait.
 
 ### Added
@@ -23,8 +23,8 @@ before 1.0.0 a minor version may contain source-breaking changes, which are list
 - `SpecialContentKind.diagram(_:)`: one `diagram.<language>` kind per diagram
   language (`diagram.mermaid` is the existing `.mermaid`).
 - `SpecialContentAdmission.addingDiagramFences(_:)` and
-  `.standardWithDiagrams`: the `mermaid`, `vega-lite`, `echarts` and `g2`
-  fences, matched exactly like every fence.
+  `.standardWithDiagrams`: the `mermaid`, `vega-lite`, `echarts`, `g2`,
+  `dot`, `graphviz` and `plantuml` fences, matched exactly like every fence.
 - `Adapters/SwiftUIMDDiagrams`: test harness with real engine output, and
   `Scripts/verify-diagrams.py` for release custody of Swift-Diagrams and its
   engines.
