@@ -3,7 +3,7 @@
 All notable changes to SwiftUI-MD. The project follows [Semantic Versioning](https://semver.org);
 before 1.0.0 a minor version may contain source-breaking changes, which are listed here.
 
-## Unreleased (0.3.0)
+## 0.3.0 (2026-12-16)
 
 ### Breaking changes
 
@@ -29,7 +29,7 @@ before 1.0.0 a minor version may contain source-breaking changes, which are list
   `Scripts/verify-diagrams.py` for release custody of Swift-Diagrams and its
   engines.
 
-## 0.2.0 (prepared, not yet tagged)
+## 0.2.0
 
 The contracts that View Markdown's Edit view needs: a host-owned stack of
 `MarkdownView(block:in:)` rows over a document that is prepared again after
