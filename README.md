@@ -2,13 +2,13 @@
 
 A document-oriented, native SwiftUI Markdown rendering package. GFM semantics are owned by SwiftGFM; rendering is a derived, immutable projection. No WebView, HTML DOM, editor state, document mutation or custom rendered-text selection engine.
 
-**Status: 0.2.0 prepared, not yet tagged.** See the [CHANGELOG](CHANGELOG.md). Main contains:
+**Status: 0.3.0.** See the [CHANGELOG](CHANGELOG.md). Main contains:
 
 - the semantic native renderer (the View Markdown resolved theme, with an embedded canonical default; `markdownV2` only);
 - tables, lists, quotes, code, endnotes and images;
 - host-authorized links, with accessibility and localized navigation;
 - prepared-document and block views for editors, with per-block identity across revisions;
-- the optional diagram (Swift-Diagrams: Mermaid, Vega-Lite, ECharts, AntV G2), Swift Math Engine and highlighting engines as products of this package (KaTeX stays a local adapter until its retirement);
+- the optional diagram (Swift-Diagrams: Mermaid, Vega-Lite, ECharts, AntV G2, Graphviz, PlantUML), Swift Math Engine and highlighting engines as products of this package (KaTeX stays a local adapter until its retirement);
 - a cross-renderer comparison against View Markdown (NR09D/NR09E).
 
 See the [audit and completion plan](Docs/NR10-AUDIT-2026-12-09.md), the [0.2.0 Edit-view contracts](Docs/V020-EDIT-VIEW-CONTRACTS.md) and the [ROADMAP](Docs/ROADMAP.md).
@@ -18,7 +18,7 @@ See the [audit and completion plan](Docs/NR10-AUDIT-2026-12-09.md), the [0.2.0 E
 Add the package by URL. Every library is a product of this one package:
 
 ```swift
-.package(url: "https://github.com/ThorFuchs/SwiftUI-MD.git", from: "0.2.0"),
+.package(url: "https://github.com/ThorFuchs/SwiftUI-MD.git", from: "0.3.0"),
 // in a target:
 .product(name: "SwiftUIMD", package: "SwiftUI-MD"),
 .product(name: "SwiftUIMDDiagrams", package: "SwiftUI-MD"),   // diagram artwork (Swift-Diagrams)
@@ -31,10 +31,10 @@ Add the package by URL. Every library is a product of this one package:
 | `SwiftUIMDCore` | — | Swift-GFM ≥ 1.3.0 < 2.0.0 | Linux, macOS 15, iOS 18 |
 | `SwiftUIMD` | — | — | macOS 15, iOS 18 |
 | `SwiftUIMDHighlight` | `Highlighting` | Swift-Highlight ≥ 1.1.0 < 2.0.0 | Linux, macOS 15, iOS 18 |
-| `SwiftUIMDDiagrams` | `Diagrams` | Swift-Diagrams 0.1.x (≥ 0.1.0) | macOS 15, iOS 18 |
+| `SwiftUIMDDiagrams` | `Diagrams` | Swift-Diagrams 0.3.x (≥ 0.3.0) | macOS 15, iOS 18 |
 | `SwiftUIMDMath` | `Math` | Swift-Math-Engine 0.1.x | macOS 15, iOS 18 |
 
-All three traits are on by default. A host that wants fewer engines lists the traits it wants, for example `.package(url: …, from: "0.2.0", traits: ["Highlighting"])`; the code of a disabled trait is not compiled and its dependency is not fetched. The visible renderer and the semantic IR stay WebKit/HTML-free; only `SwiftUIMDDiagrams` uses offscreen producers (Swift-Mermaid's WebKit host; the chart engines run in JavaScriptCore). By owner decision (2026-12-10) Swift-KaTeX is not in this package's graph: the transitional KaTeX + Mermaid `LegacyRichProvider` stays in the local `Adapters/SwiftUIMDRich` package until KaTeX is retired. A host that already depends on Swift-KaTeX registers its own KaTeX provider (see below).
+All three traits are on by default. A host that wants fewer engines lists the traits it wants, for example `.package(url: …, from: "0.3.0", traits: ["Highlighting"])`; the code of a disabled trait is not compiled and its dependency is not fetched. The visible renderer and the semantic IR stay WebKit/HTML-free; only `SwiftUIMDDiagrams` uses offscreen producers (Swift-Mermaid's WebKit host; the chart engines run in JavaScriptCore). By owner decision (2026-12-10) Swift-KaTeX is not in this package's graph: the transitional KaTeX + Mermaid `LegacyRichProvider` stays in the local `Adapters/SwiftUIMDRich` package until KaTeX is retired. A host that already depends on Swift-KaTeX registers its own KaTeX provider (see below).
 
 ## Portable preparation
 
@@ -80,7 +80,7 @@ ForEach(model.rows) { row in
         .onMarkdownBlockHeightChange { height in rowHeights[row.id] = height }
 }
 .markdownEngineCatalog(engines)
-.markdownSpecialContentAdmission(.standardWithDiagrams)  // mermaid, vega-lite, echarts, g2 fences
+.markdownSpecialContentAdmission(.standardWithDiagrams)  // mermaid, vega-lite, echarts, g2, dot, graphviz, plantuml fences
 .onMarkdownRefusal { block, reason in log(block, reason) }
 ```
 

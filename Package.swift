@@ -12,7 +12,8 @@ import PackageDescription
 // Swift-Mermaid's offscreen WebKit producer. Owner decision
 // 2026-12-10: KaTeX stays out of this package's graph; the transitional
 // KaTeX+Mermaid provider remains in Adapters/SwiftUIMDRich until R6.
-// 0.3.0: Swift-Diagrams (Mermaid, Vega-Lite, ECharts, AntV G2) replaces the
+// 0.3.0: Swift-Diagrams (Mermaid, Vega-Lite, ECharts, AntV G2, Graphviz,
+// PlantUML) replaces the
 // Mermaid-only product.
 var products: [Product] = [
     .library(name: "SwiftUIMDCore", targets: ["SwiftUIMDCore"]),
@@ -52,7 +53,7 @@ products += [
 ]
 dependencies += [
     // Pre-1.0 producers: minor-compatible ranges (NR01).
-    .package(url: "https://github.com/ThorFuchs/Swift-Diagrams.git", .upToNextMinor(from: "0.1.0")),
+    .package(url: "https://github.com/ThorFuchs/Swift-Diagrams.git", .upToNextMinor(from: "0.3.0")),
     // Swift Math Engine replaced its 0.1 line with 1.0; until 1.0.0 ships,
     // its release candidate is the only published release (NR01 exception).
     .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", .upToNextMinor(from: "1.0.0-rc.1")),
@@ -82,7 +83,7 @@ let package = Package(
     products: products,
     traits: [
         .default(enabledTraits: ["Diagrams", "Math", "Highlighting"]),
-        .trait(name: "Diagrams", description: "SwiftUIMDDiagrams: diagram artwork from Swift-Diagrams (Mermaid, Vega-Lite, ECharts, AntV G2)."),
+        .trait(name: "Diagrams", description: "SwiftUIMDDiagrams: diagram artwork from Swift-Diagrams (Mermaid, Vega-Lite, ECharts, AntV G2, Graphviz, PlantUML)."),
         .trait(name: "Math", description: "SwiftUIMDMath: native math artwork with Swift Math Engine."),
         .trait(name: "Highlighting", description: "SwiftUIMDHighlight: code highlighting with Swift-Highlight."),
     ],

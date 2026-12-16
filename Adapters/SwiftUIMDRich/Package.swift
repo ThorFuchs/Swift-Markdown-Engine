@@ -17,7 +17,7 @@ let package = Package(
     dependencies: [
         .package(name: "SwiftUI-MD", path: "../..", traits: []),
         .package(url: "https://github.com/ThorFuchs/Swift-KaTeX.git", .upToNextMinor(from: "0.2.1")),
-        .package(url: "https://github.com/ThorFuchs/Swift-Mermaid.git", .upToNextMinor(from: "0.4.0")),
+        .package(url: "https://github.com/ThorFuchs/Swift-Mermaid.git", .upToNextMinor(from: "0.4.1")),
     ],
     targets: [
         .target(name: "SwiftUIMDRich", dependencies: [

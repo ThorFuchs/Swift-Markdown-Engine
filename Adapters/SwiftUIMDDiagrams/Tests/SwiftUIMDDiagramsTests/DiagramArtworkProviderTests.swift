@@ -37,6 +37,9 @@ private let echarts = #"{"xAxis": {"data": ["A", "B"]}, "yAxis": {}, "series": [
     #expect(admission.kind(for: .fence("vega-lite")) == .diagram(.vegaLite))
     #expect(admission.kind(for: .fence("echarts")) == .diagram(.echarts))
     #expect(admission.kind(for: .fence("g2")) == .diagram(.g2))
+    #expect(admission.kind(for: .fence("dot")) == .diagram(.graphviz))
+    #expect(admission.kind(for: .fence("graphviz")) == .diagram(.graphviz))
+    #expect(admission.kind(for: .fence("plantuml")) == .diagram(.plantUML))
     #expect(admission.kind(for: .fence("math")) == .mathDisplay)
     #expect(admission.kind(for: .fence("json")) == nil)
     // Every kind a registration renders is admitted by some fence.
@@ -48,7 +51,7 @@ private let echarts = #"{"xAxis": {"data": ["A", "B"]}, "yAxis": {}, "series": [
     #expect(registration.identity == DiagramArtworkProvider.revision)
     #expect(registration.identity.hasPrefix("swift-diagrams/pdf-1/"))
     #expect(registration.concurrencyLimit == 1)
-    let kinds = Set([DiagramLanguage.mermaid, .vegaLite, .echarts, .g2].map(SpecialContentKind.diagram))
+    let kinds = Set([DiagramLanguage.mermaid, .vegaLite, .echarts, .g2, .graphviz, .plantUML].map(SpecialContentKind.diagram))
     #expect(kinds.isSubset(of: registration.kinds))
     // The catalog accepts it next to a math engine.
     _ = try MarkdownEngineCatalog.none.adding(registration)
