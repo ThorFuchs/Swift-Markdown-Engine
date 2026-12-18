@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
 @_exported import SwiftUIMDEditorCore
 import SwiftUIMD
 import SwiftUIMDCore
@@ -121,9 +122,17 @@ public struct MarkdownBlockEditor<Editor: View, Placeholder: View>: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
+                    ForEach(model.slots(after: nil)) { slot in
+                        MarkdownBlockEditorSlot(model: model, slot: slot, editor: editor)
+                            .id(slot.id)
+                    }
                     ForEach(model.rows) { row in
                         MarkdownBlockEditorRow(model: model, row: row, editor: editor, placeholder: placeholder)
                             .id(row.id)
+                        ForEach(model.slots(after: row.id)) { slot in
+                            MarkdownBlockEditorSlot(model: model, slot: slot, editor: editor)
+                                .id(slot.id)
+                        }
                     }
                 }
                 .padding(.vertical, 12)
@@ -137,6 +146,22 @@ public struct MarkdownBlockEditor<Editor: View, Placeholder: View>: View {
                 else { return .ignored }
                 return model.handle(key, modifiers: BlockEditorModifiers(press.modifiers)) ? .handled : .ignored
             }
+            #if os(macOS)
+            .onCopyCommand { Self.items(model.selectedSource()) }
+            .onCutCommand {
+                let items = Self.items(model.selectedSource())
+                model.perform(.deleteBlocks)
+                return items
+            }
+            .onPasteCommand(of: [.plainText, .utf8PlainText]) { providers in
+                guard let provider = providers.first else { return }
+                _ = provider.loadObject(ofClass: NSString.self) { object, _ in
+                    guard let text = object as? NSString else { return }
+                    let string = String(text)
+                    Task { @MainActor in model.insert(string) }
+                }
+            }
+            #endif
             .onChange(of: model.revealRequest) { _, request in
                 guard let request else { return }
                 proxy.scrollTo(request.block)
@@ -145,6 +170,10 @@ public struct MarkdownBlockEditor<Editor: View, Placeholder: View>: View {
                 structuralFocus = mode != .content
             }
         }
+    }
+
+    private static func items(_ text: String?) -> [NSItemProvider] {
+        text.map { [NSItemProvider(object: $0 as NSString)] } ?? []
     }
 }
 
@@ -198,22 +227,115 @@ private struct MarkdownBlockEditorRow<Editor: View, Placeholder: View>: View {
 
     var body: some View {
         let id = row.id
-        let editing = model.activeBlock == id
+        Group {
+            if model.activeBlock == id {
+                editor(MarkdownBlockEditorInput(model: model, block: id))
+                    .onKeyPress(.escape) { model.perform(.leaveContent) ? .handled : .ignored }
+            } else {
+                placeholder(MarkdownBlockPlaceholderInput(row: row, source: model.source(of: id),
+                                                          isApplying: model.pendingSources[id] != nil))
+                    .blockClicks(model, id)
+            }
+        }
+        .blockChrome(model, id)
+    }
+}
+
+/// A new block that is not part of the document yet: the source editor
+/// with the launcher while it is edited, its text while it is applied.
+private struct MarkdownBlockEditorSlot<Editor: View>: View {
+    let model: MarkdownBlockEditorModel
+    let slot: BlockInsertionSlot
+    let editor: (MarkdownBlockEditorInput) -> Editor
+
+    var body: some View {
+        let id = slot.id
+        Group {
+            if model.activeBlock == id {
+                VStack(alignment: .leading, spacing: 6) {
+                    editor(MarkdownBlockEditorInput(model: model, block: id))
+                        .onKeyPress(.escape) { model.perform(.leaveContent) ? .handled : .ignored }
+                    if let palette = model.palette {
+                        MarkdownBlockPaletteView(palette: palette) { model.choose($0) }
+                    }
+                }
+            } else {
+                let source = model.source(of: id)
+                Text(verbatim: source.isEmpty ? "New block" : source)
+                    .font(.system(.body, design: .monospaced))
+                    .foregroundStyle(.tertiary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .blockClicks(model, id)
+            }
+        }
+        .blockChrome(model, id)
+    }
+}
+
+/// The templates that match what was typed into a new block; the selected
+/// one is chosen with Return, any one with a click.
+struct MarkdownBlockPaletteView: View {
+    let palette: BlockPalette
+    let choose: (BlockTemplate) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(palette.matches.enumerated()), id: \.element.id) { index, template in
+                HStack(spacing: 8) {
+                    Text(verbatim: template.mnemonic.map(String.init) ?? "")
+                        .font(.caption.monospaced().weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 14)
+                    Text(template.title)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(index == palette.selection ? Color.accentColor.opacity(0.22) : .clear,
+                            in: .rect(cornerRadius: 4))
+                .contentShape(Rectangle())
+                .onTapGesture { choose(template) }
+                .accessibilityAddTraits(index == palette.selection ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+        .padding(4)
+        .frame(maxWidth: 260, alignment: .leading)
+        .background(.regularMaterial, in: .rect(cornerRadius: 8))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(palette.isSlash ? "Slash commands" : "New block")
+    }
+}
+
+extension View {
+    /// Click: edit the block's source. Shift-click: extend the range to it.
+    func blockClicks(_ model: MarkdownBlockEditorModel, _ id: MarkdownBlockID) -> some View {
+        contentShape(Rectangle())
+            .gesture(ExclusiveGesture(TapGesture().modifiers(.shift), TapGesture()).onEnded { value in
+                switch value {
+                case .first: model.perform(.extend(to: id))
+                case .second: model.perform(.activate(id, .start))
+                }
+            })
+    }
+
+    /// Focus and range in the mode colours, with the mode's name on the
+    /// focus.
+    func blockChrome(_ model: MarkdownBlockEditorModel, _ id: MarkdownBlockID) -> some View {
         let focused = model.focus == id
         let selected = model.isSelected(id)
-        let tint = Self.tint(for: model.mode)
-        content(editing: editing)
-            .padding(.horizontal, 8)
+        let mode = model.mode
+        let tint = BlockChrome.tint(for: mode)
+        return padding(.horizontal, 8)
             .padding(.vertical, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 6)
-                .fill(selected && model.mode == .select ? tint.opacity(0.12) : .clear))
+                .fill(selected && mode == .select ? tint.opacity(0.12) : .clear))
             .overlay(RoundedRectangle(cornerRadius: 6)
                 .strokeBorder(focused ? tint : (selected ? tint.opacity(0.45) : .clear),
                               lineWidth: focused ? 2 : 1))
             .overlay(alignment: .topTrailing) {
                 if focused {
-                    Text(Self.label(for: model.mode))
+                    Text(BlockChrome.label(for: mode))
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(tint)
                         .padding(.horizontal, 6)
@@ -223,29 +345,13 @@ private struct MarkdownBlockEditorRow<Editor: View, Placeholder: View>: View {
                         .accessibilityHidden(true)
                 }
             }
-            .accessibilityElement(children: editing ? .contain : .combine)
+            .accessibilityElement(children: model.activeBlock == id ? .contain : .combine)
             .accessibilityAddTraits(selected ? .isSelected : [])
-            .accessibilityValue(focused ? Text(Self.label(for: model.mode)) : Text(verbatim: ""))
+            .accessibilityValue(focused ? Text(BlockChrome.label(for: mode)) : Text(verbatim: ""))
     }
+}
 
-    @ViewBuilder private func content(editing: Bool) -> some View {
-        if editing {
-            editor(MarkdownBlockEditorInput(model: model, block: row.id))
-                .onKeyPress(.escape) { model.perform(.leaveContent) ? .handled : .ignored }
-        } else {
-            let id = row.id
-            placeholder(MarkdownBlockPlaceholderInput(row: row, source: model.source(of: id),
-                                                      isApplying: model.pendingSources[id] != nil))
-                .contentShape(Rectangle())
-                .gesture(ExclusiveGesture(TapGesture().modifiers(.shift), TapGesture()).onEnded { value in
-                    switch value {
-                    case .first: model.perform(.extend(to: id))
-                    case .second: model.perform(.activate(id, .start))
-                    }
-                })
-        }
-    }
-
+enum BlockChrome {
     static func tint(for mode: BlockEditorMode) -> Color {
         switch mode {
         case .content: .accentColor
@@ -274,6 +380,7 @@ extension BlockEditorKey {
         case .pageDown: self = .pageDown
         case .return: self = .return
         case .escape: self = .escape
+        case .delete, .deleteForward: self = .delete
         default:
             self = .character(characters.first ?? key.character)
         }

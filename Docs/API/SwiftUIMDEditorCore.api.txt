@@ -16,6 +16,8 @@ BlockEditorCommand | enum BlockEditorCommand
 BlockEditorCommand.activate(_:_:) | case activate(MarkdownBlockID, BlockCaretPlacement)
 BlockEditorCommand.collapse | case collapse
 BlockEditorCommand.crossEdge(_:column:) | case crossEdge(BlockEdge, column: Int)
+BlockEditorCommand.deleteBlocks | case deleteBlocks
+BlockEditorCommand.duplicateBlocks | case duplicateBlocks
 BlockEditorCommand.edit(_:) | case edit(BlockCaretPlacement)
 BlockEditorCommand.extend(to:) | case extend(to: MarkdownBlockID)
 BlockEditorCommand.extendNext | case extendNext
@@ -28,11 +30,14 @@ BlockEditorCommand.focusFirst | case focusFirst
 BlockEditorCommand.focusLast | case focusLast
 BlockEditorCommand.focusNext | case focusNext
 BlockEditorCommand.focusPrevious | case focusPrevious
+BlockEditorCommand.insert(before:) | case insert(before: Bool)
 BlockEditorCommand.leaveContent | case leaveContent
+BlockEditorCommand.moveBlocks(up:) | case moveBlocks(up: Bool)
 BlockEditorCommand.selectAll | case selectAll
 BlockEditorCommand.toggleRange | case toggleRange
 BlockEditorKey | enum BlockEditorKey
 BlockEditorKey.character(_:) | case character(Character)
+BlockEditorKey.delete | case delete
 BlockEditorKey.down | case down
 BlockEditorKey.end | case end
 BlockEditorKey.escape | case escape
@@ -59,6 +64,9 @@ BlockEditorStep.commitsDraft | var commitsDraft: Bool
 BlockEditorStep.focus | var focus: MarkdownBlockID?
 BlockEditorStep.mode | var mode: BlockEditorMode
 BlockEditorStep.reveal | var reveal: Bool
+BlockInsertionSlot | struct BlockInsertionSlot
+BlockInsertionSlot.after | let after: MarkdownBlockID?
+BlockInsertionSlot.id | let id: MarkdownBlockID
 BlockKeymap | struct BlockKeymap
 BlockKeymap.command(for:modifiers:in:) | func command(for key: BlockEditorKey, modifiers: BlockEditorModifiers = [], in mode: BlockEditorMode) -> BlockEditorCommand?
 BlockKeymap.expertKeys | var expertKeys: Bool
@@ -82,37 +90,64 @@ BlockNavigator.position(of:) | func position(of id: MarkdownBlockID) -> Int?
 BlockNavigator.selectedPositions | var selectedPositions: ClosedRange<Int>? { get }
 BlockNavigator.setBlocks(_:) | mutating func setBlocks(_ blocks: [MarkdownBlockID])
 BlockNavigator.step(for:) | func step(for command: BlockEditorCommand) -> BlockEditorStep?
+BlockPalette | struct BlockPalette
+BlockPalette.init(query:isSlash:templates:) | init(query: String = "", isSlash: Bool, templates: [BlockTemplate] = BlockTemplate.standard)
+BlockPalette.isSlash | let isSlash: Bool
+BlockPalette.matches | var matches: [BlockTemplate] { get }
+BlockPalette.move(by:) | mutating func move(by delta: Int)
+BlockPalette.query | var query: String { get }
+BlockPalette.selected | var selected: BlockTemplate? { get }
+BlockPalette.selection | var selection: Int { get }
+BlockPalette.update(query:) | mutating func update(query: String)
 BlockRevealRequest | struct BlockRevealRequest
 BlockRevealRequest.block | let block: MarkdownBlockID
 BlockRevealRequest.generation | let generation: Int
+BlockTemplate | struct BlockTemplate
+BlockTemplate.caret | let caret: Int
+BlockTemplate.id | let id: String
+BlockTemplate.init(id:title:mnemonic:keywords:source:caret:) | init(id: String, title: String, mnemonic: Character? = nil, keywords: [String] = [], source: String, caret: Int? = nil)
+BlockTemplate.keywords | let keywords: [String]
+BlockTemplate.mnemonic | let mnemonic: Character?
+BlockTemplate.source | let source: String
+BlockTemplate.standard | static let standard: [BlockTemplate]
+BlockTemplate.title | let title: String
 MarkdownBlockEditorError | enum MarkdownBlockEditorError
 MarkdownBlockEditorError.commitFailed(block:draft:reason:) | case commitFailed(block: MarkdownBlockID, draft: String, reason: String)
 MarkdownBlockEditorError.editedBlockReplaced(draft:) | case editedBlockReplaced(draft: String)
+MarkdownBlockEditorError.structureFailed(reason:) | case structureFailed(reason: String)
 MarkdownBlockEditorModel | @MainActor final class MarkdownBlockEditorModel
 MarkdownBlockEditorModel.activate(_:) | @MainActor func activate(_ id: MarkdownBlockID) async
 MarkdownBlockEditorModel.activeBlock | @MainActor var activeBlock: MarkdownBlockID? { get }
 MarkdownBlockEditorModel.anchor | @MainActor var anchor: MarkdownBlockID? { get }
 MarkdownBlockEditorModel.cancel() | @MainActor func cancel()
 MarkdownBlockEditorModel.caretRequest | @MainActor var caretRequest: BlockCaretRequest? { get set }
+MarkdownBlockEditorModel.choose(_:) | @MainActor func choose(_ template: BlockTemplate)
 MarkdownBlockEditorModel.commit() | @MainActor func commit() async
 MarkdownBlockEditorModel.dismissError() | @MainActor func dismissError()
+MarkdownBlockEditorModel.dismissPalette() | @MainActor func dismissPalette()
 MarkdownBlockEditorModel.document | @MainActor var document: PreparedMarkdownDocument { get set }
 MarkdownBlockEditorModel.draft | @MainActor var draft: String { get set }
 MarkdownBlockEditorModel.focus | @MainActor var focus: MarkdownBlockID? { get }
 MarkdownBlockEditorModel.handle(_:modifiers:) | @discardableResult @MainActor func handle(_ key: BlockEditorKey, modifiers: BlockEditorModifiers = []) -> Bool
 MarkdownBlockEditorModel.hasChanges | @MainActor var hasChanges: Bool { get }
-MarkdownBlockEditorModel.init(document:policy:) | @MainActor init(document: PreparedMarkdownDocument, policy: BlockNavigationPolicy = .semantic)
+MarkdownBlockEditorModel.init(document:policy:templates:) | @MainActor init(document: PreparedMarkdownDocument, policy: BlockNavigationPolicy = .semantic, templates: [BlockTemplate] = BlockTemplate.standard)
+MarkdownBlockEditorModel.insert(_:) | @discardableResult @MainActor func insert(_ text: String) -> Bool
 MarkdownBlockEditorModel.isApplying | @MainActor var isApplying: Bool { get }
 MarkdownBlockEditorModel.isSelected(_:) | @MainActor func isSelected(_ id: MarkdownBlockID) -> Bool
 MarkdownBlockEditorModel.keymap | @MainActor var keymap: BlockKeymap { get set }
 MarkdownBlockEditorModel.lastError | @MainActor var lastError: MarkdownBlockEditorError? { get set }
 MarkdownBlockEditorModel.mode | @MainActor var mode: BlockEditorMode { get }
 MarkdownBlockEditorModel.navigator | @MainActor var navigator: BlockNavigator { get set }
+MarkdownBlockEditorModel.palette | @MainActor var palette: BlockPalette? { get set }
 MarkdownBlockEditorModel.pendingSources | @MainActor var pendingSources: [MarkdownBlockID : String] { get set }
+MarkdownBlockEditorModel.pendingStructure | @MainActor var pendingStructure: Int { get set }
 MarkdownBlockEditorModel.perform(_:) | @discardableResult @MainActor func perform(_ command: BlockEditorCommand) -> Bool
 MarkdownBlockEditorModel.policy | @MainActor var policy: BlockNavigationPolicy { get set }
 MarkdownBlockEditorModel.replace(with:) | @MainActor func replace(with document: PreparedMarkdownDocument)
 MarkdownBlockEditorModel.revealRequest | @MainActor var revealRequest: BlockRevealRequest? { get set }
 MarkdownBlockEditorModel.rows | @MainActor var rows: [MarkdownBlockRow] { get set }
+MarkdownBlockEditorModel.selectedSource() | @MainActor func selectedSource() -> String?
 MarkdownBlockEditorModel.settle() | @MainActor func settle() async
+MarkdownBlockEditorModel.slots | @MainActor var slots: [BlockInsertionSlot] { get set }
+MarkdownBlockEditorModel.slots(after:) | @MainActor func slots(after id: MarkdownBlockID?) -> [BlockInsertionSlot]
 MarkdownBlockEditorModel.source(of:) | @MainActor func source(of id: MarkdownBlockID) -> String

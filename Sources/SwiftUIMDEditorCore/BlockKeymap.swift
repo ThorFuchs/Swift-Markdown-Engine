@@ -8,6 +8,8 @@
 public enum BlockEditorKey: Sendable, Hashable {
     case up, down, home, end, pageUp, pageDown
     case `return`, escape
+    /// Backspace or forward delete.
+    case delete
     case character(Character)
 }
 
@@ -34,7 +36,11 @@ public struct BlockEditorModifiers: OptionSet, Sendable, Hashable {
 /// | Return | edit the source, caret at its start | — |
 /// | Escape | — | collapse to the focus |
 /// | Command+A | select every block | same |
-/// | Expert Keys: k / j, i, v | previous / next, edit, range on/off | |
+/// | Command+Return / Shift+Command+Return | new block after / before | after / before the range |
+/// | Delete | delete the block | delete the range |
+/// | Option+Up / Option+Down | move the block | move the range |
+/// | Command+D | duplicate the block | duplicate the range |
+/// | Expert Keys: k / j, i, v, o / O | previous / next, edit, range on/off, new block after / before | |
 ///
 /// Letters are bound only with Expert Keys on, and only here: in the source
 /// editor they are ordinary input. One key press is at most one command.
@@ -57,7 +63,18 @@ public struct BlockKeymap: Sendable, Hashable {
         let shift = modifiers.contains(.shift)
         let command = modifiers.contains(.command)
         let plain = modifiers.subtracting(.shift).isEmpty
+        let option = modifiers.contains(.option)
         switch key {
+        case .return where command:
+            return .insert(before: shift)
+        case .up where option && !command:
+            return .moveBlocks(up: true)
+        case .down where option && !command:
+            return .moveBlocks(up: false)
+        case .delete where modifiers.isEmpty:
+            return .deleteBlocks
+        case .character(let c) where command && !shift && (c == "d" || c == "D"):
+            return .duplicateBlocks
         case .up where command:
             return shift ? .extendToFirst : (mode == .select ? .extendToFirst : .focusFirst)
         case .down where command:
@@ -80,12 +97,15 @@ public struct BlockKeymap: Sendable, Hashable {
             return mode == .select ? .collapse : nil
         case .character(let c) where command && !shift && (c == "a" || c == "A"):
             return .selectAll
+        case .character("O") where expertKeys && modifiers.subtracting(.shift).isEmpty:
+            return .insert(before: true)
         case .character(let c) where expertKeys && modifiers.isEmpty:
             switch c {
             case "k": return .focusPrevious
             case "j": return .focusNext
             case "i": return mode == .block ? .edit(.start) : nil
             case "v": return .toggleRange
+            case "o": return .insert(before: false)
             default: return nil
             }
         default:

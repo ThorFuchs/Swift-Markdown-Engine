@@ -182,3 +182,17 @@ private func ids(_ count: Int) -> [MarkdownBlockID] {
     #expect(BlockCaretPlacement.offset(-4).utf16Offset(in: text) == 0)
     #expect(BlockCaretPlacement.firstLine(column: 3).utf16Offset(in: "") == 0)
 }
+
+@Test func structuralKeys() {
+    var keymap = BlockKeymap()
+    #expect(keymap.command(for: .return, modifiers: .command, in: .block) == .insert(before: false))
+    #expect(keymap.command(for: .return, modifiers: [.command, .shift], in: .select) == .insert(before: true))
+    #expect(keymap.command(for: .delete, in: .select) == .deleteBlocks)
+    #expect(keymap.command(for: .up, modifiers: .option, in: .block) == .moveBlocks(up: true))
+    #expect(keymap.command(for: .down, modifiers: .option, in: .select) == .moveBlocks(up: false))
+    #expect(keymap.command(for: .character("d"), modifiers: .command, in: .block) == .duplicateBlocks)
+    #expect(keymap.command(for: .delete, in: .content) == nil)
+    keymap.expertKeys = true
+    #expect(keymap.command(for: .character("o"), in: .block) == .insert(before: false))
+    #expect(keymap.command(for: .character("O"), modifiers: .shift, in: .block) == .insert(before: true))
+}

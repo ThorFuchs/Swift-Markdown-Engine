@@ -24,6 +24,16 @@ before 1.0.0 a minor version may contain source-breaking changes, which are list
   Inactive blocks show their source by default (`MarkdownSourcePlaceholder`);
   `MarkdownRenderedBlock` renders them.
 
+- Structural commands (D03) as explicit source edits that keep every other
+  byte: insert a new block after or before (Command+Return,
+  Shift+Command+Return; Expert Keys o/O), delete (Delete), move
+  (Option+Up/Down), duplicate (Command+D), copy, cut and paste whole blocks.
+- New blocks start as UI-only insertion slots (`BlockInsertionSlot`): an
+  empty slot disappears without an edit. A new slot opens the block launcher
+  (mnemonics T L A C I P H D); typing `/` into an empty slot opens the slash
+  palette (`BlockPalette`, `BlockTemplate`). Up/Down select, Return chooses,
+  Escape keeps the typed text.
+
 ### Breaking changes
 
 - `MarkdownBlockEditor` is generic over its placeholder and no longer sits

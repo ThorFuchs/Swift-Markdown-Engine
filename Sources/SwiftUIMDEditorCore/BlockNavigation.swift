@@ -81,6 +81,19 @@ public enum BlockEditorCommand: Sendable, Hashable {
     case crossEdge(BlockEdge, column: Int)
     /// Collapse a range to its focus (Escape in a range).
     case collapse
+
+    // Structural commands (D03): explicit intentions on whole blocks,
+    // performed by ``MarkdownBlockEditorModel``.
+
+    /// Open an empty insertion slot after (or before) the focus or range and
+    /// edit it, with the block launcher open.
+    case insert(before: Bool)
+    /// Delete the focused block or the range.
+    case deleteBlocks
+    /// Move the focused block or the range past its neighbour.
+    case moveBlocks(up: Bool)
+    /// Insert a copy of the focused block or the range after it.
+    case duplicateBlocks
 }
 
 /// The outcome of a command, computed without changing anything. The model
@@ -233,6 +246,8 @@ public struct BlockNavigator: Sendable, Hashable {
             guard mode == .select else { return nil }
             return BlockEditorStep(mode: .block, focus: focus, anchor: nil,
                                    commitsDraft: false, caret: nil, reveal: true)
+        case .insert, .deleteBlocks, .moveBlocks, .duplicateBlocks:
+            return nil
         }
     }
 
