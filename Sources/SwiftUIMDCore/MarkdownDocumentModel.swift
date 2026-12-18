@@ -21,7 +21,7 @@ public struct MarkdownBlockID: Hashable, Sendable, CustomStringConvertible {
         MarkdownBlockID(value: provisionalBit | number)
     }
 
-    /// Whether this identity is a ``provisional(_:)`` one.
+    /// Whether this identity names a provisional insertion slot rather than a parsed block.
     public var isProvisional: Bool { value & Self.provisionalBit != 0 }
 }
 
