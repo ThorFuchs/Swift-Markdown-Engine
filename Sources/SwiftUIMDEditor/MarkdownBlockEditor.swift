@@ -1,174 +1,292 @@
 // SPDX-License-Identifier: Apache-2.0
 import Foundation
-import Observation
 import SwiftUI
-#if os(macOS)
-import AppKit
-#else
-import UIKit
-#endif
+@_exported import SwiftUIMDEditorCore
 import SwiftUIMD
 import SwiftUIMDCore
 
-/// 0.2.0 (editor): the state of a block editor. One top-level block at a
-/// time is active; it is edited as plain Markdown source and never rendered
-/// while active. Leaving it (activating another block, `commit()`) applies
-/// the edit: the document is re-prepared off the main actor, only around the
-/// edited block where possible (`MarkdownPreparer.prepare(_:applyingTo:)`),
-/// and every unchanged row keeps its identity and presentation.
-@MainActor
-@Observable
-public final class MarkdownBlockEditorModel {
-    /// The current document; changes only when an edit is committed or the
-    /// host replaces it.
-    public private(set) var document: PreparedMarkdownDocument
-    /// One row per top-level block, with identities stable across edits.
-    public private(set) var rows: [MarkdownBlockRow]
-    /// The block being edited as source, if any.
-    public private(set) var activeBlock: MarkdownBlockID?
-    /// The active block's source as edited so far.
-    public var draft: String = ""
-    /// The last failed commit; the block stays active with its draft.
-    public private(set) var lastError: (any Error)?
+/// What the host's source editor gets for the block being edited.
+///
+/// Bind ``text`` to the editor, put the caret where ``caret`` says (once
+/// per generation) and give the editor keyboard focus. Report the editor's
+/// edges so the user can leave the block with the arrow keys:
+///
+/// ```swift
+/// MarkdownBlockEditor(model) { input in
+///     CodeEditor(text: input.text, language: "markdown")
+///         .codeEditorBoundary { boundary in
+///             switch boundary {
+///             case .top(let column): input.crossEdge(.top, column)
+///             case .bottom(let column): input.crossEdge(.bottom, column)
+///             case .escape, .commandReturn: input.leave()
+///             }
+///         }
+/// }
+/// ```
+public struct MarkdownBlockEditorInput {
+    /// The block being edited.
+    public let block: MarkdownBlockID
+    /// The block's source as edited so far.
+    public let text: Binding<String>
+    /// Where to put the caret; a new generation is a new request.
+    public let caret: BlockCaretRequest?
+    private let model: MarkdownBlockEditorModel
 
-    @ObservationIgnored private var model: MarkdownDocumentModel
-    @ObservationIgnored private var original = ""
-    @ObservationIgnored private var commitTask: Task<Void, Never>?
-
-    public init(document: PreparedMarkdownDocument) {
-        let model = MarkdownDocumentModel(document)
+    @MainActor init(model: MarkdownBlockEditorModel, block: MarkdownBlockID) {
         self.model = model
-        self.document = document
-        self.rows = model.rows
+        self.block = block
+        self.text = Binding(get: { model.draft }, set: { model.draft = $0 })
+        self.caret = model.caretRequest?.block == block ? model.caretRequest : nil
     }
 
-    /// Whether the active block's draft differs from its source.
-    public var hasChanges: Bool { activeBlock != nil && draft != original }
-
-    /// Starts editing `id`; an active block is committed first.
-    public func activate(_ id: MarkdownBlockID) async {
-        guard id != activeBlock else { return }
-        await commit()
-        guard activeBlock == nil, let row = model.row(id) else { return }
-        let source = document.source(of: row.block).map(String.init) ?? ""
-        original = source
-        draft = source
-        lastError = nil
-        activeBlock = id
+    /// The caret is on the first (top) or last (bottom) line and the user
+    /// pressed Up or Down. Returns true when the editor left the block, so
+    /// the source editor must not move its caret; false at the first or last
+    /// block of the document.
+    @MainActor @discardableResult
+    public func crossEdge(_ edge: BlockEdge, _ column: Int) -> Bool {
+        model.perform(.crossEdge(edge, column: column))
     }
 
-    /// Leaves the active block and applies its draft. Without changes this
-    /// only leaves the block; nothing is parsed.
-    public func commit() async {
-        if let commitTask { await commitTask.value }
-        guard let id = activeBlock else { return }
-        guard draft != original else {
-            activeBlock = nil
-            return
-        }
-        guard let row = model.row(id), let range = row.block.utf8Range else {
-            activeBlock = nil
-            return
-        }
-        let edit = MarkdownSourceEdit(utf8Range: range.lowerBound..<range.upperBound, replacement: draft)
-        let base = model.document
-        let task = Task { @MainActor in
-            do {
-                let next = try await Task.detached(priority: .userInitiated) {
-                    try MarkdownPreparer().prepare(edit, applyingTo: base)
-                }.value
-                guard self.model.document.revision == base.revision else { return }
-                self.model.update(to: next)
-                self.document = next
-                self.rows = self.model.rows
-                self.activeBlock = nil
-                self.lastError = nil
-            } catch {
-                self.lastError = error
-            }
-        }
-        commitTask = task
-        await task.value
-        commitTask = nil
+    /// Leaves the block and focuses it (Escape, Command+Return). Returns true.
+    @MainActor @discardableResult
+    public func leave() -> Bool {
+        model.perform(.leaveContent)
     }
 
-    /// Leaves the active block and drops its draft.
-    public func cancel() {
-        activeBlock = nil
-        draft = ""
-        original = ""
-    }
-
-    /// Replaces the document (for example after the file changed on disk).
-    /// An active block is left without applying its draft; rows whose
-    /// content is unchanged keep their identity.
-    public func replace(with document: PreparedMarkdownDocument) {
-        cancel()
-        model.update(to: document)
-        self.document = document
-        rows = model.rows
+    /// The number of lines of the draft, for a host that reserves the
+    /// editor's height itself.
+    @MainActor public var lineCount: Int {
+        model.draft.utf8.reduce(1) { $1 == UInt8(ascii: "\n") ? $0 + 1 : $0 }
     }
 }
 
-/// 0.2.0 (editor): a block editor. Every inactive block is a rendered
-/// `MarkdownView(block:in:)` row; clicking one makes it active. The active
-/// block shows the host's source editor (for example Swift-Highlight's
-/// `CodeEditor` with the `markdown` language) and no preview: formulas,
-/// diagrams and everything else render when the block is left. Escape or
-/// clicking another block leaves it.
-///
-/// The host owns the scroll container:
-///
-/// ```swift
-/// ScrollView {
-///     MarkdownBlockEditor(model) { source in
-///         CodeEditor(text: source, language: "markdown")
-///     }
-/// }
-/// ```
-public struct MarkdownBlockEditor<Editor: View>: View {
-    @Bindable private var model: MarkdownBlockEditorModel
-    private let style: SemanticStyleSnapshot?
-    private let editor: (Binding<String>) -> Editor
+/// How one inactive block is shown, with its current source (its draft
+/// while that is being applied).
+public struct MarkdownBlockPlaceholderInput {
+    public let row: MarkdownBlockRow
+    public let source: String
+    /// True while the block's draft is being applied; ``row`` still holds
+    /// the previous content then.
+    public let isApplying: Bool
+}
 
-    public init(_ model: MarkdownBlockEditorModel, style: SemanticStyleSnapshot? = nil,
-                @ViewBuilder editor: @escaping (Binding<String>) -> Editor) {
-        self._model = Bindable(model)
-        self.style = style
-        self.editor = editor
+/// The default inactive block: its Markdown source as plain, quiet text.
+/// Nothing is rendered; the block has the height of its source lines.
+public struct MarkdownSourcePlaceholder: View {
+    private let source: String
+
+    public init(_ input: MarkdownBlockPlaceholderInput) {
+        source = input.source
     }
 
     public var body: some View {
-        LazyVStack(alignment: .leading, spacing: 0) {
-            ForEach(model.rows) { row in
-                if row.id == model.activeBlock {
-                    editor($model.draft)
-                        // Until the source editor can size itself to its text
-                        // (Swift-Highlight issue draft), reserve its lines.
-                        .frame(height: Self.height(of: model.draft))
-                        .onKeyPress(.escape) {
-                            Task { await model.commit() }
-                            return .handled
-                        }
-                } else {
-                    MarkdownView(block: row.block, in: model.document, style: style, edges: .documentFlow)
-                        .contentShape(Rectangle())
-                        .onTapGesture { Task { await model.activate(row.id) } }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        Text(verbatim: source.isEmpty ? " " : source)
+            .font(.system(.body, design: .monospaced))
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// A block editor (ADR ED-02): one row per top-level block, three modes.
+///
+/// - **Block** (teal): one focused block. Up/Down move, Shift+Up/Down start
+///   a range, Return edits the source.
+/// - **Content** (accent color): the focused block's source in the host's
+///   editor; nothing is rendered while it is edited. Escape, Command+Return
+///   or Up/Down across the first or last line leave it, and its edit is
+///   applied in the background.
+/// - **Select** (purple): a range of blocks from an anchor; Escape collapses
+///   it.
+///
+/// Inactive blocks are drawn by `placeholder`; the default shows their
+/// source. The editor owns its scroll view and scrolls the focus into view
+/// by the smallest distance.
+public struct MarkdownBlockEditor<Editor: View, Placeholder: View>: View {
+    private let model: MarkdownBlockEditorModel
+    private let editor: (MarkdownBlockEditorInput) -> Editor
+    private let placeholder: (MarkdownBlockPlaceholderInput) -> Placeholder
+    @FocusState private var structuralFocus: Bool
+
+    public init(_ model: MarkdownBlockEditorModel,
+                @ViewBuilder editor: @escaping (MarkdownBlockEditorInput) -> Editor,
+                @ViewBuilder placeholder: @escaping (MarkdownBlockPlaceholderInput) -> Placeholder) {
+        self.model = model
+        self.editor = editor
+        self.placeholder = placeholder
     }
 
-    /// The draft's lines in the system monospaced font, plus editor insets.
-    static func height(of draft: String) -> CGFloat {
-        let lines = draft.reduce(1) { $1 == "\n" ? $0 + 1 : $0 }
-        #if os(macOS)
-        let font = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
-        let line = NSLayoutManager().defaultLineHeight(for: font)
-        #else
-        let line = UIFont.monospacedSystemFont(ofSize: UIFont.systemFontSize, weight: .regular).lineHeight
-        #endif
-        return ceil(CGFloat(min(lines, 400)) * line) + 16
+    public var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 2) {
+                    ForEach(model.rows) { row in
+                        MarkdownBlockEditorRow(model: model, row: row, editor: editor, placeholder: placeholder)
+                            .id(row.id)
+                    }
+                }
+                .padding(.vertical, 12)
+                .padding(.horizontal, 16)
+            }
+            .focusable(model.mode != .content)
+            .focused($structuralFocus)
+            .focusEffectDisabled()
+            .onKeyPress(phases: [.down, .repeat]) { press in
+                guard model.mode != .content, let key = BlockEditorKey(press.key, characters: press.characters)
+                else { return .ignored }
+                return model.handle(key, modifiers: BlockEditorModifiers(press.modifiers)) ? .handled : .ignored
+            }
+            .onChange(of: model.revealRequest) { _, request in
+                guard let request else { return }
+                proxy.scrollTo(request.block)
+            }
+            .onChange(of: model.mode, initial: true) { _, mode in
+                structuralFocus = mode != .content
+            }
+        }
+    }
+}
+
+extension MarkdownBlockEditor where Placeholder == MarkdownSourcePlaceholder {
+    /// A block editor whose inactive blocks show their source.
+    public init(_ model: MarkdownBlockEditorModel,
+                @ViewBuilder editor: @escaping (MarkdownBlockEditorInput) -> Editor) {
+        self.init(model, editor: editor, placeholder: { MarkdownSourcePlaceholder($0) })
+    }
+}
+
+extension MarkdownBlockEditor where Placeholder == MarkdownRenderedBlock {
+    /// 0.2.0: a block editor whose inactive blocks are rendered with
+    /// `MarkdownView(block:in:)`. A block whose edit is being applied shows
+    /// its source until it is rendered.
+    public init(_ model: MarkdownBlockEditorModel, style: SemanticStyleSnapshot? = nil,
+                @ViewBuilder editor: @escaping (Binding<String>) -> Editor) {
+        self.init(model, editor: { editor($0.text) },
+                  placeholder: { MarkdownRenderedBlock($0, document: model.document, style: style) })
+    }
+}
+
+/// An inactive block rendered with `MarkdownView(block:in:)`; its source
+/// while its edit is being applied.
+public struct MarkdownRenderedBlock: View {
+    private let input: MarkdownBlockPlaceholderInput
+    private let document: PreparedMarkdownDocument
+    private let style: SemanticStyleSnapshot?
+
+    public init(_ input: MarkdownBlockPlaceholderInput, document: PreparedMarkdownDocument,
+                style: SemanticStyleSnapshot? = nil) {
+        self.input = input
+        self.document = document
+        self.style = style
+    }
+
+    public var body: some View {
+        if input.isApplying {
+            MarkdownSourcePlaceholder(input)
+        } else {
+            MarkdownView(block: input.row.block, in: document, style: style, edges: .documentFlow)
+        }
+    }
+}
+
+private struct MarkdownBlockEditorRow<Editor: View, Placeholder: View>: View {
+    let model: MarkdownBlockEditorModel
+    let row: MarkdownBlockRow
+    let editor: (MarkdownBlockEditorInput) -> Editor
+    let placeholder: (MarkdownBlockPlaceholderInput) -> Placeholder
+
+    var body: some View {
+        let id = row.id
+        let editing = model.activeBlock == id
+        let focused = model.focus == id
+        let selected = model.isSelected(id)
+        let tint = Self.tint(for: model.mode)
+        content(editing: editing)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 6)
+                .fill(selected && model.mode == .select ? tint.opacity(0.12) : .clear))
+            .overlay(RoundedRectangle(cornerRadius: 6)
+                .strokeBorder(focused ? tint : (selected ? tint.opacity(0.45) : .clear),
+                              lineWidth: focused ? 2 : 1))
+            .overlay(alignment: .topTrailing) {
+                if focused {
+                    Text(Self.label(for: model.mode))
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(tint)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(.background))
+                        .offset(x: -6, y: -8)
+                        .accessibilityHidden(true)
+                }
+            }
+            .accessibilityElement(children: editing ? .contain : .combine)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityValue(focused ? Text(Self.label(for: model.mode)) : Text(verbatim: ""))
+    }
+
+    @ViewBuilder private func content(editing: Bool) -> some View {
+        if editing {
+            editor(MarkdownBlockEditorInput(model: model, block: row.id))
+                .onKeyPress(.escape) { model.perform(.leaveContent) ? .handled : .ignored }
+        } else {
+            let id = row.id
+            placeholder(MarkdownBlockPlaceholderInput(row: row, source: model.source(of: id),
+                                                      isApplying: model.pendingSources[id] != nil))
+                .contentShape(Rectangle())
+                .gesture(ExclusiveGesture(TapGesture().modifiers(.shift), TapGesture()).onEnded { value in
+                    switch value {
+                    case .first: model.perform(.extend(to: id))
+                    case .second: model.perform(.activate(id, .start))
+                    }
+                })
+        }
+    }
+
+    static func tint(for mode: BlockEditorMode) -> Color {
+        switch mode {
+        case .content: .accentColor
+        case .block: .teal
+        case .select: .purple
+        }
+    }
+
+    static func label(for mode: BlockEditorMode) -> String {
+        switch mode {
+        case .content: "Edit"
+        case .block: "Block"
+        case .select: "Select"
+        }
+    }
+}
+
+extension BlockEditorKey {
+    init?(_ key: KeyEquivalent, characters: String) {
+        switch key {
+        case .upArrow: self = .up
+        case .downArrow: self = .down
+        case .home: self = .home
+        case .end: self = .end
+        case .pageUp: self = .pageUp
+        case .pageDown: self = .pageDown
+        case .return: self = .return
+        case .escape: self = .escape
+        default:
+            self = .character(characters.first ?? key.character)
+        }
+    }
+}
+
+extension BlockEditorModifiers {
+    init(_ modifiers: EventModifiers) {
+        var result: BlockEditorModifiers = []
+        if modifiers.contains(.shift) { result.insert(.shift) }
+        if modifiers.contains(.command) { result.insert(.command) }
+        if modifiers.contains(.option) { result.insert(.option) }
+        if modifiers.contains(.control) { result.insert(.control) }
+        self = result
     }
 }

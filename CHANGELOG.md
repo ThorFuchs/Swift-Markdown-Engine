@@ -3,6 +3,34 @@
 All notable changes to SwiftUI-MD. The project follows [Semantic Versioning](https://semver.org);
 before 1.0.0 a minor version may contain source-breaking changes, which are listed here.
 
+## Unreleased
+
+### Block editor (ADR ED-02)
+
+- New portable product `SwiftUIMDEditorCore` (Linux too): the editor's
+  structural responder `BlockNavigator` with the modes block, content and
+  select, focus and anchor range, the two navigation policies (semantic, the
+  default, and continuous caret), the key bindings `BlockKeymap` (optional
+  Expert Keys j/k/i/v) and `MarkdownBlockEditorModel`, which moved here from
+  `SwiftUIMDEditor` (re-exported there).
+- Leaving a block no longer waits: its edit is applied in the background, in
+  order, with the windowed re-preparation; the row shows the draft until
+  then. A failed edit keeps its draft in the editor
+  (`MarkdownBlockEditorError`).
+- `MarkdownBlockEditor` owns its scroll view, scrolls the focus into view,
+  shows focus and range in the mode colors (teal, accent, purple) and takes
+  the keyboard in the block and select modes. The host's source editor gets a
+  `MarkdownBlockEditorInput` (text, caret request, `crossEdge`, `leave`).
+  Inactive blocks show their source by default (`MarkdownSourcePlaceholder`);
+  `MarkdownRenderedBlock` renders them.
+
+### Breaking changes
+
+- `MarkdownBlockEditor` is generic over its placeholder and no longer sits
+  in a host scroll view. `init(_:style:editor:)` keeps rendering inactive
+  blocks. `MarkdownBlockEditorModel.commit()` focuses the left block (block
+  mode) and `lastError` is a `MarkdownBlockEditorError`.
+
 ## 0.3.0 (2026-12-16)
 
 ### Breaking changes

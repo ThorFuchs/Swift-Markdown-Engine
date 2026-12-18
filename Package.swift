@@ -18,6 +18,8 @@ import PackageDescription
 var products: [Product] = [
     .library(name: "SwiftUIMDCore", targets: ["SwiftUIMDCore"]),
     .library(name: "SwiftUIMDHighlight", targets: ["SwiftUIMDHighlight"]),
+    // Portable block editor state: modes, focus, range, keys, commits.
+    .library(name: "SwiftUIMDEditorCore", targets: ["SwiftUIMDEditorCore"]),
 ]
 var dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/ThorFuchs/Swift-GFM.git", from: "1.3.0"),
@@ -32,6 +34,8 @@ var targets: [Target] = [
         name: "SwiftUIMDCoreTests",
         dependencies: ["SwiftUIMDCore", .product(name: "SwiftGFM", package: "Swift-GFM")]
     ),
+    .target(name: "SwiftUIMDEditorCore", dependencies: ["SwiftUIMDCore"]),
+    .testTarget(name: "SwiftUIMDEditorCoreTests", dependencies: ["SwiftUIMDEditorCore", "SwiftUIMDCore"]),
     // Portable: typed code fences analysed by Swift-Highlight.
     .target(name: "SwiftUIMDHighlight", dependencies: [
         "SwiftUIMDCore",
@@ -72,7 +76,7 @@ targets += [
         .product(name: "SwiftMathNative", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
     ]),
     .executableTarget(name: "SwiftUIMDSpecimen", dependencies: ["SwiftUIMD", "SwiftUIMDCore"]),
-    .target(name: "SwiftUIMDEditor", dependencies: ["SwiftUIMD", "SwiftUIMDCore"]),
+    .target(name: "SwiftUIMDEditor", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDEditorCore"]),
     .testTarget(name: "SwiftUIMDTests", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDEditor"]),
 ]
 #endif
