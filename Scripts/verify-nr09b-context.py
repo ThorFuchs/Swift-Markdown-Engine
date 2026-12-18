@@ -13,11 +13,12 @@ spec.loader.exec_module(checker)
 if __name__ == "__main__":
     scope, logfile = sys.argv[1:]
     if scope == "root":
-        groups = [checker.inventory(ROOT / "Tests/SwiftUIMDCoreTests")]
-        expected = [153]
+        groups = [checker.inventory(ROOT / "Tests/SwiftUIMDCoreTests"),
+                  checker.inventory(ROOT / "Tests/SwiftUIMDEditorCoreTests")]
+        expected = [153, 40]
         if sys.platform == "darwin":
             groups.append(checker.inventory(ROOT / "Tests/SwiftUIMDTests"))
-            expected.append(129)
+            expected.append(125)
     elif scope == "highlight":
         tests = ROOT / "Adapters/SwiftUIMDHighlight/Tests"
         groups = [checker.inventory(tests / "SwiftUIMDHighlightTests")]
