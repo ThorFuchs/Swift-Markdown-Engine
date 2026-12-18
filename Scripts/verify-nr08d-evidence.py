@@ -28,9 +28,10 @@ ROOT_PINS = ["swift-docstudio", "swift-gfm", "swift-highlight"] + (
     if sys.platform == "darwin" else [])
 PINS = {
     "root": ROOT_PINS,
-    "adapter": ["swift-gfm", "swift-katex", "swift-mermaid"],
-    "highlight": ["swift-gfm", "swift-highlight"],
-    "integrated": ["swift-gfm", "swift-highlight", "swift-katex", "swift-mermaid"],
+    # DS01: every package on the root path resolves Swift-DocStudio too.
+    "adapter": ["swift-docstudio", "swift-gfm", "swift-katex", "swift-mermaid"],
+    "highlight": ["swift-docstudio", "swift-gfm", "swift-highlight"],
+    "integrated": ["swift-docstudio", "swift-gfm", "swift-highlight", "swift-katex", "swift-mermaid"],
 }
 
 def tests(scope, log):

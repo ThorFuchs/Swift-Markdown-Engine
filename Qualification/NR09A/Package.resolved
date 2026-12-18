@@ -1,6 +1,15 @@
 {
-  "originHash" : "8fe0779cc8a04b73070b2d3af926861436fac58fd77bac0dbd3170673c677e39",
+  "originHash" : "4bb8ce8fa3c9efcca730b08876629468f3a63225fa1dd369b9927c11e2b1c4ce",
   "pins" : [
+    {
+      "identity" : "swift-docstudio",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ThorFuchs/Swift-DocStudio.git",
+      "state" : {
+        "revision" : "87f76268db1ffcf702aaec371e9e7d5263803baf",
+        "version" : "0.8.0"
+      }
+    },
     {
       "identity" : "swift-gfm",
       "kind" : "remoteSourceControl",

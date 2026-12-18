@@ -78,10 +78,10 @@ def stable_tuple(version, identity=None):
 def check(scope, checkout_dir):
     if scope == "witness":
         package = ROOT / "Qualification/NR09A"
-        expected = ["swift-gfm"]
+        expected = ["swift-docstudio", "swift-gfm"]
     elif scope == "comparison":
         package = ROOT / "Qualification/NR09D"
-        expected = ["swift-gfm"]
+        expected = ["swift-docstudio", "swift-gfm"]
     else:
         checker.require(scope in module.PACKAGES, "Unknown package scope")
         package = module.PACKAGES[scope]
