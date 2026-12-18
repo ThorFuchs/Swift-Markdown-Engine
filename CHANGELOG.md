@@ -3,7 +3,7 @@
 All notable changes to SwiftUI-MD. The project follows [Semantic Versioning](https://semver.org);
 before 1.0.0 a minor version may contain source-breaking changes, which are listed here.
 
-## Unreleased
+## 0.4.0 (2026-12-18)
 
 ### Added
 
