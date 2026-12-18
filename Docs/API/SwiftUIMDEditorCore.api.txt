@@ -137,6 +137,8 @@ MarkdownBlockEditorModel.draft | @MainActor var draft: String { get set }
 MarkdownBlockEditorModel.focus | @MainActor var focus: MarkdownBlockID? { get }
 MarkdownBlockEditorModel.handle(_:modifiers:) | @discardableResult @MainActor func handle(_ key: BlockEditorKey, modifiers: BlockEditorModifiers = []) -> Bool
 MarkdownBlockEditorModel.hasChanges | @MainActor var hasChanges: Bool { get }
+MarkdownBlockEditorModel.highlightedBlock | @MainActor var highlightedBlock: MarkdownBlockID? { get set }
+MarkdownBlockEditorModel.highlightedSourceRange | @MainActor var highlightedSourceRange: Range<Int>? { get set }
 MarkdownBlockEditorModel.init(document:policy:templates:) | @MainActor init(document: PreparedMarkdownDocument, policy: BlockNavigationPolicy = .semantic, templates: [BlockTemplate] = BlockTemplate.standard)
 MarkdownBlockEditorModel.insert(_:) | @discardableResult @MainActor func insert(_ text: String) -> Bool
 MarkdownBlockEditorModel.isApplying | @MainActor var isApplying: Bool { get }

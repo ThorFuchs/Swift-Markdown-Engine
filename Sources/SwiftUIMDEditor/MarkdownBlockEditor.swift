@@ -381,9 +381,11 @@ extension View {
         let selected = model.isSelected(id)
         let mode = model.mode
         let tint = BlockChrome.tint(for: mode)
+        let reading = model.highlightedBlock == id && model.activeBlock != id
         return padding(.horizontal, 8)
             .padding(.vertical, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .background(BlockReadAlongBackground(active: reading))
             .background(RoundedRectangle(cornerRadius: 6)
                 .fill(selected && mode == .select ? tint.opacity(0.12) : .clear))
             .overlay(RoundedRectangle(cornerRadius: 6)
@@ -404,6 +406,30 @@ extension View {
             .accessibilityElement(children: model.activeBlock == id ? .contain : .combine)
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityValue(focused ? Text(BlockChrome.label(for: mode)) : Text(verbatim: ""))
+    }
+}
+
+/// The read-along mark behind a block, in the host's tint.
+private struct BlockReadAlongBackground: View {
+    let active: Bool
+    @Environment(\.markdownBlockReadAlongTint) private var tint
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 6).fill(active ? tint : .clear)
+    }
+}
+
+extension EnvironmentValues {
+    /// The fill behind the block that read-along marks. Defaults to the
+    /// accent colour at low opacity.
+    @Entry public var markdownBlockReadAlongTint: Color = .accentColor.opacity(0.14)
+}
+
+extension View {
+    /// Sets the fill behind the block that
+    /// ``MarkdownBlockEditorModel/highlightedSourceRange`` marks.
+    public func markdownBlockReadAlongTint(_ tint: Color) -> some View {
+        environment(\.markdownBlockReadAlongTint, tint)
     }
 }
 

@@ -89,6 +89,20 @@ public final class MarkdownBlockEditorModel {
     public private(set) var pendingSources: [MarkdownBlockID: String] = [:]
     /// The number of structural commands being applied.
     public private(set) var pendingStructure = 0
+    /// A source range to follow while reading aloud: UTF-8 byte offsets into
+    /// ``document``'s source. The editor marks the first block that overlaps
+    /// it (``highlightedBlock``) and scrolls there when the block changes.
+    /// It never touches focus, selection, the draft or the source, and the
+    /// block being edited is never marked. Set `nil` to clear.
+    public var highlightedSourceRange: Range<Int>? {
+        didSet {
+            guard highlightedSourceRange != oldValue else { return }
+            refreshHighlight()
+        }
+    }
+    /// The block that ``highlightedSourceRange`` marks, if it is shown and
+    /// not being edited.
+    public private(set) var highlightedBlock: MarkdownBlockID?
 
     @ObservationIgnored private var model: MarkdownDocumentModel
     @ObservationIgnored private var original = ""
@@ -366,6 +380,7 @@ public final class MarkdownBlockEditorModel {
         }
         if zoom != self.zoom { self.zoom = zoom }
         navigator.setBlocks(order())
+        refreshHighlight()
     }
 
     // MARK: Launcher and slash palette
@@ -763,5 +778,39 @@ public final class MarkdownBlockEditorModel {
         rows = model.rows
         sections = SectionOutline(document.blocks)
         refreshVisible()
+    }
+
+    // MARK: Read-along
+
+    /// Finds the first row overlapping the highlighted range by binary
+    /// search over the rows' byte ranges, which ascend in document order.
+    private func refreshHighlight() {
+        var found: MarkdownBlockID?
+        if let range = highlightedSourceRange {
+            var low = 0, high = rows.count
+            // First row whose end lies after the range's start.
+            while low < high {
+                let mid = (low + high) / 2
+                if let bytes = rows[mid].block.utf8Range, bytes.upperBound <= range.lowerBound {
+                    low = mid + 1
+                } else if rows[mid].block.utf8Range == nil, mid + 1 < high {
+                    low = mid + 1
+                } else {
+                    high = mid
+                }
+            }
+            if low < rows.count, let bytes = rows[low].block.utf8Range {
+                let overlaps = range.isEmpty
+                    ? bytes.lowerBound <= range.lowerBound && range.lowerBound < bytes.upperBound
+                    : bytes.lowerBound < range.upperBound && range.lowerBound < bytes.upperBound
+                if overlaps { found = rows[low].id }
+            }
+        }
+        if let id = found, id == activeBlock || !visibleRows.contains(where: { $0.id == id }) {
+            found = nil
+        }
+        guard found != highlightedBlock else { return }
+        highlightedBlock = found
+        if let found { reveal(found) }
     }
 }

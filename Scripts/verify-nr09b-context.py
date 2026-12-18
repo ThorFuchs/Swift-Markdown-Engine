@@ -15,7 +15,7 @@ if __name__ == "__main__":
     if scope == "root":
         groups = [checker.inventory(ROOT / "Tests/SwiftUIMDCoreTests"),
                   checker.inventory(ROOT / "Tests/SwiftUIMDEditorCoreTests")]
-        expected = [153, 40]
+        expected = [153, 44]
         if sys.platform == "darwin":
             groups.append(checker.inventory(ROOT / "Tests/SwiftUIMDTests"))
             expected.append(125)
