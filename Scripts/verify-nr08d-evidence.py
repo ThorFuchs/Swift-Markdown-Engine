@@ -19,7 +19,7 @@ PACKAGES = {"root": ROOT, "adapter": checker.ADAPTER, "highlight": HIGHLIGHT, "i
 # 0.2.0 (P0-8): the root itself resolves every trait-guarded engine
 # dependency (Swift Math Engine brings swift-crypto and swift-asn1);
 # consumers that select traits resolve only those.
-ROOT_PINS = ["swift-gfm", "swift-highlight"] + (
+ROOT_PINS = ["swift-docstudio", "swift-gfm", "swift-highlight"] + (
     ["swift-asn1", "swift-crypto", "swift-math-engine"]
     # 0.3.0: the `Diagrams` trait resolves Swift-Diagrams and its engines.
     # The engines need Swift-JSON whatever Swift-Highlight resolves to.

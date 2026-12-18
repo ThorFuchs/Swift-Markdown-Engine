@@ -231,7 +231,7 @@ jobs:
         run: |
           set -euo pipefail
           # 0.2.0: every public product has a baseline; DocC for modules with a catalog.
-          if [ "$RUNNER_OS" = macOS ]; then MODULES="SwiftUIMD SwiftUIMDDiagrams SwiftUIMDMath SwiftUIMDHighlight SwiftUIMDEditor"; DOCC="xcrun docc"; else MODULES="SwiftUIMDCore SwiftUIMDHighlight"; DOCC="$(dirname "$(readlink -f "$(command -v swift)")")/docc"; fi
+          if [ "$RUNNER_OS" = macOS ]; then MODULES="SwiftUIMD SwiftUIMDDiagrams SwiftUIMDMath SwiftUIMDHighlight SwiftUIMDEditor SwiftUIMDDocumentStyles"; DOCC="xcrun docc"; else MODULES="SwiftUIMDCore SwiftUIMDHighlight SwiftUIMDDocumentStyles"; DOCC="$(dirname "$(readlink -f "$(command -v swift)")")/docc"; fi
           echo "DocC: $DOCC"; $DOCC --help >/dev/null
           for MODULE in $MODULES; do
             SG="$RUNNER_TEMP/symbolgraphs-$MODULE"

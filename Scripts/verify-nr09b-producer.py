@@ -39,6 +39,8 @@ MINIMA = {
     "swift-asn1": (1, 2, 0),
     # Transitive producer of Swift-Highlight 1.4.0 and later.
     "swift-json": (1, 11, 0),
+    # DS01: DocumentStyles, the one semantic stylesheet (pre-1.0).
+    "swift-docstudio": (0, 8, 0),
 }
 URLS = {
     "swift-gfm": "https://github.com/ThorFuchs/Swift-GFM.git",
@@ -56,6 +58,7 @@ URLS = {
     "swift-crypto": "https://github.com/apple/swift-crypto.git",
     "swift-asn1": "https://github.com/apple/swift-asn1.git",
     "swift-json": "https://github.com/ThorFuchs/Swift-JSON.git",
+    "swift-docstudio": "https://github.com/ThorFuchs/Swift-DocStudio.git",
 }
 
 def normalize(url):
