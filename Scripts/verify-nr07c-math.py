@@ -25,8 +25,9 @@ PACKAGE = ROOT / "Adapters/SwiftUIMDMath"
 ENGINE = "swift-math-engine"
 ENGINE_URL = "https://github.com/thorfuchs/swift-math-engine"
 ENGINE_MINOR = (1, 0)
-# NR01 exception: release candidates of 1.0.0 only, until 1.0.0 ships.
-ENGINE_PRERELEASE = r"(-rc\.(0|[1-9]\d*))?"
+# Stable releases only: the NR01 exception for 1.0.0 release candidates ended
+# with 1.0.1 (the root package admits 1.0.1..<1.1.0).
+ENGINE_FLOOR = (1, 0, 1)
 EXPECTED_TESTS = 6
 
 def normalize(url):
@@ -44,11 +45,11 @@ def custody():
     state = engine["state"]
     checker.require(set(state) == {"version", "revision"}, "Engine is not a released version")
     version, revision = state["version"], state["revision"]
-    checker.require(isinstance(version, str) and re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)" + ENGINE_PRERELEASE, version)
-                    and ("-" not in version or version.startswith("1.0.0-")),
-                    "Engine version is not a release")
-    checker.require(tuple(map(int, version.split("-")[0].split(".")))[:2] == ENGINE_MINOR,
-                    f"Engine {version} is outside the admitted 1.0.x range")
+    checker.require(isinstance(version, str) and re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", version),
+                    "Engine version is not a stable release")
+    selected = tuple(map(int, version.split(".")))
+    checker.require(selected[:2] == ENGINE_MINOR and selected >= ENGINE_FLOOR,
+                    f"Engine {version} is outside the admitted 1.0.1..<1.1.0 range")
     checker.require(re.fullmatch(r"[0-9a-f]{40}", revision), "Engine revision is not a full commit")
     ref = "refs/tags/" + version
     raw = subprocess.check_output(["git", "ls-remote", "--tags", ENGINE_URL, ref, ref + "^{}"], text=True)

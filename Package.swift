@@ -68,9 +68,8 @@ products += [
 dependencies += [
     // Pre-1.0 producers: minor-compatible ranges (NR01).
     .package(url: "https://github.com/ThorFuchs/Swift-Diagrams.git", .upToNextMinor(from: "0.3.0")),
-    // Swift Math Engine replaced its 0.1 line with 1.0; until 1.0.0 ships,
-    // its release candidate is the only published release (NR01 exception).
-    .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", .upToNextMinor(from: "1.0.0-rc.1")),
+    // Swift Math Engine 1.0.1: stable API (one failure type, FormulaFailure).
+    .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", .upToNextMinor(from: "1.0.1")),
 ]
 targets += [
     .target(name: "SwiftUIMD", dependencies: ["SwiftUIMDCore", .product(name: "SwiftGFM", package: "Swift-GFM")]),

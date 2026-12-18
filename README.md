@@ -32,7 +32,7 @@ Add the package by URL. Every library is a product of this one package:
 | `SwiftUIMD` | — | — | macOS 15, iOS 18 |
 | `SwiftUIMDHighlight` | `Highlighting` | Swift-Highlight ≥ 1.1.0 < 2.0.0 | Linux, macOS 15, iOS 18 |
 | `SwiftUIMDDiagrams` | `Diagrams` | Swift-Diagrams 0.3.x (≥ 0.3.0) | macOS 15, iOS 18 |
-| `SwiftUIMDMath` | `Math` | Swift-Math-Engine 0.1.x | macOS 15, iOS 18 |
+| `SwiftUIMDMath` | `Math` | Swift-Math-Engine 1.0.x (≥ 1.0.1) | macOS 15, iOS 18 |
 
 All three traits are on by default. A host that wants fewer engines lists the traits it wants, for example `.package(url: …, from: "0.3.0", traits: ["Highlighting"])`; the code of a disabled trait is not compiled and its dependency is not fetched. The visible renderer and the semantic IR stay WebKit/HTML-free; only `SwiftUIMDDiagrams` uses offscreen producers (Swift-Mermaid's WebKit host; the chart engines run in JavaScriptCore). By owner decision (2026-12-10) Swift-KaTeX is not in this package's graph: the transitional KaTeX + Mermaid `LegacyRichProvider` stays in the local `Adapters/SwiftUIMDRich` package until KaTeX is retired. A host that already depends on Swift-KaTeX registers its own KaTeX provider (see below).
 

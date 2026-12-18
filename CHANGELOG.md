@@ -19,6 +19,14 @@ before 1.0.0 a minor version may contain source-breaking changes, which are list
   native font plan prefers it when installed.
 - Root dependency: Swift-DocStudio, minor-compatible from 0.8.0.
 
+### Changed
+
+- Swift Math Engine 1.0.1 (stable): `SwiftUIMDMath` catches its one failure
+  type `FormulaFailure` (1.0.0-rc.3 replaced `RenderFailure`) and pins
+  `1.0.1..<1.1.0`. 0.3.0 resolved 1.0.1 within `1.0.0-rc.1..<1.1.0` and then
+  failed to compile. The NR01 exception for release candidates ends; CI
+  admits only stable releases again.
+
 ## 0.3.0 (2026-12-16)
 
 ### Breaking changes

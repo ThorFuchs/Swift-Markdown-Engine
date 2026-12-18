@@ -33,7 +33,7 @@ MINIMA = {
     "swift-graphviz": (0, 1, 0),
     "swift-plantuml": (0, 1, 0),
     "swift-vectorkit": (0, 2, 0),
-    "swift-math-engine": (1, 0, 0),
+    "swift-math-engine": (1, 0, 1),
     # Transitive producers of Swift Math Engine, at its declared minima.
     "swift-crypto": (5, 2, 0),
     "swift-asn1": (1, 2, 0),
@@ -64,9 +64,9 @@ URLS = {
 def normalize(url):
     return url.rstrip("/").removesuffix(".git").lower()
 
-# NR01 exception: Swift Math Engine withdrew its 0.1 tags; until 1.0.0 ships,
-# its 1.0.0 release candidates count as the 1.0.0 floor. No other prerelease.
-PRERELEASE = {"swift-math-engine": r"1\.0\.0-rc\.(0|[1-9]\d*)"}
+# The NR01 exception for Swift Math Engine release candidates ended with 1.0.1:
+# every producer is a stable release.
+PRERELEASE = {}
 
 def stable_tuple(version, identity=None):
     if identity in PRERELEASE and isinstance(version, str) and re.fullmatch(PRERELEASE[identity], version):

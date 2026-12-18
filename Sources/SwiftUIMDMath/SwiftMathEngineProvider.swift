@@ -91,7 +91,7 @@ public final class SwiftMathEngineProvider: NativeRichArtifactProvider {
             let result: RenderResult
             do {
                 result = try engine.render(headless)
-            } catch let failure as RenderFailure {
+            } catch let failure as FormulaFailure {
                 throw SwiftMathEngineProviderError.engineRefused(stage: failure.stage.rawValue,
                     message: String(failure.message.prefix(500)))
             }
