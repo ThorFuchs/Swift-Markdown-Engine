@@ -94,6 +94,14 @@ public enum BlockEditorCommand: Sendable, Hashable {
     case moveBlocks(up: Bool)
     /// Insert a copy of the focused block or the range after it.
     case duplicateBlocks
+
+    // Semantic zoom, performed by ``MarkdownBlockEditorModel``.
+
+    /// Show the focused heading's section alone (from the outline: open the
+    /// focused section).
+    case zoomIn
+    /// Show the outline of the current section, or the parent section.
+    case zoomOut
 }
 
 /// The outcome of a command, computed without changing anything. The model
@@ -246,7 +254,7 @@ public struct BlockNavigator: Sendable, Hashable {
             guard mode == .select else { return nil }
             return BlockEditorStep(mode: .block, focus: focus, anchor: nil,
                                    commitsDraft: false, caret: nil, reveal: true)
-        case .insert, .deleteBlocks, .moveBlocks, .duplicateBlocks:
+        case .insert, .deleteBlocks, .moveBlocks, .duplicateBlocks, .zoomIn, .zoomOut:
             return nil
         }
     }

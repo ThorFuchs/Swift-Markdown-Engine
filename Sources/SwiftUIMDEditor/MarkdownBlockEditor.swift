@@ -119,6 +119,16 @@ public struct MarkdownBlockEditor<Editor: View, Placeholder: View>: View {
     }
 
     public var body: some View {
+        VStack(spacing: 0) {
+            if model.zoom != BlockZoom() {
+                MarkdownBlockZoomBar(model: model)
+                Divider()
+            }
+            scroll
+        }
+    }
+
+    private var scroll: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
@@ -126,7 +136,7 @@ public struct MarkdownBlockEditor<Editor: View, Placeholder: View>: View {
                         MarkdownBlockEditorSlot(model: model, slot: slot, editor: editor)
                             .id(slot.id)
                     }
-                    ForEach(model.rows) { row in
+                    ForEach(model.visibleRows) { row in
                         MarkdownBlockEditorRow(model: model, row: row, editor: editor, placeholder: placeholder)
                             .id(row.id)
                         ForEach(model.slots(after: row.id)) { slot in
@@ -235,9 +245,55 @@ private struct MarkdownBlockEditorRow<Editor: View, Placeholder: View>: View {
                 placeholder(MarkdownBlockPlaceholderInput(row: row, source: model.source(of: id),
                                                           isApplying: model.pendingSources[id] != nil))
                     .blockClicks(model, id)
+                    .overlay(alignment: .trailing) {
+                        if model.zoom.outline {
+                            Text("\(model.sectionSize(of: id)) blocks")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .padding(.trailing, 48)
+                        }
+                    }
             }
         }
         .blockChrome(model, id)
+    }
+}
+
+/// Where the editor is zoomed: the document and the sections down to the
+/// zoomed one, each a button that zooms there, and the outline state.
+private struct MarkdownBlockZoomBar: View {
+    let model: MarkdownBlockEditorModel
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Button("Document") { model.zoom(to: nil) }
+            ForEach(model.breadcrumb) { row in
+                Image(systemName: "chevron.right")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+                Button(Self.title(model.source(of: row.id))) { model.zoom(to: row.id) }
+            }
+            Spacer(minLength: 8)
+            if model.zoom.outline {
+                Text("Outline")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .buttonStyle(.borderless)
+        .lineLimit(1)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Zoom")
+    }
+
+    /// A heading's text without its `#` marks.
+    static func title(_ source: String) -> String {
+        let line = source.split(separator: "\n", maxSplits: 1).first.map(String.init) ?? source
+        let trimmed = line.drop { $0 == "#" || $0 == " " }
+        return trimmed.isEmpty ? line : String(trimmed)
     }
 }
 

@@ -33,6 +33,11 @@ before 1.0.0 a minor version may contain source-breaking changes, which are list
   (mnemonics T L A C I P H D); typing `/` into an empty slot opens the slash
   palette (`BlockPalette`, `BlockTemplate`). Up/Down select, Return chooses,
   Escape keeps the typed text.
+- Semantic zoom (`BlockZoom`): Option+Command+Down shows the focused
+  heading's section alone; Option+Command+Up (or Escape) shows the section's
+  outline, then the parent section's. In the outline every heading stands for
+  its section: Return opens it, and delete, move and duplicate act on whole
+  sections. A breadcrumb bar leads back. Zooming never edits source.
 
 ### Breaking changes
 

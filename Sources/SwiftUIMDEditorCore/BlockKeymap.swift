@@ -40,6 +40,8 @@ public struct BlockEditorModifiers: OptionSet, Sendable, Hashable {
 /// | Delete | delete the block | delete the range |
 /// | Option+Up / Option+Down | move the block | move the range |
 /// | Command+D | duplicate the block | duplicate the range |
+/// | Option+Command+Down | zoom into the focused heading's section | — |
+/// | Option+Command+Up, Escape | zoom out: the section's outline, then the parent section | (Escape collapses first) |
 /// | Expert Keys: k / j, i, v, o / O | previous / next, edit, range on/off, new block after / before | |
 ///
 /// Letters are bound only with Expert Keys on, and only here: in the source
@@ -65,6 +67,10 @@ public struct BlockKeymap: Sendable, Hashable {
         let plain = modifiers.subtracting(.shift).isEmpty
         let option = modifiers.contains(.option)
         switch key {
+        case .down where option && command && !shift:
+            return .zoomIn
+        case .up where option && command && !shift:
+            return .zoomOut
         case .return where command:
             return .insert(before: shift)
         case .up where option && !command:
@@ -94,7 +100,7 @@ public struct BlockKeymap: Sendable, Hashable {
         case .return where modifiers.isEmpty:
             return mode == .block ? .edit(.start) : nil
         case .escape where modifiers.isEmpty:
-            return mode == .select ? .collapse : nil
+            return mode == .select ? .collapse : .zoomOut
         case .character(let c) where command && !shift && (c == "a" || c == "A"):
             return .selectAll
         case .character("O") where expertKeys && modifiers.subtracting(.shift).isEmpty:

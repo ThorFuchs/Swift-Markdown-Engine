@@ -64,6 +64,11 @@ public final class MarkdownBlockEditorModel {
     public private(set) var rows: [MarkdownBlockRow]
     /// Rows for new blocks that are not part of the document yet.
     public private(set) var slots: [BlockInsertionSlot] = []
+    /// The section and granularity shown (semantic zoom).
+    public private(set) var zoom = BlockZoom()
+    /// The rows shown at the current zoom: every row, a section's rows, or
+    /// the headings of the subsections in the outline.
+    public private(set) var visibleRows: [MarkdownBlockRow]
     /// Mode, focus and range over rows and slots.
     public private(set) var navigator: BlockNavigator
     /// The key bindings of the structural responder.
@@ -95,6 +100,7 @@ public final class MarkdownBlockEditorModel {
     @ObservationIgnored private var choosing = false
     @ObservationIgnored private let preparer = MarkdownPreparer()
     @ObservationIgnored private let templates: [BlockTemplate]
+    @ObservationIgnored private var sections: SectionOutline
 
     public init(document: PreparedMarkdownDocument, policy: BlockNavigationPolicy = .semantic,
                 templates: [BlockTemplate] = BlockTemplate.standard) {
@@ -102,6 +108,8 @@ public final class MarkdownBlockEditorModel {
         self.model = model
         self.document = document
         self.rows = model.rows
+        self.visibleRows = model.rows
+        self.sections = SectionOutline(document.blocks)
         self.templates = templates
         self.navigator = BlockNavigator(blocks: model.rows.map(\.id), policy: policy)
     }
@@ -131,7 +139,30 @@ public final class MarkdownBlockEditorModel {
 
     /// The slots that follow a block (nil: those at the start).
     public func slots(after id: MarkdownBlockID?) -> [BlockInsertionSlot] {
-        slots.isEmpty ? [] : slots.filter { $0.after == id }
+        slots.isEmpty || zoom.outline ? [] : slots.filter { $0.after == id && (id != nil || zoom.scope == nil) }
+    }
+
+    /// The headings from the outermost section down to the zoomed one.
+    public var breadcrumb: [MarkdownBlockRow] {
+        guard let scope = zoom.scope, var index = model.index(of: scope) else { return [] }
+        var result = [rows[index]]
+        while let parent = sections.parents[index] {
+            result.insert(rows[parent], at: 0)
+            index = parent
+        }
+        return result
+    }
+
+    /// The number of blocks a heading's section holds besides the heading
+    /// (shown folded in the outline).
+    public func sectionSize(of id: MarkdownBlockID) -> Int {
+        guard let index = model.index(of: id), sections.isHeading(index) else { return 0 }
+        return sections.ends[index] - index - 1
+    }
+
+    /// Whether a block is a heading (it has a section to zoom into).
+    public func isHeading(_ id: MarkdownBlockID) -> Bool {
+        model.index(of: id).map(sections.isHeading) ?? false
     }
 
     /// The current source of a block or slot: its draft while it is edited
@@ -155,11 +186,16 @@ public final class MarkdownBlockEditorModel {
     @discardableResult
     public func perform(_ command: BlockEditorCommand) -> Bool {
         if palette != nil, let handled = performInPalette(command) { return handled }
+        let outline = zoom.outline
         switch command {
-        case .insert(let before): return openSlot(before: before)
-        case .deleteBlocks: return structure(.delete(selectedIDs()))
-        case .moveBlocks(let up): return structure(.move(selectedIDs(), up: up))
-        case .duplicateBlocks: return structure(.duplicate(selectedIDs()))
+        case .insert(let before): return !outline && openSlot(before: before)
+        case .deleteBlocks: return structure(.delete(selectedIDs(), sections: outline))
+        case .moveBlocks(let up): return structure(.move(selectedIDs(), up: up, sections: outline))
+        case .duplicateBlocks: return structure(.duplicate(selectedIDs(), sections: outline))
+        case .zoomIn: return zoomIn(focus)
+        case .zoomOut: return zoomOut()
+        case .edit where outline: return zoomIn(focus)
+        case .activate(let id, _) where outline: return zoomIn(id)
         default: break
         }
         guard let step = navigator.step(for: command) else { return false }
@@ -176,6 +212,13 @@ public final class MarkdownBlockEditorModel {
     @discardableResult
     public func handle(_ key: BlockEditorKey, modifiers: BlockEditorModifiers = []) -> Bool {
         guard let command = keymap.command(for: key, modifiers: modifiers, in: mode) else { return false }
+        if key == .escape, command == .zoomOut, zoom.scope == nil {
+            // Escape leaves the document outline; at the top level it is
+            // not the editor's.
+            guard zoom.outline, let focus else { return false }
+            setZoom(BlockZoom(), focus: focus)
+            return true
+        }
         perform(command)
         return true
     }
@@ -247,6 +290,82 @@ public final class MarkdownBlockEditorModel {
         slots = []
         model.update(to: document)
         adopt()
+    }
+
+    // MARK: Semantic zoom
+
+    /// Shows the section of a heading alone; from the outline, opens the
+    /// section.
+    private func zoomIn(_ id: MarkdownBlockID?) -> Bool {
+        guard mode != .content, let id, let index = model.index(of: id), sections.isHeading(index) else {
+            return false
+        }
+        if !zoom.outline, zoom.scope == id || sections.ends[index] - index <= 1 { return false }
+        setZoom(BlockZoom(scope: id, outline: false), focus: id)
+        return true
+    }
+
+    /// Shows the outline of the current section, or the outline of the
+    /// parent section with the current one focused.
+    private func zoomOut() -> Bool {
+        guard mode != .content else { return false }
+        let scopeIndex = zoom.scope.flatMap { model.index(of: $0) }
+        if !zoom.outline {
+            let children = sections.children(of: scopeIndex)
+            if !children.isEmpty {
+                let position = focus.flatMap { model.index(of: $0) } ?? children[0]
+                let child = children.last { $0 <= position } ?? children[0]
+                setZoom(BlockZoom(scope: zoom.scope, outline: true), focus: rows[child].id)
+                return true
+            }
+        }
+        guard let scope = zoom.scope, let scopeIndex else { return false }
+        let parent = sections.parents[scopeIndex].map { rows[$0].id }
+        setZoom(BlockZoom(scope: parent, outline: true), focus: scope)
+        return true
+    }
+
+    /// Shows a section (a heading's identity) or, for nil, the whole
+    /// document, as blocks (for a breadcrumb).
+    public func zoom(to scope: MarkdownBlockID?) {
+        guard mode != .content else { return }
+        if let scope, !isHeading(scope) { return }
+        setZoom(BlockZoom(scope: scope, outline: false), focus: scope ?? focus ?? rows.first?.id ?? scope!)
+    }
+
+    private func setZoom(_ zoom: BlockZoom, focus: MarkdownBlockID) {
+        self.zoom = zoom
+        refreshVisible()
+        let target = navigator.position(of: focus) != nil ? focus : (visibleRows.first?.id ?? focus)
+        navigator.apply(BlockEditorStep(mode: .block, focus: target, anchor: nil,
+                                        commitsDraft: false, caret: nil, reveal: true))
+        reveal(target)
+    }
+
+    /// Recomputes the visible rows and the navigation order for the zoom.
+    private func refreshVisible() {
+        var zoom = self.zoom
+        var scopeIndex: Int?
+        if let scope = zoom.scope {
+            scopeIndex = model.index(of: scope)
+            if scopeIndex.map(sections.isHeading) != true {
+                zoom.scope = nil
+                scopeIndex = nil
+            }
+        }
+        if zoom.outline {
+            let children = sections.children(of: scopeIndex)
+            if children.isEmpty {
+                zoom.outline = false
+            } else {
+                visibleRows = children.map { rows[$0] }
+            }
+        }
+        if !zoom.outline {
+            visibleRows = scopeIndex == nil ? rows : Array(rows[sections.range(of: scopeIndex)])
+        }
+        if zoom != self.zoom { self.zoom = zoom }
+        navigator.setBlocks(order())
     }
 
     // MARK: Launcher and slash palette
@@ -409,11 +528,43 @@ public final class MarkdownBlockEditorModel {
     }
 
     /// The positions in ``document`` of the real blocks among `ids`, as one
-    /// range.
-    private func documentPositions(of ids: [MarkdownBlockID]) -> ClosedRange<Int>? {
+    /// range; with `sections`, each heading stands for its whole section.
+    private func documentPositions(of ids: [MarkdownBlockID], sections whole: Bool = false) -> ClosedRange<Int>? {
         let indices = ids.compactMap { model.index(of: $0) }
         guard let low = indices.min(), let high = indices.max() else { return nil }
-        return low...high
+        guard whole else { return low...high }
+        return low...indices.map { sections.section($0).upperBound }.max()!
+    }
+
+    /// The source edit of a move: past the neighbouring block, or past the
+    /// neighbouring sibling section.
+    private func moveEdit(_ ids: [MarkdownBlockID], up: Bool, sections whole: Bool,
+                          in base: PreparedMarkdownDocument) -> MarkdownSourceEdit? {
+        guard let moved = documentPositions(of: ids, sections: whole) else { return nil }
+        guard whole else { return BlockSourceEdits.move(moved, up: up, in: base) }
+        guard let other = sibling(of: moved, up: up) else { return nil }
+        return up ? BlockSourceEdits.swap(other, moved, in: base) : BlockSourceEdits.swap(moved, other, in: base)
+    }
+
+    private func sibling(of moved: ClosedRange<Int>, up: Bool) -> ClosedRange<Int>? {
+        up ? sections.sibling(of: moved.lowerBound, before: true) : nextSection(after: moved)
+    }
+
+    private func nextSection(after moved: ClosedRange<Int>) -> ClosedRange<Int>? {
+        let next = moved.upperBound + 1
+        guard sections.isHeading(next), sections.levels[next] == sections.levels[moved.lowerBound] else { return nil }
+        return sections.section(next)
+    }
+
+    /// Where moved blocks end up.
+    private func movedPositions(_ ids: [MarkdownBlockID], up: Bool, sections whole: Bool) -> ClosedRange<Int>? {
+        guard let moved = documentPositions(of: ids, sections: whole) else { return nil }
+        let other: ClosedRange<Int>? = whole ? sibling(of: moved, up: up)
+            : (up ? (moved.lowerBound > 0 ? moved.lowerBound - 1...moved.lowerBound - 1 : nil)
+                  : (moved.upperBound + 1 < rows.count ? moved.upperBound + 1...moved.upperBound + 1 : nil))
+        guard let other else { return nil }
+        return up ? other.lowerBound...other.lowerBound + moved.count - 1
+                  : moved.lowerBound + other.count...moved.upperBound + other.count
     }
 
     // MARK: Applying edits
@@ -421,15 +572,15 @@ public final class MarkdownBlockEditorModel {
     private enum Operation {
         case replace(MarkdownBlockID, String, token: Int)
         case insert(slot: MarkdownBlockID, text: String)
-        case delete([MarkdownBlockID])
-        case move([MarkdownBlockID], up: Bool)
-        case duplicate([MarkdownBlockID])
+        case delete([MarkdownBlockID], sections: Bool)
+        case move([MarkdownBlockID], up: Bool, sections: Bool)
+        case duplicate([MarkdownBlockID], sections: Bool)
     }
 
     private func structure(_ operation: Operation) -> Bool {
         guard mode != .content else { return false }
         switch operation {
-        case .delete(let ids), .move(let ids, _), .duplicate(let ids):
+        case .delete(let ids, _), .move(let ids, _, _), .duplicate(let ids, _):
             // Slots in the range are UI only: deleting drops them.
             if case .delete = operation {
                 for id in ids where id.isProvisional && pendingSources[id] == nil { removeSlot(id) }
@@ -465,19 +616,21 @@ public final class MarkdownBlockEditorModel {
         case .insert(let slot, let text):
             let after = slots.first { $0.id == slot }?.after
             edit = BlockSourceEdits.insert(text, after: after.flatMap { model.index(of: $0) }, in: base)
-        case .delete(let ids):
-            edit = documentPositions(of: ids).flatMap { BlockSourceEdits.delete($0, in: base) }
-        case .move(let ids, let up):
-            edit = documentPositions(of: ids).flatMap { BlockSourceEdits.move($0, up: up, in: base) }
-        case .duplicate(let ids):
-            edit = documentPositions(of: ids).flatMap { BlockSourceEdits.duplicate($0, in: base) }
+        case .delete(let ids, let whole):
+            edit = documentPositions(of: ids, sections: whole).flatMap { BlockSourceEdits.delete($0, in: base) }
+        case .move(let ids, let up, let whole):
+            edit = moveEdit(ids, up: up, sections: whole, in: base)
+        case .duplicate(let ids, let whole):
+            edit = documentPositions(of: ids, sections: whole).flatMap { BlockSourceEdits.duplicate($0, in: base) }
         }
         guard let edit else {
             finish(operation, failure: "The blocks are no longer part of the document.")
             return
         }
         let positions: ClosedRange<Int>? = switch operation {
-        case .move(let ids, _), .duplicate(let ids): documentPositions(of: ids)
+        case .move(let ids, let up, let whole): movedPositions(ids, up: up, sections: whole)
+        case .duplicate(let ids, let whole): documentPositions(of: ids, sections: whole)
+                .map { $0.upperBound + 1...$0.upperBound + $0.count }
         default: nil
         }
         let preparer = self.preparer
@@ -516,19 +669,12 @@ public final class MarkdownBlockEditorModel {
         case .delete:
             pendingStructure -= 1
             adopt()
-        case .move(_, let up):
+        case .move(_, _, let whole), .duplicate(_, let whole):
             pendingStructure -= 1
             adopt()
             if let positions {
-                let shifted = up ? positions.lowerBound - 1...positions.upperBound - 1
-                                 : positions.lowerBound + 1...positions.upperBound + 1
-                selectRows(shifted)
-            }
-        case .duplicate:
-            pendingStructure -= 1
-            adopt()
-            if let positions {
-                selectRows(positions.upperBound + 1...positions.upperBound + positions.count)
+                // Sections: focus the first moved or copied heading.
+                selectRows(whole ? positions.lowerBound...positions.lowerBound : positions)
             }
         }
         if wasEditing, activeBlock == nil {
@@ -597,11 +743,14 @@ public final class MarkdownBlockEditorModel {
 
     /// The navigation order: rows with their slots.
     private func order() -> [MarkdownBlockID] {
-        guard !slots.isEmpty else { return rows.map(\.id) }
+        let rows = visibleRows
+        guard !slots.isEmpty, !zoom.outline else { return rows.map(\.id) }
         let existing = Set(rows.map(\.id))
         var result: [MarkdownBlockID] = []
         result.reserveCapacity(rows.count + slots.count)
-        result += slots.filter { slot in slot.after.map { !existing.contains($0) } ?? true }.map(\.id)
+        if zoom.scope == nil {
+            result += slots.filter { slot in slot.after.map { !existing.contains($0) } ?? true }.map(\.id)
+        }
         for row in rows {
             result.append(row.id)
             for slot in slots where slot.after == row.id { result.append(slot.id) }
@@ -612,6 +761,7 @@ public final class MarkdownBlockEditorModel {
     private func adopt() {
         document = model.document
         rows = model.rows
-        navigator.setBlocks(order())
+        sections = SectionOutline(document.blocks)
+        refreshVisible()
     }
 }

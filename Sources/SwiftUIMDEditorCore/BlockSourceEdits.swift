@@ -72,22 +72,29 @@ enum BlockSourceEdits {
     /// them, keeping the separator between them.
     static func move(_ positions: ClosedRange<Int>, up: Bool,
                      in document: PreparedMarkdownDocument) -> MarkdownSourceEdit? {
+        if up {
+            guard positions.lowerBound > 0 else { return nil }
+            let other = positions.lowerBound - 1
+            return swap(other...other, positions, in: document)
+        }
+        let other = positions.upperBound + 1
+        guard other < document.blocks.count else { return nil }
+        return swap(positions, other...other, in: document)
+    }
+
+    /// Swaps two adjacent runs of blocks (`second` starts right after
+    /// `first`), keeping the separator between them.
+    static func swap(_ first: ClosedRange<Int>, _ second: ClosedRange<Int>,
+                     in document: PreparedMarkdownDocument) -> MarkdownSourceEdit? {
         let blocks = document.blocks
         let source = document.source
-        guard positions.upperBound < blocks.count, let first = range(blocks[positions.lowerBound]),
-              let last = range(blocks[positions.upperBound]) else { return nil }
-        let moved = text(first.lowerBound..<last.upperBound, in: source)
-        if up {
-            guard positions.lowerBound > 0, let other = range(blocks[positions.lowerBound - 1]) else { return nil }
-            let gap = text(other.upperBound..<first.lowerBound, in: source)
-            return MarkdownSourceEdit(utf8Range: other.lowerBound..<last.upperBound,
-                                      replacement: moved + gap + text(other, in: source))
-        }
-        guard positions.upperBound + 1 < blocks.count, let other = range(blocks[positions.upperBound + 1])
-        else { return nil }
-        let gap = text(last.upperBound..<other.lowerBound, in: source)
-        return MarkdownSourceEdit(utf8Range: first.lowerBound..<other.upperBound,
-                                  replacement: text(other, in: source) + gap + moved)
+        guard second.lowerBound == first.upperBound + 1, second.upperBound < blocks.count,
+              let a = range(blocks[first.lowerBound]), let aEnd = range(blocks[first.upperBound]),
+              let b = range(blocks[second.lowerBound]), let bEnd = range(blocks[second.upperBound]) else { return nil }
+        let gap = text(aEnd.upperBound..<b.lowerBound, in: source)
+        return MarkdownSourceEdit(utf8Range: a.lowerBound..<bEnd.upperBound,
+                                  replacement: text(b.lowerBound..<bEnd.upperBound, in: source) + gap
+                                    + text(a.lowerBound..<aEnd.upperBound, in: source))
     }
 
     /// Inserts a copy of the blocks at `positions` after them.

@@ -35,6 +35,8 @@ BlockEditorCommand.leaveContent | case leaveContent
 BlockEditorCommand.moveBlocks(up:) | case moveBlocks(up: Bool)
 BlockEditorCommand.selectAll | case selectAll
 BlockEditorCommand.toggleRange | case toggleRange
+BlockEditorCommand.zoomIn | case zoomIn
+BlockEditorCommand.zoomOut | case zoomOut
 BlockEditorKey | enum BlockEditorKey
 BlockEditorKey.character(_:) | case character(Character)
 BlockEditorKey.delete | case delete
@@ -111,6 +113,10 @@ BlockTemplate.mnemonic | let mnemonic: Character?
 BlockTemplate.source | let source: String
 BlockTemplate.standard | static let standard: [BlockTemplate]
 BlockTemplate.title | let title: String
+BlockZoom | struct BlockZoom
+BlockZoom.init(scope:outline:) | init(scope: MarkdownBlockID? = nil, outline: Bool = false)
+BlockZoom.outline | var outline: Bool
+BlockZoom.scope | var scope: MarkdownBlockID?
 MarkdownBlockEditorError | enum MarkdownBlockEditorError
 MarkdownBlockEditorError.commitFailed(block:draft:reason:) | case commitFailed(block: MarkdownBlockID, draft: String, reason: String)
 MarkdownBlockEditorError.editedBlockReplaced(draft:) | case editedBlockReplaced(draft: String)
@@ -119,6 +125,7 @@ MarkdownBlockEditorModel | @MainActor final class MarkdownBlockEditorModel
 MarkdownBlockEditorModel.activate(_:) | @MainActor func activate(_ id: MarkdownBlockID) async
 MarkdownBlockEditorModel.activeBlock | @MainActor var activeBlock: MarkdownBlockID? { get }
 MarkdownBlockEditorModel.anchor | @MainActor var anchor: MarkdownBlockID? { get }
+MarkdownBlockEditorModel.breadcrumb | @MainActor var breadcrumb: [MarkdownBlockRow] { get }
 MarkdownBlockEditorModel.cancel() | @MainActor func cancel()
 MarkdownBlockEditorModel.caretRequest | @MainActor var caretRequest: BlockCaretRequest? { get set }
 MarkdownBlockEditorModel.choose(_:) | @MainActor func choose(_ template: BlockTemplate)
@@ -133,6 +140,7 @@ MarkdownBlockEditorModel.hasChanges | @MainActor var hasChanges: Bool { get }
 MarkdownBlockEditorModel.init(document:policy:templates:) | @MainActor init(document: PreparedMarkdownDocument, policy: BlockNavigationPolicy = .semantic, templates: [BlockTemplate] = BlockTemplate.standard)
 MarkdownBlockEditorModel.insert(_:) | @discardableResult @MainActor func insert(_ text: String) -> Bool
 MarkdownBlockEditorModel.isApplying | @MainActor var isApplying: Bool { get }
+MarkdownBlockEditorModel.isHeading(_:) | @MainActor func isHeading(_ id: MarkdownBlockID) -> Bool
 MarkdownBlockEditorModel.isSelected(_:) | @MainActor func isSelected(_ id: MarkdownBlockID) -> Bool
 MarkdownBlockEditorModel.keymap | @MainActor var keymap: BlockKeymap { get set }
 MarkdownBlockEditorModel.lastError | @MainActor var lastError: MarkdownBlockEditorError? { get set }
@@ -146,8 +154,12 @@ MarkdownBlockEditorModel.policy | @MainActor var policy: BlockNavigationPolicy {
 MarkdownBlockEditorModel.replace(with:) | @MainActor func replace(with document: PreparedMarkdownDocument)
 MarkdownBlockEditorModel.revealRequest | @MainActor var revealRequest: BlockRevealRequest? { get set }
 MarkdownBlockEditorModel.rows | @MainActor var rows: [MarkdownBlockRow] { get set }
+MarkdownBlockEditorModel.sectionSize(of:) | @MainActor func sectionSize(of id: MarkdownBlockID) -> Int
 MarkdownBlockEditorModel.selectedSource() | @MainActor func selectedSource() -> String?
 MarkdownBlockEditorModel.settle() | @MainActor func settle() async
 MarkdownBlockEditorModel.slots | @MainActor var slots: [BlockInsertionSlot] { get set }
 MarkdownBlockEditorModel.slots(after:) | @MainActor func slots(after id: MarkdownBlockID?) -> [BlockInsertionSlot]
 MarkdownBlockEditorModel.source(of:) | @MainActor func source(of id: MarkdownBlockID) -> String
+MarkdownBlockEditorModel.visibleRows | @MainActor var visibleRows: [MarkdownBlockRow] { get set }
+MarkdownBlockEditorModel.zoom | @MainActor var zoom: BlockZoom { get set }
+MarkdownBlockEditorModel.zoom(to:) | @MainActor func zoom(to scope: MarkdownBlockID?)
