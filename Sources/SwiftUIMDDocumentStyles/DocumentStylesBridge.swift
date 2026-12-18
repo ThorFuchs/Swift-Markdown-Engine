@@ -14,8 +14,8 @@ public enum DocumentStylesBridge {
     /// The native snapshot of a resolved theme, in the markdown-v2 profile.
     ///
     /// A theme that was never saved (revision 0) is admitted as a working
-    /// value. Font families the native font vocabulary doesn't name fall
-    /// back to their generic family, with a `fontFallback` diagnostic.
+    /// value. Font families the native font vocabulary doesn't name travel by
+    /// name, with their generic family as fallback.
     public static func snapshot(_ theme: ResolvedTheme) throws -> SemanticStyleSnapshot {
         let resolved = try documentTheme(theme)
         let encoder = JSONEncoder()
@@ -58,7 +58,7 @@ public enum DocumentStylesBridge {
                 styles.append(.init(role: role))
                 continue
             }
-            styles.append(try style(mode.style(for: source), role: role, mode: target, diagnostics: &diagnostics))
+            styles.append(try style(mode.style(for: source), role: role, mode: target))
         }
         return .init(
             mode: target, paper: color(mode.paper), ink: color(mode.ink), accent: color(mode.accent),
@@ -67,8 +67,7 @@ public enum DocumentStylesBridge {
     }
 
     private static func style(_ style: ResolvedRoleStyle, role: Contract.DocumentStyleRole,
-                              mode: Contract.ResolvedThemeColorMode,
-                              diagnostics: inout [Contract.ThemeProjectionDiagnostic]) throws
+                              mode: Contract.ResolvedThemeColorMode) throws
         -> Contract.ResolvedSemanticStyle {
         let allowed = role.properties
         func keep(_ property: Contract.DocumentStyleProperty) -> Bool { allowed.contains(property) }
@@ -78,14 +77,15 @@ public enum DocumentStylesBridge {
             return try length(value, "\(role.rawValue) \(property.rawValue)")
         }
 
+        // A family the vocabulary names maps to it; any other family is
+        // carried by name, with its generic family as fallback.
         var font: Contract.ResolvedThemeFont?
+        var fontFamily: String?
         if keep(.font), let value = style.font {
             font = nativeFont(value)
             if font == nil {
                 font = generic(value.generic)
-                diagnostics.append(.init(
-                    .fontFallback, role: role, mode: mode,
-                    detail: "\(value.family) isn’t in the native font vocabulary; \(value.generic.rawValue) is used."))
+                fontFamily = value.family
             }
         }
         var size: Contract.ResolvedLength?
@@ -128,7 +128,8 @@ public enum DocumentStylesBridge {
         return .init(
             role: role, font: font, foreground: keep(.foreground) ? style.foreground.map(color) : nil, size: size,
             surface: surface, text: text, layout: layout,
-            marker: keep(.markerKind) ? style.marker.flatMap { .init(rawValue: $0.rawValue) } : nil)
+            marker: keep(.markerKind) ? style.marker.flatMap { .init(rawValue: $0.rawValue) } : nil,
+            fontFamily: fontFamily)
     }
 
     /// The native family of a theme font, if the vocabulary names it.

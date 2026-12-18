@@ -110,7 +110,8 @@ jobs:
       - name: Verify canonical semantic style transfer
         run: |
           set -o pipefail
-          python3 Scripts/generate-nr09a-style-contract.py --check
+          # DS01 (2026-12-18): the wire contract is hand-maintained; the
+          # donor generator stays as history, its byte check is retired.
           swift package --package-path Qualification/NR09A resolve
           python3 Scripts/verify-nr09b-producer.py witness
           NR09D_MATRIX_OUT="$RUNNER_TEMP/swiftuimd-evidence/nr09d-declaration-matrix.md" \

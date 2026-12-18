@@ -22,11 +22,11 @@ Stylesheet und Block-Rendering”.
 
 ## Limitations (follow-up slices)
 
-- The native font vocabulary is closed (Georgia, Helvetica Neue, Menlo, Avenir
-  Next, Times New Roman, Arial, system and generic families). Other families
-  fall back to their generic family with a `fontFallback` diagnostic. Next
-  slice: free family names in the native contract (the font plan already
-  resolves named families).
+- Fonts: `ResolvedSemanticStyle.fontFamily` (new, optional) carries any
+  family by name, with the closed vocabulary entry as its generic fallback;
+  the native font plan uses the named family when it is installed. The wire
+  contract is hand-maintained from DS01 on; the NR09A generator byte check
+  is retired in CI.
 - The NR09A donor mirror and NR09B7 canonical default still exist; the
   style-less `MarkdownView` default moves to a DocumentStyles built-in in a
   later slice, which retires the donor scripts.
@@ -37,5 +37,6 @@ Stylesheet und Block-Rendering”.
 
 Linux, Swift 6.4.4, against Swift-DocStudio `claude/project-thread-8p0abi`
 (6bfe573) through a local mirror tagged 0.8.0: `swift test --filter
-SwiftUIMDDocumentStylesTests` — 5 tests pass; every built-in theme and Reader
+SwiftUIMDDocumentStylesTests` — 5 tests pass, full Linux root run 154 + 5
+with `verify-nr09b-context.py root` passing; every built-in theme and Reader
 preset passes the snapshot's own admission.

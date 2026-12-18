@@ -14,6 +14,9 @@ before 1.0.0 a minor version may contain source-breaking changes, which are list
   `SemanticStyleSnapshot`; `RichContentStyle` gives math, diagram and image
   artwork the same theme's font, ink, palette and spacing, keyed by
   `styleIdentity` and mode.
+- `SemanticStyleContract.ResolvedSemanticStyle.fontFamily`: a font family by
+  name (such as Literata) with the vocabulary font as its fallback; the
+  native font plan prefers it when installed.
 - Root dependency: Swift-DocStudio, minor-compatible from 0.8.0.
 
 ## 0.3.0 (2026-12-16)
