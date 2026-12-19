@@ -3,6 +3,7 @@ import Foundation
 import MarkdownSemantics
 import SwiftGFM
 import SwiftMD
+import SwiftMDEPUB
 import SwiftMDHTML
 import SwiftMDText
 
@@ -31,6 +32,9 @@ public struct BuildOutput: Sendable {
 public enum OutputTarget: String, Sendable, Hashable, CaseIterable {
     /// A standalone XHTML-compatible page with embedded artwork.
     case html
+    /// An EPUB 3.3 publication with MathML and the Markdown source as a
+    /// linked, non-reading resource.
+    case epub
     /// Plain text.
     case text
     /// The semantic trace.
@@ -118,6 +122,16 @@ extension FrozenBuild {
             return BuildOutput(
                 files: [OutputFile(path: "index.html", data: Array(page.value))],
                 diagnostics: base + engineDiagnostics(page.diagnostics))
+        case .epub:
+            let options = EPUBOptions(html: HTMLOptions(mathFormats: [.mathML, .svg, .png, .jpeg]), includesSource: true)
+            let metadata = EPUBMetadata(
+                title: title, language: metadata["language"] ?? "en",
+                identifier: "urn:sha256:\(snapshot.source.sha256)",
+                modified: Date(timeIntervalSince1970: 0), author: metadata["author"])
+            let epub = try EPUBWriter(options: options).write(snapshot.semantic, metadata: metadata, artifacts: store)
+            return BuildOutput(
+                files: [OutputFile(path: "document.epub", data: Array(epub.value))],
+                diagnostics: base + engineDiagnostics(epub.diagnostics))
         case .text:
             let text = try PlainTextWriter().write(snapshot.semantic)
             return BuildOutput(

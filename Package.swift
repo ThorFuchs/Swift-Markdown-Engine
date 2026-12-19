@@ -87,7 +87,7 @@ var targets: [Target] = [
     .target(name: "MarkdownSemantics", dependencies: ["SwiftMD", gfm]),
     // Frozen builds, writers and atomic publication for the CLI and API.
     .target(name: "MarkdownCompiler", dependencies: [
-        "MarkdownSemantics", "SwiftMD", "SwiftMDHTML", "SwiftMDText",
+        "MarkdownSemantics", "SwiftMD", "SwiftMDHTML", "SwiftMDText", "SwiftMDEPUB",
     ]),
     // Interactive path: streaming, revisions, edits, lazy block plans.
     .target(name: "MarkdownSession", dependencies: ["MarkdownSemantics"]),
@@ -100,7 +100,7 @@ var targets: [Target] = [
         "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath",
     ]),
     .testTarget(name: "MarkdownEngineTests", dependencies: [
-        "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "SwiftMD", "SwiftUIMDCore", gfm,
+        "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "SwiftMD", "SwiftUIMDCore", "SwiftMDTestSupport", gfm,
         .product(name: "SwiftMathML", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
     ]),
 ]

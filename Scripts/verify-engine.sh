@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Reproduces the as-built evidence of Docs/AS-BUILT.md on one machine.
+# Set EPUBCHECK_JAR to an EPUBCheck 5.x jar to validate the EPUB output.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -17,6 +18,8 @@ if "$bin" build Examples/Pilot.md --out "$out/strict" --strict; then
   echo "strict publication unexpectedly succeeded without a diagram provider" >&2; exit 1
 fi
 test ! -e "$out/strict"
+"$bin" build Examples/Pilot.md --out "$out/epub" --target epub,manifest
+if [[ -n "${EPUBCHECK_JAR:-}" ]]; then java -jar "$EPUBCHECK_JAR" "$out/epub/document.epub"; fi
 "$bin" plan Examples/Pilot.md --visible 0..2 --prefetch 2
 
 (cd Clients/HeadlessClient && swift build && "$(swift build --show-bin-path)/HeadlessClient" ../../Examples/Pilot.md)
