@@ -26,6 +26,8 @@ var products: [Product] = [
     .library(name: "SwiftUIMDCore", targets: ["SwiftUIMDCore"]),
     .library(name: "SwiftUIMDHighlight", targets: ["SwiftUIMDHighlight"]),
     .library(name: "SwiftUIMDDocumentStyles", targets: ["SwiftUIMDDocumentStyles"]),
+    // SwiftUI-MD PR 60: portable block editor state: modes, focus, range, keys, commits.
+    .library(name: "SwiftUIMDEditorCore", targets: ["SwiftUIMDEditorCore"]),
     // Engine (ADR 0001): one semantic snapshot, two execution paths.
     .library(name: "MarkdownSemantics", targets: ["MarkdownSemantics"]),
     .library(name: "MarkdownCompiler", targets: ["MarkdownCompiler"]),
@@ -73,6 +75,8 @@ var targets: [Target] = [
     // MARK: SwiftUI-MD, portable
     .target(name: "SwiftUIMDCore", dependencies: [gfm]),
     .testTarget(name: "SwiftUIMDCoreTests", dependencies: ["SwiftUIMDCore", gfm]),
+    .target(name: "SwiftUIMDEditorCore", dependencies: ["SwiftUIMDCore"]),
+    .testTarget(name: "SwiftUIMDEditorCoreTests", dependencies: ["SwiftUIMDEditorCore", "SwiftUIMDCore"]),
     .target(name: "SwiftUIMDHighlight", dependencies: [
         "SwiftUIMDCore",
         .product(name: "SwiftHighlight", package: "Swift-Highlight", condition: .when(traits: ["Highlighting"])),
@@ -145,7 +149,7 @@ targets += [
         .product(name: "SwiftMathNative", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
     ]),
     .executableTarget(name: "SwiftUIMDSpecimen", dependencies: ["SwiftUIMD", "SwiftUIMDCore"]),
-    .target(name: "SwiftUIMDEditor", dependencies: ["SwiftUIMD", "SwiftUIMDCore"]),
+    .target(name: "SwiftUIMDEditor", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDEditorCore"]),
     .testTarget(name: "SwiftUIMDTests", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDEditor"]),
 ]
 #endif

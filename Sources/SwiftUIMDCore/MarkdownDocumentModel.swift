@@ -9,7 +9,20 @@ import Foundation
 public struct MarkdownBlockID: Hashable, Sendable, CustomStringConvertible {
     let value: UInt64
 
-    public var description: String { "block-\(value)" }
+    public var description: String {
+        isProvisional ? "slot-\(value & ~Self.provisionalBit)" : "block-\(value)"
+    }
+
+    private static let provisionalBit: UInt64 = 1 << 63
+
+    /// An identity no document model gives out, for a row that is not part
+    /// of the document yet (an editor's insertion slot).
+    package static func provisional(_ number: UInt64) -> MarkdownBlockID {
+        MarkdownBlockID(value: provisionalBit | number)
+    }
+
+    /// Whether this identity names a provisional insertion slot rather than a parsed block.
+    public var isProvisional: Bool { value & Self.provisionalBit != 0 }
 }
 
 /// One top-level block of the current revision with its stable identity.
@@ -72,6 +85,11 @@ public struct MarkdownDocumentModel: Sendable {
     /// The current row with `id`, if any.
     public func row(_ id: MarkdownBlockID) -> MarkdownBlockRow? {
         indexByID[id].map { rows[$0] }
+    }
+
+    /// The position of a row in ``rows``, if it is part of this revision.
+    public func index(of id: MarkdownBlockID) -> Int? {
+        indexByID[id]
     }
 
     /// The stable identity of a top-level block of the current revision.

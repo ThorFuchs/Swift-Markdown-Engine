@@ -43,6 +43,7 @@ MarkdownAnnotationEngineRegistration.identity | let identity: String
 MarkdownAnnotationEngineRegistration.init(identity:make:) | init?(identity: String, make: @escaping @Sendable () throws -> any CodeHighlightProvider)
 MarkdownBlockID | struct MarkdownBlockID
 MarkdownBlockID.description | var description: String { get }
+MarkdownBlockID.isProvisional | var isProvisional: Bool { get }
 MarkdownBlockRow | struct MarkdownBlockRow
 MarkdownBlockRow.block | let block: PreparedBlock
 MarkdownBlockRow.id | let id: MarkdownBlockID
@@ -54,6 +55,7 @@ MarkdownDocumentChange.removed | let removed: [MarkdownBlockID]
 MarkdownDocumentModel | struct MarkdownDocumentModel
 MarkdownDocumentModel.document | var document: PreparedMarkdownDocument { get }
 MarkdownDocumentModel.id(of:) | func id(of block: PreparedNodeID) -> MarkdownBlockID?
+MarkdownDocumentModel.index(of:) | func index(of id: MarkdownBlockID) -> Int?
 MarkdownDocumentModel.init(_:) | init(_ document: PreparedMarkdownDocument)
 MarkdownDocumentModel.row(_:) | func row(_ id: MarkdownBlockID) -> MarkdownBlockRow?
 MarkdownDocumentModel.rows | var rows: [MarkdownBlockRow] { get }

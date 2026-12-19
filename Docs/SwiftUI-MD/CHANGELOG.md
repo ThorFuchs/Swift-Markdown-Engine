@@ -3,6 +3,50 @@
 All notable changes to SwiftUI-MD. The project follows [Semantic Versioning](https://semver.org);
 before 1.0.0 a minor version may contain source-breaking changes, which are listed here.
 
+## Unreleased
+
+### Block editor (ADR ED-02)
+
+- Read-along: `MarkdownBlockEditorModel.highlightedSourceRange` (UTF-8 bytes) marks the first overlapping block (`highlightedBlock`) and scrolls to it, never the block being edited, without changing focus, selection or source. Fill via `.markdownBlockReadAlongTint(_:)`.
+- New portable product `SwiftUIMDEditorCore` (Linux too): the editor's
+  structural responder `BlockNavigator` with the modes block, content and
+  select, focus and anchor range, the two navigation policies (semantic, the
+  default, and continuous caret), the key bindings `BlockKeymap` (optional
+  Expert Keys j/k/i/v) and `MarkdownBlockEditorModel`, which moved here from
+  `SwiftUIMDEditor` (re-exported there).
+- Leaving a block no longer waits: its edit is applied in the background, in
+  order, with the windowed re-preparation; the row shows the draft until
+  then. A failed edit keeps its draft in the editor
+  (`MarkdownBlockEditorError`).
+- `MarkdownBlockEditor` owns its scroll view, scrolls the focus into view,
+  shows focus and range in the mode colors (teal, accent, purple) and takes
+  the keyboard in the block and select modes. The host's source editor gets a
+  `MarkdownBlockEditorInput` (text, caret request, `crossEdge`, `leave`).
+  Inactive blocks show their source by default (`MarkdownSourcePlaceholder`);
+  `MarkdownRenderedBlock` renders them.
+
+- Structural commands (D03) as explicit source edits that keep every other
+  byte: insert a new block after or before (Command+Return,
+  Shift+Command+Return; Expert Keys o/O), delete (Delete), move
+  (Option+Up/Down), duplicate (Command+D), copy, cut and paste whole blocks.
+- New blocks start as UI-only insertion slots (`BlockInsertionSlot`): an
+  empty slot disappears without an edit. A new slot opens the block launcher
+  (mnemonics T L A C I P H D); typing `/` into an empty slot opens the slash
+  palette (`BlockPalette`, `BlockTemplate`). Up/Down select, Return chooses,
+  Escape keeps the typed text.
+- Semantic zoom (`BlockZoom`): Option+Command+Down shows the focused
+  heading's section alone; Option+Command+Up (or Escape) shows the section's
+  outline, then the parent section's. In the outline every heading stands for
+  its section: Return opens it, and delete, move and duplicate act on whole
+  sections. A breadcrumb bar leads back. Zooming never edits source.
+
+### Breaking changes
+
+- `MarkdownBlockEditor` is generic over its placeholder and no longer sits
+  in a host scroll view. `init(_:style:editor:)` keeps rendering inactive
+  blocks. `MarkdownBlockEditorModel.commit()` focuses the left block (block
+  mode) and `lastError` is a `MarkdownBlockEditorError`.
+
 ## 0.4.0 (2026-12-18)
 
 ### Added
