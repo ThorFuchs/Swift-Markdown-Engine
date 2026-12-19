@@ -6,11 +6,22 @@ import Foundation
 /// are not physical display pixels or a claim of native point parity.
 package struct SemanticTypographyValue: Equatable, Sendable {
     package let font: SemanticStyleContract.ResolvedThemeFont
+    /// DS01: the named family, with `font` as its generic fallback.
+    package let family: String?
     package let logicalFontPixels: Double
     /// Absolute requested CSS-style weight (400/500/600/700/900 for the
     /// admitted vocabulary and relative bolder resolution).
     package let weight: Int
     package let slant: SemanticStyleContract.StyleFontSlant
+
+    package init(font: SemanticStyleContract.ResolvedThemeFont, family: String? = nil,
+                 logicalFontPixels: Double, weight: Int, slant: SemanticStyleContract.StyleFontSlant) {
+        self.font = font
+        self.family = family
+        self.logicalFontPixels = logicalFontPixels
+        self.weight = weight
+        self.slant = slant
+    }
 }
 
 /// Computed logical typography for one ordered semantic context. The
@@ -30,6 +41,7 @@ package enum SemanticTypographyProjection {
         let cascade = SemanticTextContextCascade(selection: selection)
         guard let body = cascade.styles[.body],
               var font = body.font, var size = body.size else { return nil }
+        var family = body.fontFamily
 
         // Canonical MarkdownStyleBaseline baseWeight/baseSlant from the
         // pinned donor; :root is normal before applying the body style.
@@ -45,7 +57,10 @@ package enum SemanticTypographyProjection {
                 return cascade.styles[role]
             }
 
-            if let value = localStyle(.font)?.font { font = value }
+            if let style = localStyle(.font), let value = style.font {
+                font = value
+                family = style.fontFamily
+            }
             if let value = localStyle(.size)?.size { size = value }
             if let value = localStyle(.slant)?.text.slant { slant = value }
             if let value = localStyle(.weight)?.text.weight {
@@ -60,7 +75,7 @@ package enum SemanticTypographyProjection {
 
         let logicalPixels = size.value * (size.unit == .rem ? Contract.rootFontPixels : 1)
         let scale = Double(selection.adjustments.textPercent) / 100
-        return .init(font: font, logicalFontPixels: logicalPixels * scale,
+        return .init(font: font, family: family, logicalFontPixels: logicalPixels * scale,
                      weight: weight, slant: slant)
     }
 
@@ -70,7 +85,8 @@ package enum SemanticTypographyProjection {
     package static let endnoteReferenceScale = 0.75
 
     package static func endnoteReference(_ value: SemanticTypographyValue) -> SemanticTypographyValue {
-        .init(font: value.font, logicalFontPixels: value.logicalFontPixels * endnoteReferenceScale,
+        .init(font: value.font, family: value.family,
+              logicalFontPixels: value.logicalFontPixels * endnoteReferenceScale,
               weight: value.weight, slant: value.slant)
     }
 

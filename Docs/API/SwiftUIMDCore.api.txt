@@ -458,10 +458,11 @@ SemanticStyleContract.ResolvedRoleLayout.markerPosition | let markerPosition: St
 SemanticStyleContract.ResolvedRoleLayout.measure | let measure: ResolvedLength?
 SemanticStyleContract.ResolvedSemanticStyle | struct ResolvedSemanticStyle
 SemanticStyleContract.ResolvedSemanticStyle.font | let font: ResolvedThemeFont?
+SemanticStyleContract.ResolvedSemanticStyle.fontFamily | let fontFamily: String?
 SemanticStyleContract.ResolvedSemanticStyle.foreground | let foreground: ResolvedThemeColor?
 SemanticStyleContract.ResolvedSemanticStyle.id | var id: DocumentStyleRole { get }
 SemanticStyleContract.ResolvedSemanticStyle.init(from:) | init(from decoder: any Decoder) throws
-SemanticStyleContract.ResolvedSemanticStyle.init(role:font:foreground:size:surface:text:layout:marker:) | init(role: DocumentStyleRole, font: ResolvedThemeFont? = nil, foreground: ResolvedThemeColor? = nil, size: ResolvedLength? = nil, surface: ResolvedThemeSurface? = nil, text: SemanticTextOverrides = .init(), layout: ResolvedRoleLayout = .init(), marker: StyleMarkerKind? = nil)
+SemanticStyleContract.ResolvedSemanticStyle.init(role:font:foreground:size:surface:text:layout:marker:fontFamily:) | init(role: DocumentStyleRole, font: ResolvedThemeFont? = nil, foreground: ResolvedThemeColor? = nil, size: ResolvedLength? = nil, surface: ResolvedThemeSurface? = nil, text: SemanticTextOverrides = .init(), layout: ResolvedRoleLayout = .init(), marker: StyleMarkerKind? = nil, fontFamily: String? = nil)
 SemanticStyleContract.ResolvedSemanticStyle.layout | let layout: ResolvedRoleLayout
 SemanticStyleContract.ResolvedSemanticStyle.marker | let marker: StyleMarkerKind?
 SemanticStyleContract.ResolvedSemanticStyle.role | let role: DocumentStyleRole

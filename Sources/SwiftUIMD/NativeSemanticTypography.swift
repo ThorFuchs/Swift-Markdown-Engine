@@ -139,7 +139,7 @@ package enum NativeSemanticTypographyRenderer {
         let weight: Int
         let slant: String
         init(_ value: SemanticTypographyValue) {
-            family = value.font.rawValue
+            family = value.family.map { "named:" + $0 } ?? value.font.rawValue
             size = value.logicalFontPixels
             weight = value.weight
             slant = value.slant.rawValue

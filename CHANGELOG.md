@@ -3,6 +3,30 @@
 All notable changes to SwiftUI-MD. The project follows [Semantic Versioning](https://semver.org);
 before 1.0.0 a minor version may contain source-breaking changes, which are listed here.
 
+## 0.4.0 (2026-12-18)
+
+### Added
+
+- `SwiftUIMDDocumentStyles` (portable): DocumentStyles from
+  [Swift-DocStudio](https://github.com/ThorFuchs/Swift-DocStudio) 0.8 is the
+  one semantic stylesheet of every view. `DocumentStylesBridge.snapshot(_:)`
+  turns a `ResolvedTheme`, document overrides included, into the native
+  `SemanticStyleSnapshot`; `RichContentStyle` gives math, diagram and image
+  artwork the same theme's font, ink, palette and spacing, keyed by
+  `styleIdentity` and mode.
+- `SemanticStyleContract.ResolvedSemanticStyle.fontFamily`: a font family by
+  name (such as Literata) with the vocabulary font as its fallback; the
+  native font plan prefers it when installed.
+- Root dependency: Swift-DocStudio, minor-compatible from 0.8.0.
+
+### Changed
+
+- Swift Math Engine 1.0.1 (stable): `SwiftUIMDMath` catches its one failure
+  type `FormulaFailure` (1.0.0-rc.3 replaced `RenderFailure`) and pins
+  `1.0.1..<1.1.0`. 0.3.0 resolved 1.0.1 within `1.0.0-rc.1..<1.1.0` and then
+  failed to compile. The NR01 exception for release candidates ends; CI
+  admits only stable releases again.
+
 ## 0.3.0 (2026-12-16)
 
 ### Breaking changes

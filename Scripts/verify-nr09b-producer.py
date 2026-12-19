@@ -32,13 +32,17 @@ MINIMA = {
     "swift-antv": (0, 1, 1),
     "swift-graphviz": (0, 1, 0),
     "swift-plantuml": (0, 1, 0),
-    "swift-vectorkit": (0, 2, 0),
-    "swift-math-engine": (1, 0, 0),
+    # The engines admit Swift-VectorKit from 0.1.0, so the root resolves its
+    # newest minor: 0.3.0 (2026-12-18) adds visionOS only, same API.
+    "swift-vectorkit": (0, 3, 0),
+    "swift-math-engine": (1, 0, 1),
     # Transitive producers of Swift Math Engine, at its declared minima.
     "swift-crypto": (5, 2, 0),
     "swift-asn1": (1, 2, 0),
     # Transitive producer of Swift-Highlight 1.4.0 and later.
     "swift-json": (1, 11, 0),
+    # DS01: DocumentStyles, the one semantic stylesheet (pre-1.0).
+    "swift-docstudio": (0, 8, 0),
 }
 URLS = {
     "swift-gfm": "https://github.com/ThorFuchs/Swift-GFM.git",
@@ -56,14 +60,15 @@ URLS = {
     "swift-crypto": "https://github.com/apple/swift-crypto.git",
     "swift-asn1": "https://github.com/apple/swift-asn1.git",
     "swift-json": "https://github.com/ThorFuchs/Swift-JSON.git",
+    "swift-docstudio": "https://github.com/ThorFuchs/Swift-DocStudio.git",
 }
 
 def normalize(url):
     return url.rstrip("/").removesuffix(".git").lower()
 
-# NR01 exception: Swift Math Engine withdrew its 0.1 tags; until 1.0.0 ships,
-# its 1.0.0 release candidates count as the 1.0.0 floor. No other prerelease.
-PRERELEASE = {"swift-math-engine": r"1\.0\.0-rc\.(0|[1-9]\d*)"}
+# The NR01 exception for Swift Math Engine release candidates ended with 1.0.1:
+# every producer is a stable release.
+PRERELEASE = {}
 
 def stable_tuple(version, identity=None):
     if identity in PRERELEASE and isinstance(version, str) and re.fullmatch(PRERELEASE[identity], version):
@@ -75,10 +80,10 @@ def stable_tuple(version, identity=None):
 def check(scope, checkout_dir):
     if scope == "witness":
         package = ROOT / "Qualification/NR09A"
-        expected = ["swift-gfm"]
+        expected = ["swift-docstudio", "swift-gfm"]
     elif scope == "comparison":
         package = ROOT / "Qualification/NR09D"
-        expected = ["swift-gfm"]
+        expected = ["swift-docstudio", "swift-gfm"]
     else:
         checker.require(scope in module.PACKAGES, "Unknown package scope")
         package = module.PACKAGES[scope]

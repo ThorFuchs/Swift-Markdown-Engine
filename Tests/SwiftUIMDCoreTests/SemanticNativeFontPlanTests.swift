@@ -61,3 +61,12 @@ private func fontPlanValue(_ font: FontRoster, size: Double = 25,
     }
     #expect(SemanticNativeFontPlan.resolve(fontPlanValue(.georgia, weight: 123), availableFamilies: []) == nil)
 }
+
+@Test func ds01NamedFamilyTakesThePlaceOfTheVocabularyName() throws {
+    let value = SemanticTypographyValue(font: .serif, family: "Literata", logicalFontPixels: 17, weight: 400,
+                                        slant: .normal)
+    let installed = try #require(SemanticNativeFontPlan.resolve(value, availableFamilies: ["Literata"]))
+    #expect(installed.family == .named("Literata") && !installed.usedFamilyFallback)
+    let missing = try #require(SemanticNativeFontPlan.resolve(value, availableFamilies: []))
+    #expect(missing.family == .systemSerif && missing.fallbackFamily == .systemSerif && missing.usedFamilyFallback)
+}
