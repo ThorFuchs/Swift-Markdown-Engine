@@ -48,7 +48,7 @@ jobs:
           swift test --disable-default-traits --xunit-output "$RUNNER_TEMP/evidence/macos15-root.xml" 2>&1 | tee "$RUNNER_TEMP/evidence/macos15-root-tests.log"
           python3 -I Scripts/verify-test-results.py xunit "$RUNNER_TEMP/evidence/macos15-root-swift-testing.xml" \
             SwiftUIMDCoreTests=Tests/SwiftUIMDCoreTests SwiftUIMDTests=Tests/SwiftUIMDTests \
-            SwiftUIMDDocumentStylesTests=Tests/SwiftUIMDDocumentStylesTests
+            SwiftUIMDDocumentStylesTests=Tests/SwiftUIMDDocumentStylesTests SwiftUIMDEditorCoreTests=Tests/SwiftUIMDEditorCoreTests
       - name: Default-trait products on macOS 15 (0.2.0)
         run: |
           set -o pipefail
@@ -162,7 +162,7 @@ jobs:
           test -s "$RUNNER_TEMP/evidence/ios18-records.jsonl"
           python3 -I Scripts/verify-test-results.py --ios abi "$RUNNER_TEMP/evidence/ios18-records.jsonl" \
             SwiftUIMDCoreTests=Tests/SwiftUIMDCoreTests SwiftUIMDTests=Tests/SwiftUIMDTests \
-            SwiftUIMDDocumentStylesTests=Tests/SwiftUIMDDocumentStylesTests
+            SwiftUIMDDocumentStylesTests=Tests/SwiftUIMDDocumentStylesTests SwiftUIMDEditorCoreTests=Tests/SwiftUIMDEditorCoreTests
           exit "$status"
       - name: Retain iOS 18 evidence
         if: always()
