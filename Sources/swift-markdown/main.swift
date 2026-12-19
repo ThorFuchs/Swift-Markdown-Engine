@@ -2,15 +2,20 @@
 // A thin command line over the same API a library client uses.
 import Foundation
 import MarkdownCompiler
+import MarkdownEngineDiagrams
 import MarkdownEngineMath
 import MarkdownSemantics
 import MarkdownSession
 import SwiftMDTypst
+#if canImport(DiagramEngines)
+import DiagramEngines
+import DiagramRuntime
+#endif
 
 let usage = """
     usage: swift-markdown trace <file>
            swift-markdown build <file> --out <dir> [--target html,epub,typst,docx,text,trace,manifest] [--strict]
-                                [--width <points>] [--no-math] [--max-renders <n>]
+                                [--width <points>] [--no-math] [--no-diagrams] [--max-renders <n>]
            swift-markdown plan <file> [--visible <first>..<end>] [--prefetch <n>] [--width <points>]
 
     Builds parse once, resolve every artifact, then publish atomically. With
@@ -53,6 +58,12 @@ if !flag("--no-math") {
     mathContext = math
     typstMath = SwiftMathTypstRenderer.renderer()
     converters.append(MathMLToOMML.converter)
+}
+#endif
+#if canImport(DiagramEngines)
+if !flag("--no-diagrams") {
+    // Backends this platform does not link are reported as missing capabilities with the reason.
+    providers.append(DiagramRuntimeProvider(runtime: DiagramRuntime.standard()))
 }
 #endif
 let parameters = RenderParameters(width: option("--width").flatMap(Double.init))

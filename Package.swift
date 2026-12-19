@@ -31,6 +31,7 @@ var products: [Product] = [
     .library(name: "MarkdownCompiler", targets: ["MarkdownCompiler"]),
     .library(name: "MarkdownSession", targets: ["MarkdownSession"]),
     .library(name: "MarkdownEngineMath", targets: ["MarkdownEngineMath"]),
+    .library(name: "MarkdownEngineDiagrams", targets: ["MarkdownEngineDiagrams"]),
     .executable(name: "swift-markdown", targets: ["swift-markdown"]),
 ]
 
@@ -40,6 +41,10 @@ var dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/ThorFuchs/Swift-DocStudio.git", .upToNextMinor(from: "0.8.0")),
     // Trait `Math`: SwiftUIMDMath on Apple platforms, MarkdownEngineMath everywhere.
     .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", .upToNextMinor(from: "1.0.1")),
+    // Trait `Diagrams`: SwiftUIMDDiagrams on Apple platforms, MarkdownEngineDiagrams everywhere.
+    // Replaces Swift-Diagrams 0.3, whose products the Diagram Engine keeps, so `Diagrams` exists once.
+    // Pinned to the reviewed Diagram Engine candidate until it is released.
+    .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", revision: "17cb8193712e9f28817de9b8fb0d2fb818e1295c"),
 ]
 
 let gfm = Target.Dependency.product(name: "SwiftGFM", package: "Swift-GFM")
@@ -97,11 +102,22 @@ var targets: [Target] = [
         .product(name: "SwiftMathML", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
         .product(name: "SwiftMathTypst", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
     ]),
+    // Real diagram provider: an injected Diagram Engine runtime; reports missing backends.
+    .target(name: "MarkdownEngineDiagrams", dependencies: [
+        "MarkdownSemantics",
+        .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
+        .product(name: "DiagramRuntime", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
+    ]),
     .executableTarget(name: "swift-markdown", dependencies: [
-        "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "SwiftMDTypst",
+        "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "MarkdownEngineDiagrams",
+        "SwiftMDTypst",
+        .product(name: "DiagramEngines", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
     ]),
     .testTarget(name: "MarkdownEngineTests", dependencies: [
-        "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "SwiftMD", "SwiftUIMDCore", "SwiftMDTestSupport", gfm,
+        "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "MarkdownEngineDiagrams",
+        "SwiftMD", "SwiftUIMDCore", "SwiftMDTestSupport", gfm,
+        .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
+        .product(name: "DiagramRuntime", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
         .product(name: "SwiftMathML", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
         .product(name: "SwiftMathTypst", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
     ]),
@@ -117,16 +133,12 @@ products += [
     .executable(name: "SwiftUIMDSpecimen", targets: ["SwiftUIMDSpecimen"]),
     .library(name: "SwiftUIMDEditor", targets: ["SwiftUIMDEditor"]),
 ]
-dependencies += [
-    .package(url: "https://github.com/ThorFuchs/Swift-Diagrams.git", .upToNextMinor(from: "0.3.0")),
-
-]
 targets += [
     .target(name: "SwiftUIMD", dependencies: ["SwiftUIMDCore", gfm]),
     .target(name: "SwiftUIMDDiagrams", dependencies: [
         "SwiftUIMD", "SwiftUIMDCore",
-        .product(name: "Diagrams", package: "Swift-Diagrams", condition: .when(traits: ["Diagrams"])),
-        .product(name: "DiagramEngines", package: "Swift-Diagrams", condition: .when(traits: ["Diagrams"])),
+        .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
+        .product(name: "DiagramEngines", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
     ]),
     .target(name: "SwiftUIMDMath", dependencies: [
         "SwiftUIMD", "SwiftUIMDCore",
@@ -146,7 +158,7 @@ let package = Package(
         .default(enabledTraits: ["Diagrams", "Math", "Highlighting"]),
         .trait(
             name: "Diagrams",
-            description: "SwiftUIMDDiagrams: diagram artwork from Swift-Diagrams (Mermaid, Vega-Lite, ECharts, AntV G2, Graphviz, PlantUML)."),
+            description: "Diagram artwork from Swift-Diagram-Engine (Mermaid, Vega-Lite, ECharts, AntV G2, Graphviz, PlantUML): SwiftUIMDDiagrams and MarkdownEngineDiagrams."),
         .trait(name: "Math", description: "SwiftUIMDMath: native math artwork with Swift Math Engine."),
         .trait(name: "Highlighting", description: "SwiftUIMDHighlight: code highlighting with Swift-Highlight."),
     ],
