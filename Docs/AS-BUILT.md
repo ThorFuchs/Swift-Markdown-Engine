@@ -147,7 +147,7 @@ External clients, built as separate packages:
 - macOS, iOS and visionOS: no Apple SDK in this environment. The SwiftUI targets, `Clients/AppleClient`,
   `SwiftUIMDTests` and the NR10.3 minimum-OS matrix have not run against this candidate.
 - No real diagram renderer runs on Linux; diagram success paths use a labelled test double.
-- The CI workflow of the source repositories was deliberately not copied; this repository has no CI yet.
+- The CI workflow of the source repositories was deliberately not copied. The engine's own `.github/workflows/ci.yml` was added later: Linux runs `verify-engine.sh` with pinned Typst and EPUBCheck; macOS runs it with the Apple client, the pilot with real diagram backends, and iOS and visionOS simulator builds.
 
 ## Boundaries that need a decision
 

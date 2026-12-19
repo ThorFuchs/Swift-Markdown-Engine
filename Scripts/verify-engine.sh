@@ -16,7 +16,7 @@ bin="$(swift build --show-bin-path)/swift-markdown"
 out="$(mktemp -d)"
 "$bin" trace Examples/Pilot.md > "$out/trace.txt"
 "$bin" build Examples/Pilot.md --out "$out/preview"
-if "$bin" build Examples/Pilot.md --out "$out/strict" --strict; then
+if "$bin" build Examples/Pilot.md --out "$out/strict" --strict --no-diagrams; then
   echo "strict publication unexpectedly succeeded without a diagram provider" >&2; exit 1
 fi
 test ! -e "$out/strict"
