@@ -82,6 +82,64 @@ public struct MarkdownDocumentModel: Sendable {
         self.indexByID = Self.index(rows)
     }
 
+    /// A model whose identities come from the host, such as an editing
+    /// session that already reconciles blocks: `identities[i]` names the
+    /// block at position `i`, nil for one the host does not track, which
+    /// gets an identity of its own. Use ``update(to:identities:)`` for later
+    /// revisions.
+    package init(_ document: PreparedMarkdownDocument, identities: [UInt64?]) {
+        self.document = document
+        self.rows = []
+        self.indexByID = [:]
+        self.nextValue = Self.hostNamespace
+        assign(document, identities: identities)
+    }
+
+    /// Identities the model invents next to host identities start here.
+    private static let hostNamespace: UInt64 = 1 << 62
+
+    /// Adopts a revision whose identities come from the host (see
+    /// ``init(_:identities:)``). Identities absent from the previous
+    /// revision are inserted, missing ones removed, and kept ones whose
+    /// content key differs changed.
+    @discardableResult
+    package mutating func update(to newDocument: PreparedMarkdownDocument, identities: [UInt64?]) -> MarkdownDocumentChange {
+        let old = rows
+        let oldIndex = indexByID
+        assign(newDocument, identities: identities)
+        var inserted: [MarkdownBlockID] = []
+        var changed: [MarkdownBlockID] = []
+        for row in rows {
+            if let index = oldIndex[row.id] {
+                if old[index].block.contentKey != row.block.contentKey { changed.append(row.id) }
+            } else {
+                inserted.append(row.id)
+            }
+        }
+        let removed = old.map(\.id).filter { indexByID[$0] == nil }
+        return MarkdownDocumentChange(inserted: inserted, removed: removed, changed: changed)
+    }
+
+    private mutating func assign(_ document: PreparedMarkdownDocument, identities: [UInt64?]) {
+        var result: [MarkdownBlockRow] = []
+        result.reserveCapacity(document.blocks.count)
+        var seen = Set<UInt64>()
+        for (offset, block) in document.blocks.enumerated() {
+            var value: UInt64
+            if offset < identities.count, let given = identities[offset], given < Self.hostNamespace,
+               seen.insert(given).inserted {
+                value = given
+            } else {
+                value = nextValue
+                nextValue += 1
+            }
+            result.append(MarkdownBlockRow(id: MarkdownBlockID(value: value), block: block))
+        }
+        self.document = document
+        rows = result
+        indexByID = Self.index(result)
+    }
+
     /// The current row with `id`, if any.
     public func row(_ id: MarkdownBlockID) -> MarkdownBlockRow? {
         indexByID[id].map { rows[$0] }

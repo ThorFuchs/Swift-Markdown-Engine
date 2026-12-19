@@ -32,6 +32,7 @@ var products: [Product] = [
     .library(name: "MarkdownSemantics", targets: ["MarkdownSemantics"]),
     .library(name: "MarkdownCompiler", targets: ["MarkdownCompiler"]),
     .library(name: "MarkdownSession", targets: ["MarkdownSession"]),
+    .library(name: "MarkdownSessionEditing", targets: ["MarkdownSessionEditing"]),
     .library(name: "MarkdownEngineMath", targets: ["MarkdownEngineMath"]),
     .library(name: "MarkdownEngineDiagrams", targets: ["MarkdownEngineDiagrams"]),
     .executable(name: "swift-markdown", targets: ["swift-markdown"]),
@@ -100,6 +101,8 @@ var targets: [Target] = [
     ]),
     // Interactive path: streaming, revisions, edits, lazy block plans.
     .target(name: "MarkdownSession", dependencies: ["MarkdownSemantics", "SwiftUIMDCore"]),
+    // The block editor core over a session: session identities, original bytes.
+    .target(name: "MarkdownSessionEditing", dependencies: ["MarkdownSession", "SwiftUIMDEditorCore"]),
     // Real math provider: Swift Math Engine's portable MathML engine.
     .target(name: "MarkdownEngineMath", dependencies: [
         "MarkdownSemantics", "SwiftMDTypst",
@@ -119,6 +122,7 @@ var targets: [Target] = [
     ]),
     .testTarget(name: "MarkdownEngineTests", dependencies: [
         "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "MarkdownEngineDiagrams",
+        "MarkdownSessionEditing", "SwiftUIMDEditorCore",
         "SwiftMD", "SwiftUIMDCore", "SwiftMDTestSupport", gfm,
         .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
         .product(name: "DiagramRuntime", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),

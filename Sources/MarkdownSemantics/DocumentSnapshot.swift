@@ -274,9 +274,15 @@ public struct DocumentSnapshot: Sendable {
     ///   - previous: An earlier snapshot of the same document; its block
     ///     identities are reconciled with the new blocks.
     ///   - counters: Receives one `parse` and one `projection`.
+    ///   - expectedOrder: The identity of `previous` expected at each new
+    ///     block position, nil for a new block, when the caller knows the
+    ///     intent of the change (a structural edit). A hint is used only
+    ///     where the block at that position has the same kind and content
+    ///     as the hinted block; otherwise identities are reconciled as usual.
     public static func read(
         _ source: SourceText, revision: DocumentRevision, profile: MarkdownParseProfile,
-        options: SemanticOptions = .standard, previous: DocumentSnapshot? = nil, counters: EngineCounters? = nil
+        options: SemanticOptions = .standard, previous: DocumentSnapshot? = nil, counters: EngineCounters? = nil,
+        expectedOrder: [BlockID?]? = nil
     ) throws(SnapshotError) -> DocumentSnapshot {
         let parsed: MarkdownDocument
         do {
@@ -295,7 +301,7 @@ public struct DocumentSnapshot: Sendable {
         }
         counters?.record(.projection)
         var reader = Reader(source: source, parsed: parsed, semantic: semantic, options: options, revision: revision)
-        return reader.snapshot(profileIdentity: profile.identity, previous: previous)
+        return reader.snapshot(profileIdentity: profile.identity, previous: previous, expectedOrder: expectedOrder)
     }
 }
 
@@ -332,7 +338,9 @@ private struct Reader {
         let payload: String
     }
 
-    mutating func snapshot(profileIdentity: String, previous: DocumentSnapshot?) -> DocumentSnapshot {
+    mutating func snapshot(
+        profileIdentity: String, previous: DocumentSnapshot?, expectedOrder: [BlockID?]?
+    ) -> DocumentSnapshot {
         // Top-level blocks; cmark moves referenced footnote definitions to the end.
         var semanticByRange: [MarkdownByteRange: Int] = [:]
         for (index, block) in semantic.blocks.enumerated() {
@@ -359,22 +367,24 @@ private struct Reader {
             blockOccurrences.append(found)
         }
 
+        // One copy of the parser text for every block: per-block copies and
+        // String index walks made reading quadratic in the document size.
+        let bytes = Array(source.parserText.utf8)
         let digests = pending.map { block -> String in
-            let bytes = Array(source.parserText.utf8)
             let lower = min(block.parserSpan.lowerBound, bytes.count)
             let upper = min(block.parserSpan.upperBound, bytes.count)
             return ContentDigest.sha256Hex(fields: [block.kind.rawValue, String(decoding: bytes[lower..<upper], as: UTF8.self)])
         }
         let (ids, next) = BlockIdentity.reconcile(
             previous: previous.map { ($0.blocks.map { ($0.id, $0.kind, $0.contentDigest) }, $0.nextBlockID) },
-            current: zip(pending, digests).map { ($0.kind, $1) })
+            current: zip(pending, digests).map { ($0.kind, $1) }, expectedOrder: expectedOrder)
 
         var blocks: [BlockDescriptor] = []
         var occurrences: [Occurrence] = []
         for (index, block) in pending.enumerated() {
-            let text = source.parserText.utf8
-            let lines = text.dropFirst(block.parserSpan.lowerBound).prefix(block.parserSpan.count)
-                .reduce(1) { $0 + ($1 == 0x0A ? 1 : 0) }
+            let lower = min(block.parserSpan.lowerBound, bytes.count)
+            let upper = min(block.parserSpan.upperBound, bytes.count)
+            let lines = bytes[lower..<upper].reduce(1) { $0 + ($1 == 0x0A ? 1 : 0) }
             blocks.append(
                 BlockDescriptor(
                     id: ids[index], index: index, kind: block.kind,
@@ -521,16 +531,19 @@ private struct Reader {
 
 /// Reconciles block identities across revisions.
 ///
-/// An unchanged prefix and suffix keep their identities. In the changed
-/// middle an identity follows its content: a block whose content digest
-/// matches an old block of the middle takes that block's identity, the
-/// k-th new use of a digest the k-th old one, so moved blocks and whole
-/// sections keep their identities. Remaining blocks pair with the
-/// remaining old blocks in order when their kind is unchanged (an edited
-/// block keeps its identity); the rest are new.
+/// With an expected order (a structural edit whose intent is known), every
+/// hinted position whose block has the hinted block's kind and content
+/// takes that identity first. Otherwise an unchanged prefix and suffix keep
+/// their identities. Among the remaining blocks an identity follows its
+/// content: a block whose content digest matches a remaining old block
+/// takes its identity, the k-th new use of a digest the k-th old one, so
+/// moved blocks and whole sections keep their identities. Blocks still
+/// unmatched pair with the unmatched old blocks in order when their kind is
+/// unchanged (an edited block keeps its identity); the rest are new.
 enum BlockIdentity {
     static func reconcile(
-        previous: (blocks: [(BlockID, BlockKind, String)], next: UInt64)?, current: [(BlockKind, String)]
+        previous: (blocks: [(BlockID, BlockKind, String)], next: UInt64)?, current: [(BlockKind, String)],
+        expectedOrder: [BlockID?]? = nil
     ) -> (ids: [BlockID], next: UInt64) {
         guard let previous else {
             let ids = current.indices.map { BlockID(UInt64($0) + 1) }
@@ -543,30 +556,45 @@ enum BlockIdentity {
         }
         let old = previous.blocks
         var ids = [BlockID?](repeating: nil, count: current.count)
-        var prefix = 0
-        while prefix < old.count, prefix < current.count, old[prefix].1 == current[prefix].0,
-            old[prefix].2 == current[prefix].1
-        {
-            ids[prefix] = old[prefix].0
-            prefix += 1
+        var used = Set<Int>()
+
+        if let expectedOrder {
+            var oldIndex: [BlockID: Int] = [:]
+            for (index, block) in old.enumerated() { oldIndex[block.0] = index }
+            for (index, hint) in zip(current.indices, expectedOrder) {
+                guard let hint, let candidate = oldIndex[hint], !used.contains(candidate),
+                    old[candidate].1 == current[index].0, old[candidate].2 == current[index].1
+                else { continue }
+                ids[index] = hint
+                used.insert(candidate)
+            }
+        } else {
+            var prefix = 0
+            while prefix < old.count, prefix < current.count, old[prefix].1 == current[prefix].0,
+                old[prefix].2 == current[prefix].1
+            {
+                ids[prefix] = old[prefix].0
+                used.insert(prefix)
+                prefix += 1
+            }
+            var suffix = 0
+            while suffix < old.count - prefix, suffix < current.count - prefix,
+                old[old.count - 1 - suffix].1 == current[current.count - 1 - suffix].0,
+                old[old.count - 1 - suffix].2 == current[current.count - 1 - suffix].1
+            {
+                ids[current.count - 1 - suffix] = old[old.count - 1 - suffix].0
+                used.insert(old.count - 1 - suffix)
+                suffix += 1
+            }
         }
-        var suffix = 0
-        while suffix < old.count - prefix, suffix < current.count - prefix,
-            old[old.count - 1 - suffix].1 == current[current.count - 1 - suffix].0,
-            old[old.count - 1 - suffix].2 == current[current.count - 1 - suffix].1
-        {
-            ids[current.count - 1 - suffix] = old[old.count - 1 - suffix].0
-            suffix += 1
-        }
-        let oldMiddle = prefix..<(old.count - suffix)
-        let newMiddle = prefix..<(current.count - suffix)
 
         // Identity follows content.
         var byDigest: [String: [Int]] = [:]
-        for index in oldMiddle { byDigest[old[index].1.rawValue + "|" + old[index].2, default: []].append(index) }
+        for index in old.indices where !used.contains(index) {
+            byDigest[old[index].1.rawValue + "|" + old[index].2, default: []].append(index)
+        }
         var cursor: [String: Int] = [:]
-        var used = Set<Int>()
-        for index in newMiddle {
+        for index in current.indices where ids[index] == nil {
             let digest = current[index].0.rawValue + "|" + current[index].1
             guard let candidates = byDigest[digest] else { continue }
             let position = cursor[digest, default: 0]
@@ -577,8 +605,8 @@ enum BlockIdentity {
         }
 
         // Edited blocks keep the identity of the old block in their place.
-        var remainingOld = oldMiddle.filter { !used.contains($0) }[...]
-        for index in newMiddle where ids[index] == nil {
+        var remainingOld = old.indices.filter { !used.contains($0) }[...]
+        for index in current.indices where ids[index] == nil {
             if let candidate = remainingOld.first, old[candidate].1 == current[index].0 {
                 ids[index] = old[candidate].0
                 remainingOld.removeFirst()

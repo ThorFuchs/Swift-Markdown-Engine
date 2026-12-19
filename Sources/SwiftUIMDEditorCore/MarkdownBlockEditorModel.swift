@@ -112,18 +112,35 @@ public final class MarkdownBlockEditorModel {
     @ObservationIgnored private var pendingTokens: [MarkdownBlockID: Int] = [:]
     @ObservationIgnored private var chain: Task<Void, Never>?
     @ObservationIgnored private var choosing = false
-    @ObservationIgnored private let preparer = MarkdownPreparer()
+    @ObservationIgnored private let backend: any MarkdownBlockEditorBackend
     @ObservationIgnored private let templates: [BlockTemplate]
     @ObservationIgnored private var sections: SectionOutline
 
-    public init(document: PreparedMarkdownDocument, policy: BlockNavigationPolicy = .semantic,
+    public convenience init(document: PreparedMarkdownDocument, policy: BlockNavigationPolicy = .semantic,
                 templates: [BlockTemplate] = BlockTemplate.standard) {
-        let model = MarkdownDocumentModel(document)
+        self.init(model: MarkdownDocumentModel(document), backend: MarkdownPreparerBackend(),
+                  policy: policy, templates: templates)
+    }
+
+    /// An editor over a backend that applies edits and may reconcile block
+    /// identities itself, such as an engine editing session. `revision` is
+    /// the backend's current revision.
+    public convenience init(revision: MarkdownBlockEditorRevision, backend: any MarkdownBlockEditorBackend,
+                            policy: BlockNavigationPolicy = .semantic,
+                            templates: [BlockTemplate] = BlockTemplate.standard) {
+        let model = revision.identities.map { MarkdownDocumentModel(revision.document, identities: $0) }
+            ?? MarkdownDocumentModel(revision.document)
+        self.init(model: model, backend: backend, policy: policy, templates: templates)
+    }
+
+    private init(model: MarkdownDocumentModel, backend: any MarkdownBlockEditorBackend,
+                 policy: BlockNavigationPolicy, templates: [BlockTemplate]) {
         self.model = model
-        self.document = document
+        self.backend = backend
+        self.document = model.document
         self.rows = model.rows
         self.visibleRows = model.rows
-        self.sections = SectionOutline(document.blocks)
+        self.sections = SectionOutline(model.document.blocks)
         self.templates = templates
         self.navigator = BlockNavigator(blocks: model.rows.map(\.id), policy: policy)
     }
@@ -303,6 +320,25 @@ public final class MarkdownBlockEditorModel {
         pendingStructure = 0
         slots = []
         model.update(to: document)
+        adopt()
+    }
+
+    /// Replaces the document with a backend revision (for example, after an
+    /// undo the host applied to the backend). Like ``replace(with:)``, with
+    /// the backend's identities when it provides them.
+    public func replace(with revision: MarkdownBlockEditorRevision) {
+        guard let identities = revision.identities else {
+            replace(with: revision.document)
+            return
+        }
+        cancel()
+        epoch += 1
+        chain = nil
+        pendingSources = [:]
+        pendingTokens = [:]
+        pendingStructure = 0
+        slots = []
+        model.update(to: revision.document, identities: identities)
         adopt()
     }
 
@@ -648,10 +684,13 @@ public final class MarkdownBlockEditorModel {
                 .map { $0.upperBound + 1...$0.upperBound + $0.count }
         default: nil
         }
-        let preparer = self.preparer
-        let result: Result<PreparedMarkdownDocument, any Error> = await Task.detached(priority: .userInitiated) {
-            Result { try preparer.prepare(edit, applyingTo: base) }
-        }.value
+        let backend = self.backend
+        let result: Result<MarkdownBlockEditorRevision, any Error>
+        do {
+            result = .success(try await backend.apply(edit, to: base))
+        } catch {
+            result = .failure(error)
+        }
         guard epoch == self.epoch else { return }
         guard model.document.revision == base.revision else {
             finish(operation, failure: "The document changed while the edit was applied.")
@@ -659,7 +698,8 @@ public final class MarkdownBlockEditorModel {
         }
         switch result {
         case .success(let next):
-            let change = model.update(to: next)
+            let change = next.identities.map { model.update(to: next.document, identities: $0) }
+                ?? model.update(to: next.document)
             apply(operation, change: change, positions: positions)
         case .failure(let error):
             finish(operation, failure: String(describing: error))
