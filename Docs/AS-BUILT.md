@@ -150,10 +150,12 @@ External clients, built as separate packages:
 
 ## Boundaries that need a decision
 
-1. **Writer binding by occurrence.** Swift-MD writers look artifacts up by request (TeX and mode). When
-   macro contexts give two identical spellings different artwork, `FrozenBuild.artifactStore()` reports
-   `occurrence-binding-ambiguous` and strict publication refuses. Writers should accept artifacts by
-   occurrence; this changes Swift-MD's public writer API additively.
+1. **Writer binding by occurrence.** Resolved after the first example, as decided in the Atlas review.
+   Swift-MD gained `ArtifactOccurrence` (request, innermost block range, ordinal among equal requests in
+   that block) and `ArtifactCursor`; every writer counts uses while it walks and looks the occurrence up
+   first. `FrozenBuild.artifactStore()` binds every result to its occurrence and binds a request as a whole
+   only when all its uses share one render key. `occurrence-binding-ambiguous` remains only for a use in no
+   positioned block. The API change is additive; hosts that bind by request see no difference.
 2. **Builtin macro override.** Swift Math Engine 1.0.1 does not let an option macro replace the builtin
    `\v` accent, which KaTeX does. Contexts and keys are correct; the rendering is a recorded known issue.
    The fix belongs in Swift-Math-Engine.
@@ -179,6 +181,6 @@ each writes from the same frozen snapshot and artifact store.
 | Typst (`--target typst`) | SwiftMathTypst native Typst math | named assets in the project | Typst 0.15.1 compiles without warnings |
 | DOCX (`--target docx`) | MathML converted to Office Math (`MathMLToOMML`, an `ArtifactConverter`) | PNG or JPEG, SVG with a raster fallback | pandoc 3.1.3 reads the equations back as TeX; LibreOffice 24.2 imports them as formula objects |
 
-`swift test` with `TYPST_BIN` set: Swift-MD 74 + SwiftUI-MD portable 159 + engine 21 passed, 3 known issues.
+`swift test` with `TYPST_BIN` set: Swift-MD 75 + SwiftUI-MD portable 159 + engine 22 passed, 3 known issues.
 `MathMLToOMML` refuses MathML elements it does not map (`unsupported`); the DOCX writer then falls back
 to the next representation and strict publication refuses that fallback.

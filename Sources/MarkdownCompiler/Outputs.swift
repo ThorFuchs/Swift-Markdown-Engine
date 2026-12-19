@@ -50,48 +50,98 @@ public enum OutputTarget: String, Sendable, Hashable, CaseIterable {
 }
 
 extension FrozenBuild {
-    /// The resolved artifacts as the Swift-MD writers read them, and
-    /// diagnostics for occurrences whose binding a request-keyed store
-    /// cannot express.
+    /// The resolved artifacts as the Swift-MD writers read them, bound to
+    /// each occurrence, and diagnostics for occurrences that cannot be bound.
     ///
-    /// Swift-MD writers look artifacts up by request (TeX and mode, or
-    /// diagram language and source). Two occurrences with the same request
-    /// but different render keys, such as `\v+1` under two macro contexts,
-    /// cannot both be bound; the second is reported and left to the
-    /// writer's fallback rather than bound to the wrong artwork.
+    /// Every artifact is bound to its occurrence: the innermost semantic
+    /// block containing it and its position among equal requests there, which
+    /// is how writers count while they walk the document. Two uses with the
+    /// same spelling but different render keys, such as `\v+1` under two
+    /// macro contexts, therefore keep their own artwork. A request is also
+    /// bound as a whole only when all its uses share one render key, so a
+    /// lookup without an occurrence never gets another use's artwork. An
+    /// occurrence that lies in no positioned block and needs a different
+    /// artifact than an equal spelling is reported and left to the writer's
+    /// fallback.
     public func artifactStore() -> (store: ArtifactStore, diagnostics: [EngineDiagnostic]) {
         var store = ArtifactStore()
-        var boundKeys: [ArtifactRequest: RenderKey] = [:]
         var diagnostics: [EngineDiagnostic] = []
+        let blocks = positionedBlocks()
+        var keysByRequest: [ArtifactRequest: Set<RenderKey>] = [:]
+        var firstKey: [ArtifactRequest: RenderKey] = [:]
+        var counts: [MarkdownByteRange: [ArtifactRequest: Int]] = [:]
+        var unbound: [(Occurrence, ArtifactRequest)] = []
         for occurrence in snapshot.occurrences {
             guard let request = Self.request(for: occurrence), let key = plan.keys[occurrence.id] else { continue }
-            if let existing = boundKeys[request] {
-                if existing != key {
-                    diagnostics.append(
-                        EngineDiagnostic(
-                            code: "occurrence-binding-ambiguous", severity: .error,
-                            message: "\(occurrence.kind.name) needs a different artifact than an earlier identical "
-                                + "spelling; the writer cannot bind it by occurrence.",
-                            span: occurrence.span, occurrence: occurrence.id))
-                }
+            keysByRequest[request, default: []].insert(key)
+            if firstKey[request] == nil { firstKey[request] = key }
+            // The innermost block: the shortest range that contains the occurrence.
+            let container = occurrence.span.flatMap { span in
+                blocks.filter { $0.original.lowerBound <= span.lowerBound && span.upperBound <= $0.original.upperBound }
+                    .min { $0.original.count < $1.original.count }
+            }
+            guard let container else {
+                unbound.append((occurrence, request))
                 continue
             }
-            boundKeys[request] = key
-            guard case .success(let artifact)? = results[key] else { continue }
-            if case .degraded = artifact.fidelity, policy == .strict { continue }
-            store.add(
-                Artifact(
-                    data: Data(artifact.data), format: Artifact.Format(rawValue: artifact.format),
-                    size: artifact.size.map { ArtifactSize(width: $0.width, height: $0.height) },
-                    baseline: artifact.baseline),
-                for: request)
-            for converter in converters where converter.from == artifact.format {
-                if let converted = converter.convert(artifact.data) {
-                    store.add(Artifact(data: Data(converted), format: Artifact.Format(rawValue: converter.to)), for: request)
+            let ordinal = counts[container.parser, default: [:]][request, default: 0]
+            counts[container.parser, default: [:]][request] = ordinal + 1
+            let place = ArtifactOccurrence(request: request, block: container.parser, ordinal: ordinal)
+            for artifact in artifacts(for: key) { store.add(artifact, for: place) }
+        }
+        for (request, keys) in keysByRequest where keys.count == 1 {
+            for artifact in artifacts(for: keys.first!) { store.add(artifact, for: request) }
+        }
+        for (occurrence, request) in unbound where (keysByRequest[request]?.count ?? 0) > 1 {
+            diagnostics.append(
+                EngineDiagnostic(
+                    code: "occurrence-binding-ambiguous", severity: .error,
+                    message: "\(occurrence.kind.name) needs a different artifact than an identical spelling "
+                        + "elsewhere, and it lies in no positioned block to bind it to.",
+                    span: occurrence.span, occurrence: occurrence.id))
+        }
+        return (store, diagnostics)
+    }
+
+    /// The writer artifacts for one render key: the result and its conversions.
+    private func artifacts(for key: RenderKey) -> [Artifact] {
+        guard case .success(let artifact)? = results[key] else { return [] }
+        if case .degraded = artifact.fidelity, policy == .strict { return [] }
+        var result = [
+            Artifact(
+                data: Data(artifact.data), format: Artifact.Format(rawValue: artifact.format),
+                size: artifact.size.map { ArtifactSize(width: $0.width, height: $0.height) },
+                baseline: artifact.baseline)
+        ]
+        for converter in converters where converter.from == artifact.format {
+            if let converted = converter.convert(artifact.data) {
+                result.append(Artifact(data: Data(converted), format: Artifact.Format(rawValue: converter.to)))
+            }
+        }
+        return result
+    }
+
+    /// Every semantic block with a position, footnotes included, with its
+    /// parser range (what writers see) and its original range (what
+    /// occurrences use).
+    private func positionedBlocks() -> [(parser: MarkdownByteRange, original: Range<Int>)] {
+        var result: [(parser: MarkdownByteRange, original: Range<Int>)] = []
+        func visit(_ blocks: [SemanticBlock]) {
+            for block in blocks {
+                if let range = block.byteRange {
+                    result.append(
+                        (range, snapshot.source.originalRange(ofParserRange: range.lowerBound..<range.upperBound)))
+                }
+                switch block.content {
+                case .quote(let children), .alert(_, let children): visit(children)
+                case .list(_, _, let items): for item in items { visit(item.blocks) }
+                default: break
                 }
             }
         }
-        return (store, diagnostics)
+        visit(snapshot.semantic.blocks)
+        for footnote in snapshot.semantic.footnotes { visit(footnote.blocks) }
+        return result
     }
 
     static func request(for occurrence: Occurrence) -> ArtifactRequest? {

@@ -140,6 +140,7 @@ private struct TypstRenderer {
     private let anchors: Set<String>
     /// The block being written, for diagnostics.
     private var range: MarkdownByteRange?
+    private var cursor = ArtifactCursor()
 
     init(
         document: SemanticDocument, artifacts: ArtifactStore, math: TypstWriter.MathRenderer?,
@@ -157,9 +158,12 @@ private struct TypstRenderer {
     mutating func blocks(_ blocks: [SemanticBlock], depth: Int) throws -> String {
         guard depth <= 64 else { throw TypstError.nestingTooDeep }
         var parts: [String] = []
+        let outer = cursor.block
+        defer { cursor.restore(outer) }
         for block in blocks {
             try Task.checkCancellation()
             if let blockRange = block.byteRange { range = blockRange }
+            cursor.enter(block)
             switch block.content {
             case .paragraph(let inlines):
                 parts.append(try self.inlines(inlines, depth: depth + 1))
@@ -183,6 +187,7 @@ private struct TypstRenderer {
                 let lang = language.map { ", lang: \(self.literal($0))" } ?? ""
                 parts.append("#raw(\(self.literal(literal.droppingFinalLineEnding)), block: true\(lang))")
             case .math(let tex):
+                let occurrence = cursor.next(.math(tex: tex, display: true))
                 if let math = convert(tex, display: true) {
                     if let tag = math.tag {
                         parts.append("#math.equation(block: true, numbering: _ => \(literal(tag)), $ \(math.body) $)")
@@ -191,12 +196,15 @@ private struct TypstRenderer {
                     }
                 } else {
                     parts.append(
-                        figure(.math(tex: tex, display: true), fallback: tex, as: .mathAsSource, label: "math"))
+                        figure(
+                            .math(tex: tex, display: true), at: occurrence, fallback: tex, as: .mathAsSource,
+                            label: "math"))
                 }
             case .diagram(let language, let source):
+                let request = ArtifactRequest.diagram(language: language, source: source)
                 parts.append(
                     figure(
-                        .diagram(language: language, source: source), fallback: source.droppingFinalLineEnding,
+                        request, at: cursor.next(request), fallback: source.droppingFinalLineEnding,
                         as: .diagramAsSource, label: language))
             case .list(let marker, let tight, let items):
                 parts.append(try list(marker, tight: tight, items, depth: depth))
@@ -214,10 +222,10 @@ private struct TypstRenderer {
 
     /// A display formula or diagram: a centered picture, or its source as code.
     private mutating func figure(
-        _ request: ArtifactRequest, fallback: String, as kind: SemanticDiagnostic.Fallback,
-        label: String
+        _ request: ArtifactRequest, at occurrence: ArtifactOccurrence?, fallback: String,
+        as kind: SemanticDiagnostic.Fallback, label: String
     ) -> String {
-        if let picture = picture(request, alt: label) {
+        if let picture = picture(request, at: occurrence, alt: label) {
             return "#align(center, \(picture))"
         }
         report(kind, "No rendered \(label) was supplied; its source is written as code.")
@@ -298,13 +306,16 @@ private struct TypstRenderer {
                 report(.linkAsText, "A link to \(destination) is written as text.")
                 result += label + text(" (\(destination))")
             case .image(let destination, _, let alt):
-                if let picture = picture(.image(destination: destination), alt: alt) {
+                let request = ArtifactRequest.image(destination: destination)
+                if let picture = picture(request, at: cursor.next(request), alt: alt) {
                     result += "#box(\(picture));"
                 } else {
                     report(.imageAsText, "No image was supplied for \(destination); its description is written.")
                     result += "#emph[\(text("[\(alt.isEmpty ? destination : alt)]"))];"
                 }
             case .math(let tex):
+                let request = ArtifactRequest.math(tex: tex, display: false)
+                let occurrence = cursor.next(request)
                 if let math = convert(tex, display: false) {
                     if let tag = math.tag {
                         diagnostics.append(
@@ -313,8 +324,8 @@ private struct TypstRenderer {
                                 message: "The tag \(tag) of an inline formula was left out.", byteRange: range))
                     }
                     result += "$\(math.body)$"
-                } else if let picture = picture(.math(tex: tex, display: false), alt: tex) {
-                    let baseline = artifacts.artifact(for: .math(tex: tex, display: false), in: Self.formats)?.baseline
+                } else if let picture = picture(request, at: occurrence, alt: tex) {
+                    let baseline = artifacts.artifact(for: request, at: occurrence, in: Self.formats)?.baseline
                     result += "#box(" + (baseline.map { "baseline: \(points($0)), " } ?? "") + picture + ");"
                 } else {
                     report(.mathAsSource, "No rendered formula was supplied; its TeX is written.")
@@ -381,8 +392,10 @@ private struct TypstRenderer {
     private static let formats: [Artifact.Format] = [.svg, .pdf, .png, .jpeg]
 
     /// An `md-image` call for an artifact, or nil if none in a format Typst reads was supplied.
-    private mutating func picture(_ request: ArtifactRequest, alt: String) -> String? {
-        guard let artifact = artifacts.artifact(for: request, in: Self.formats) else { return nil }
+    private mutating func picture(_ request: ArtifactRequest, at occurrence: ArtifactOccurrence?, alt: String)
+        -> String?
+    {
+        guard let artifact = artifacts.artifact(for: request, at: occurrence, in: Self.formats) else { return nil }
         var size = artifact.size
         if size == nil, let pixels = RasterDimensions(artifact.data, format: artifact.format) {
             // 96 pixels per inch, as browsers assume without metadata.

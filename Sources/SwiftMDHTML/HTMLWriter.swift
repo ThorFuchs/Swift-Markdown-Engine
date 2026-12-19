@@ -177,6 +177,7 @@ private struct HTMLRenderer {
     private var referenceCounts: [Int: Int] = [:]
     private let anchors: Set<String>
     private var range: MarkdownByteRange?
+    private var cursor = ArtifactCursor()
 
     init(document: SemanticDocument, artifacts: ArtifactStore, options: HTMLOptions) {
         self.document = document
@@ -191,9 +192,12 @@ private struct HTMLRenderer {
     mutating func blocks(_ blocks: [SemanticBlock], depth: Int, tight: Bool) throws -> String {
         guard depth <= 64 else { throw HTMLError.nestingTooDeep }
         var parts: [String] = []
+        let outer = cursor.block
+        defer { cursor.restore(outer) }
         for block in blocks {
             try Task.checkCancellation()
             if let blockRange = block.byteRange { range = blockRange }
+            cursor.enter(block)
             switch block.content {
             case .paragraph(let inlines):
                 let content = try self.inlines(inlines, depth: depth + 1)
@@ -221,9 +225,10 @@ private struct HTMLRenderer {
                     parts.append("<pre class=\"math\"><code>\(escape(tex))</code></pre>")
                 }
             case .diagram(let language, let source):
+                let request = ArtifactRequest.diagram(language: language, source: source)
                 if let picture = picture(
-                    .diagram(language: language, source: source), formats: [.svg, .png, .jpeg],
-                    alt: language, className: "diagram")
+                    request, at: cursor.next(request), formats: [.svg, .png, .jpeg], alt: language,
+                    className: "diagram")
                 {
                     parts.append("<figure class=\"diagram\">\(picture)</figure>")
                 } else {
@@ -348,9 +353,10 @@ private struct HTMLRenderer {
                 report(.linkAsText, "A link to \(destination) is written as text.")
                 result += label + escape(" (\(destination))")
             case .image(let destination, let title, let alt):
+                let request = ArtifactRequest.image(destination: destination)
                 if let picture = picture(
-                    .image(destination: destination), formats: [.svg, .png, .jpeg], alt: alt,
-                    title: title, className: nil)
+                    request, at: cursor.next(request), formats: [.svg, .png, .jpeg], alt: alt, title: title,
+                    className: nil)
                 {
                     result += picture
                 } else {
@@ -411,21 +417,25 @@ private struct HTMLRenderer {
 
     private mutating func formula(_ tex: String, display: Bool) -> String? {
         let request = ArtifactRequest.math(tex: tex, display: display)
-        guard let artifact = artifacts.artifact(for: request, in: options.mathFormats) else { return nil }
+        let occurrence = cursor.next(request)
+        guard let artifact = artifacts.artifact(for: request, at: occurrence, in: options.mathFormats) else {
+            return nil
+        }
         if artifact.format == .mathML {
             // Trusted application output; it must still be text XML can carry.
             let markup = String(decoding: artifact.data, as: UTF8.self)
             return XMLText.isValid(markup) ? markup : nil
         }
-        return picture(request, formats: [artifact.format], alt: tex, className: "math")
+        return picture(request, at: occurrence, formats: [artifact.format], alt: tex, className: "math")
     }
 
     /// An `<img>` for an artifact, or nil if none in the given formats was supplied.
     private mutating func picture(
-        _ request: ArtifactRequest, formats: [Artifact.Format], alt: String,
+        _ request: ArtifactRequest, at occurrence: ArtifactOccurrence?, formats: [Artifact.Format], alt: String,
         title: String = "", className: String?
     ) -> String? {
-        guard let artifact = artifacts.artifact(for: request, in: formats), artifact.format != .mathML else {
+        guard let artifact = artifacts.artifact(for: request, at: occurrence, in: formats), artifact.format != .mathML
+        else {
             return nil
         }
         let source: String

@@ -112,6 +112,7 @@ private struct LaTeXRenderer {
     /// Inside a footnote or table cell, where `verbatim` cannot be used.
     private var isMoving = false
     private var range: MarkdownByteRange?
+    private var cursor = ArtifactCursor()
 
     init(document: SemanticDocument, artifacts: ArtifactStore) {
         self.document = document
@@ -126,9 +127,12 @@ private struct LaTeXRenderer {
     mutating func blocks(_ blocks: [SemanticBlock], depth: Int) throws -> String {
         guard depth <= 64 else { throw LaTeXError.nestingTooDeep }
         var parts: [String] = []
+        let outer = cursor.block
+        defer { cursor.restore(outer) }
         for block in blocks {
             try Task.checkCancellation()
             if let blockRange = block.byteRange { range = blockRange }
+            cursor.enter(block)
             switch block.content {
             case .paragraph(let inlines):
                 parts.append(try self.inlines(inlines, depth: depth + 1))
@@ -146,11 +150,13 @@ private struct LaTeXRenderer {
             case .code(_, let literal):
                 parts.append(code(literal.droppingFinalLineEnding))
             case .math(let tex):
+                let request = ArtifactRequest.math(tex: tex, display: true)
+                let occurrence = cursor.next(request)
                 if LaTeXMath.isSafe(tex) {
                     // A blank line would end the paragraph inside the formula.
                     let lines = sanitized(tex).split(separator: "\n").filter { !$0.allSatisfy(\.isWhitespace) }
                     parts.append("\\[\n\(lines.joined(separator: "\n"))\n\\]")
-                } else if let picture = picture(.math(tex: tex, display: true)) {
+                } else if let picture = picture(request, at: occurrence) {
                     parts.append("{\\centering\n\(picture)\\par}")
                 } else {
                     report(
@@ -159,7 +165,8 @@ private struct LaTeXRenderer {
                     parts.append(code(tex))
                 }
             case .diagram(let language, let source):
-                if let picture = picture(.diagram(language: language, source: source)) {
+                let request = ArtifactRequest.diagram(language: language, source: source)
+                if let picture = picture(request, at: cursor.next(request)) {
                     parts.append("{\\centering\n\(picture)\\par}")
                 } else {
                     report(.diagramAsSource, "No rendered \(language) was supplied; its source is written as code.")
@@ -299,16 +306,19 @@ private struct LaTeXRenderer {
                 report(.linkAsText, "A link to \(destination) is written as text.")
                 result += label + escape(" (\(destination))")
             case .image(let destination, _, let alt):
-                if let picture = picture(.image(destination: destination)) {
+                let request = ArtifactRequest.image(destination: destination)
+                if let picture = picture(request, at: cursor.next(request)) {
                     result += picture
                 } else {
                     report(.imageAsText, "No image was supplied for \(destination); its description is written.")
                     result += "\\emph{\(escape("[\(alt.isEmpty ? destination : alt)]"))}"
                 }
             case .math(let tex):
+                let request = ArtifactRequest.math(tex: tex, display: false)
+                let occurrence = cursor.next(request)
                 if LaTeXMath.isSafe(tex) {
                     result += "\\(\(sanitized(tex))\\)"
-                } else if let picture = picture(.math(tex: tex, display: false)) {
+                } else if let picture = picture(request, at: occurrence) {
                     result += picture
                 } else {
                     report(.mathAsSource, "The formula uses a command LaTeX output does not allow; its TeX is written.")
@@ -347,8 +357,10 @@ private struct LaTeXRenderer {
 
     // MARK: Pictures
 
-    private mutating func picture(_ request: ArtifactRequest) -> String? {
-        guard let artifact = artifacts.artifact(for: request, in: [.pdf, .png, .jpeg]) else { return nil }
+    private mutating func picture(_ request: ArtifactRequest, at occurrence: ArtifactOccurrence?) -> String? {
+        guard let artifact = artifacts.artifact(for: request, at: occurrence, in: [.pdf, .png, .jpeg]) else {
+            return nil
+        }
         var size = artifact.size
         if size == nil, let pixels = RasterDimensions(artifact.data, format: artifact.format) {
             size = ArtifactSize(width: Double(pixels.width) * 0.75, height: Double(pixels.height) * 0.75)

@@ -232,6 +232,7 @@ private struct DOCXRenderer {
     private var maximumWidth: Double
     /// The block being written, for diagnostics.
     private var range: MarkdownByteRange?
+    private var cursor = ArtifactCursor()
 
     init(document: SemanticDocument, artifacts: ArtifactStore, textWidth: Double) {
         self.document = document
@@ -259,9 +260,12 @@ private struct DOCXRenderer {
             result += paragraphXML(style: context.style, extra: first.properties, runs: first.runs)
             lead = nil
         }
+        let outer = cursor.block
+        defer { cursor.restore(outer) }
         for block in blocks {
             try Task.checkCancellation()
             if let blockRange = block.byteRange { range = blockRange }
+            cursor.enter(block)
             switch block.content {
             case .paragraph(let inlines):
                 let runs = try self.inlines(inlines, style: RunStyle(), depth: depth + 1)
@@ -298,17 +302,19 @@ private struct DOCXRenderer {
             case .code(_, let literal):
                 result += code(literal.droppingFinalLineEnding, context: context)
             case .math(let tex):
-                if let equation = nativeEquation(.math(tex: tex, display: true)) {
+                let request = ArtifactRequest.math(tex: tex, display: true)
+                let occurrence = cursor.next(request)
+                if let equation = nativeEquation(request, at: occurrence) {
                     result += paragraphXML(
                         style: "Figure", extra: indent(context), runs: "<m:oMathPara>\(equation)</m:oMathPara>")
                 } else {
                     result += figure(
-                        .math(tex: tex, display: true), fallback: tex, as: .mathAsSource, label: "math",
-                        context: context)
+                        request, at: occurrence, fallback: tex, as: .mathAsSource, label: "math", context: context)
                 }
             case .diagram(let language, let source):
+                let request = ArtifactRequest.diagram(language: language, source: source)
                 result += figure(
-                    .diagram(language: language, source: source), fallback: source.droppingFinalLineEnding,
+                    request, at: cursor.next(request), fallback: source.droppingFinalLineEnding,
                     as: .diagramAsSource, label: language, context: context)
             case .list(let marker, let tight, let items):
                 result += try list(marker, tight: tight, items, context: context, depth: depth)
@@ -342,22 +348,22 @@ private struct DOCXRenderer {
         paragraphXML(style: "Code", extra: indent(context), runs: run(literal, style: RunStyle()))
     }
 
-    /// A display formula or diagram: a centered picture, or its source as code.
     /// A supplied Office Math element, written as a native equation. Only a
     /// single well-delimited `<m:oMath>` element is accepted.
-    private func nativeEquation(_ request: ArtifactRequest) -> String? {
-        guard let artifact = artifacts.artifact(for: request, in: [.omml]),
+    private func nativeEquation(_ request: ArtifactRequest, at occurrence: ArtifactOccurrence?) -> String? {
+        guard let artifact = artifacts.artifact(for: request, at: occurrence, in: [.omml]),
             let markup = String(data: artifact.data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
             markup.hasPrefix("<m:oMath>"), markup.hasSuffix("</m:oMath>"), XMLText.isValid(markup)
         else { return nil }
         return markup
     }
 
+    /// A display formula or diagram: a centered picture, or its source as code.
     private mutating func figure(
-        _ request: ArtifactRequest, fallback: String, as kind: SemanticDiagnostic.Fallback,
-        label: String, context: ParagraphContext
+        _ request: ArtifactRequest, at occurrence: ArtifactOccurrence?, fallback: String,
+        as kind: SemanticDiagnostic.Fallback, label: String, context: ParagraphContext
     ) -> String {
-        if let drawing = picture(request, description: label, style: RunStyle()) {
+        if let drawing = picture(request, at: occurrence, description: label, style: RunStyle()) {
             return paragraphXML(style: "Figure", extra: indent(context), runs: drawing)
         }
         report(kind, "No rendered \(label) was supplied; its source is written as code.")
@@ -473,7 +479,9 @@ private struct DOCXRenderer {
             case .link(let destination, let title, let children):
                 result += try link(destination, title: title, children, style: style, depth: depth)
             case .image(let destination, let title, let alt):
-                if let drawing = picture(.image(destination: destination), description: alt, title: title, style: style)
+                let request = ArtifactRequest.image(destination: destination)
+                if let drawing = picture(
+                    request, at: cursor.next(request), description: alt, title: title, style: style)
                 {
                     result += drawing
                 } else {
@@ -483,9 +491,11 @@ private struct DOCXRenderer {
                     result += run("[\(alt.isEmpty ? destination : alt)]", style: italic)
                 }
             case .math(let tex):
-                if let equation = nativeEquation(.math(tex: tex, display: false)) {
+                let request = ArtifactRequest.math(tex: tex, display: false)
+                let occurrence = cursor.next(request)
+                if let equation = nativeEquation(request, at: occurrence) {
                     result += equation
-                } else if let drawing = picture(.math(tex: tex, display: false), description: tex, style: style) {
+                } else if let drawing = picture(request, at: occurrence, description: tex, style: style) {
                     result += drawing
                 } else {
                     report(.mathAsSource, "No rendered formula was supplied; its TeX is written.")
@@ -561,10 +571,10 @@ private struct DOCXRenderer {
 
     /// An inline drawing for an artifact, or nil if no PNG or JPEG was supplied.
     private mutating func picture(
-        _ request: ArtifactRequest, description: String, title: String = "",
+        _ request: ArtifactRequest, at occurrence: ArtifactOccurrence?, description: String, title: String = "",
         style: RunStyle
     ) -> String? {
-        guard let artifact = artifacts.artifact(for: request, in: [.png, .jpeg]) else { return nil }
+        guard let artifact = artifacts.artifact(for: request, at: occurrence, in: [.png, .jpeg]) else { return nil }
         var size = artifact.size
         if size == nil, let pixels = RasterDimensions(artifact.data, format: artifact.format) {
             // 96 pixels per inch, as browsers and office suites assume without metadata.
@@ -575,7 +585,7 @@ private struct DOCXRenderer {
         let width = emu(size.width * scale)
         let height = emu(size.height * scale)
         var extensions = ""
-        if let vector = artifacts.artifact(for: request, in: [.svg]) {
+        if let vector = artifacts.artifact(for: request, at: occurrence, in: [.svg]) {
             extensions =
                 "<a:extLst><a:ext uri=\"{96DAC541-7B7A-43D3-8B79-37D633B846F1}\"><asvg:svgBlip"
                 + " xmlns:asvg=\"http://schemas.microsoft.com/office/drawing/2016/SVG/main\""

@@ -141,6 +141,7 @@ private struct ODTRenderer {
     private var maximumWidth = textWidth
     /// The block being written, for diagnostics.
     private var range: MarkdownByteRange?
+    private var cursor = ArtifactCursor()
 
     init(document: SemanticDocument, artifacts: ArtifactStore) {
         self.document = document
@@ -153,9 +154,12 @@ private struct ODTRenderer {
     mutating func blocks(_ blocks: [SemanticBlock], context: ParagraphContext, depth: Int) throws -> String {
         guard depth <= 64 else { throw ODTError.nestingTooDeep }
         var result = ""
+        let outer = cursor.block
+        defer { cursor.restore(outer) }
         for block in blocks {
             try Task.checkCancellation()
             if let blockRange = block.byteRange { range = blockRange }
+            cursor.enter(block)
             switch block.content {
             case .paragraph(let inlines):
                 result += try paragraph(inlines, style: context.style, depth: depth)
@@ -204,7 +208,7 @@ private struct ODTRenderer {
         _ request: ArtifactRequest, fallback: String,
         as kind: SemanticDiagnostic.Fallback, label: String
     ) -> String {
-        if let frame = picture(request, description: label, inline: false) {
+        if let frame = picture(request, at: cursor.next(request), description: label, inline: false) {
             return "<text:p text:style-name=\"Figure\">\(frame)</text:p>"
         }
         report(kind, "No rendered \(label) was supplied; its source is written as code.")
@@ -337,14 +341,18 @@ private struct ODTRenderer {
                     result += label + text(" (\(destination))")
                 }
             case .image(let destination, let title, let alt):
-                if let frame = picture(.image(destination: destination), description: alt, title: title, inline: true) {
+                let request = ArtifactRequest.image(destination: destination)
+                if let frame = picture(
+                    request, at: cursor.next(request), description: alt, title: title, inline: true)
+                {
                     result += frame
                 } else {
                     report(.imageAsText, "No image was supplied for \(destination); its description is written.")
                     result += span("Italic", text("[\(alt.isEmpty ? destination : alt)]"))
                 }
             case .math(let tex):
-                if let frame = picture(.math(tex: tex, display: false), description: tex, inline: true) {
+                let request = ArtifactRequest.math(tex: tex, display: false)
+                if let frame = picture(request, at: cursor.next(request), description: tex, inline: true) {
                     result += frame
                 } else {
                     report(.mathAsSource, "No rendered formula was supplied; its TeX is written.")
@@ -389,10 +397,12 @@ private struct ODTRenderer {
 
     /// A frame for an artifact, or nil if none in a format ODF can embed was supplied.
     private mutating func picture(
-        _ request: ArtifactRequest, description: String, title: String = "",
+        _ request: ArtifactRequest, at occurrence: ArtifactOccurrence?, description: String, title: String = "",
         inline: Bool
     ) -> String? {
-        guard let artifact = artifacts.artifact(for: request, in: [.png, .jpeg, .svg]) else { return nil }
+        guard let artifact = artifacts.artifact(for: request, at: occurrence, in: [.png, .jpeg, .svg]) else {
+            return nil
+        }
         var size = artifact.size
         if size == nil, let pixels = RasterDimensions(artifact.data, format: artifact.format) {
             // 96 pixels per inch, as browsers and office suites assume without metadata.

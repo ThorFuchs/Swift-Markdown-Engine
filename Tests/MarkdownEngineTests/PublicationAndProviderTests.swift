@@ -4,6 +4,7 @@ import MarkdownCompiler
 import MarkdownEngineMath
 import MarkdownSemantics
 import MarkdownSession
+import SwiftMD
 import Testing
 
 @Suite struct PublicationAndProviderTests {
@@ -167,10 +168,11 @@ import Testing
             expectation()
         }
 
-        // Request-keyed writers cannot bind the later spellings: reported, not mis-bound.
+        // Writers bind each use to its own artwork, the footnote's included.
         let (_, binding) = build.artifactStore()
-        #expect(binding.map(\.code) == ["occurrence-binding-ambiguous", "occurrence-binding-ambiguous"])
-        #expect(binding.compactMap(\.occurrence) == [uses[1].id, uses[2].id])
+        #expect(binding.isEmpty, "\(binding)")
+        let html = String(decoding: try build.write(.html).files[0].data, as: UTF8.self)
+        Self.expectInOrder(rendered, in: html)
 
         // Editing the first definition updates later contexts until they converge.
         let session = MarkdownSession(providers: [math], mathContext: math)
@@ -184,6 +186,41 @@ import Testing
         #expect(after.contexts[newUses[0].id]?.macros == ["\\\(name)": "c"])
         #expect(after.keys[newUses[0].id] != before.keys[uses[0].id])
         #expect(after.keys[newUses[1].id] == before.keys[uses[1].id], "converged after the redefinition")
+    }
+
+    /// Each string appears in the text after the one before it.
+    static func expectInOrder(_ parts: [String], in text: String, sourceLocation: SourceLocation = #_sourceLocation) {
+        var rest = text[...]
+        for part in parts {
+            guard let found = rest.range(of: part) else {
+                Issue.record("missing in order: \(part)", sourceLocation: sourceLocation)
+                return
+            }
+            rest = rest[found.upperBound...]
+        }
+    }
+
+    /// Equal spellings in one paragraph, separated by a redefinition, keep
+    /// their own artwork in every writer that reads the store.
+    @Test func equalSpellingsInOneBlockBindByPosition() async throws {
+        let math = SwiftMathMLProvider()
+        let source = SourceText("Use $\\gdef\\w{a}$ $\\w+1$, then $\\gdef\\w{b}$ $\\w+1$ and $\\w+1$.\n")
+        let build = try await Compiler.build(
+            CompilationRequest(
+                source: source, providers: [math], mathContext: math, converters: [MathMLToOMML.converter],
+                policy: .strict))
+        let uses = build.snapshot.occurrences.filter { $0.payload == "\\w+1" }
+        #expect(uses.count == 3)
+        let rendered = try uses.map { String(decoding: try build.result(for: $0.id)!.get().data, as: UTF8.self) }
+        #expect(rendered[0].contains("<mi>a</mi>") && rendered[1].contains("<mi>b</mi>") && rendered[2] == rendered[1])
+        let (store, binding) = build.artifactStore()
+        #expect(binding.isEmpty)
+        #expect(store.artifacts(for: ArtifactRequest.math(tex: "\\w+1", display: false)).isEmpty,
+                "an ambiguous spelling has no request-wide artwork")
+        let html = String(decoding: try build.write(.html).files[0].data, as: UTF8.self)
+        Self.expectInOrder(rendered, in: html)
+        let docx = try build.write(.docx)
+        #expect(docx.diagnostics.filter { $0.severity == .error }.isEmpty, "\(docx.diagnostics)")
     }
 
     @Test func providerVersionMatchesTheResolvedPackage() throws {

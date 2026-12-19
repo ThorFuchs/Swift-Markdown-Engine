@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import Foundation
+import SwiftGFM
 
 /// Content that a writer cannot produce from Markdown alone: rendered math,
 /// rendered diagrams and image bytes.
@@ -96,10 +97,78 @@ public struct ArtifactSize: Sendable, Hashable {
     }
 }
 
-/// Artifacts by request. A request may carry several formats; each writer
-/// takes the first format it supports, in its own order of preference.
+/// One place where a writer asks for an artifact: the request, the innermost
+/// block that contains it, and its position among equal requests in that
+/// block, in source order.
+///
+/// Requests key artifacts by what is written, so two equal spellings share
+/// artwork. That is wrong when the same TeX means different things, for
+/// example after a macro is redefined. A host that knows each use's context
+/// binds artwork to the occurrence instead; writers look the occurrence up
+/// first and fall back to the request.
+///
+/// Occurrences exist only for documents projected with source positions,
+/// because the block is identified by its byte range.
+public struct ArtifactOccurrence: Sendable, Hashable {
+    /// What is asked for.
+    public let request: ArtifactRequest
+    /// The byte range of the innermost block containing the use.
+    public let block: MarkdownByteRange
+    /// Zero-based position among equal requests in the block, in source order.
+    public let ordinal: Int
+
+    /// Creates an occurrence.
+    public init(request: ArtifactRequest, block: MarkdownByteRange, ordinal: Int) {
+        self.request = request
+        self.block = block
+        self.ordinal = ordinal
+    }
+}
+
+/// Counts occurrences while a writer walks a document.
+///
+/// A writer enters each block before writing it and asks for the next
+/// occurrence exactly once per use. Entering a block starts its count again,
+/// so a block written twice gets the same occurrences both times.
+public struct ArtifactCursor: Sendable {
+    /// The innermost block being written, if it has a byte range.
+    public private(set) var block: MarkdownByteRange?
+    private var counts: [MarkdownByteRange: [ArtifactRequest: Int]] = [:]
+
+    /// Creates a cursor outside every block.
+    public init() {}
+
+    /// Enters a block and returns the block to restore afterwards.
+    @discardableResult
+    public mutating func enter(_ semanticBlock: SemanticBlock) -> MarkdownByteRange? {
+        let previous = block
+        if let range = semanticBlock.byteRange {
+            block = range
+            counts[range] = [:]
+        }
+        return previous
+    }
+
+    /// Returns to a block saved by ``enter(_:)`` without restarting its count.
+    public mutating func restore(_ previous: MarkdownByteRange?) {
+        block = previous
+    }
+
+    /// The occurrence of the next use of a request, or nil outside a positioned block.
+    public mutating func next(_ request: ArtifactRequest) -> ArtifactOccurrence? {
+        guard let block else { return nil }
+        let ordinal = counts[block, default: [:]][request, default: 0]
+        counts[block, default: [:]][request] = ordinal + 1
+        return ArtifactOccurrence(request: request, block: block, ordinal: ordinal)
+    }
+}
+
+/// Artifacts by request or by occurrence. A request may carry several
+/// formats; each writer takes the first format it supports, in its own order
+/// of preference.
 public struct ArtifactStore: Sendable {
     private var storage: [ArtifactRequest: [Artifact]]
+    private var bound: [ArtifactOccurrence: [Artifact]] = [:]
 
     /// An empty store: every writer uses its fallbacks.
     public static let empty = ArtifactStore()
@@ -114,14 +183,37 @@ public struct ArtifactStore: Sendable {
         storage[request, default: []].append(artifact)
     }
 
+    /// Adds an artifact for one occurrence, after any already present. Once an
+    /// occurrence has artifacts, lookups for it ignore the request's.
+    public mutating func add(_ artifact: Artifact, for occurrence: ArtifactOccurrence) {
+        bound[occurrence, default: []].append(artifact)
+    }
+
     /// All artifacts for a request.
     public func artifacts(for request: ArtifactRequest) -> [Artifact] {
         storage[request] ?? []
     }
 
+    /// The artifacts for an occurrence: its own if any were bound, else its request's.
+    public func artifacts(for occurrence: ArtifactOccurrence) -> [Artifact] {
+        bound[occurrence] ?? artifacts(for: occurrence.request)
+    }
+
     /// The first artifact for a request in one of the given formats, tried in order.
     public func artifact(for request: ArtifactRequest, in formats: [Artifact.Format]) -> Artifact? {
-        let available = artifacts(for: request)
+        Self.first(in: artifacts(for: request), formats: formats)
+    }
+
+    /// The first artifact for a use in one of the given formats: the
+    /// occurrence's own when bound, else the request's.
+    public func artifact(
+        for request: ArtifactRequest, at occurrence: ArtifactOccurrence?, in formats: [Artifact.Format]
+    ) -> Artifact? {
+        guard let occurrence else { return artifact(for: request, in: formats) }
+        return Self.first(in: artifacts(for: occurrence), formats: formats)
+    }
+
+    private static func first(in available: [Artifact], formats: [Artifact.Format]) -> Artifact? {
         for format in formats {
             if let match = available.first(where: { $0.format == format }) { return match }
         }

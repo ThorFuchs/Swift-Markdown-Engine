@@ -176,3 +176,41 @@ extension SemanticBlock {
     #expect(document.footnote(document.referencedFootnotes[1])?.blocks.isEmpty == false)
     #expect(document.footnote(99) == nil)
 }
+
+@Test func occurrenceBindingsWinOverTheRequestAndCursorsCountPerBlock() throws {
+    let document = try SemanticDocument(markdown: "$x$ and $x$\n\n> $x$\n")
+    let request = ArtifactRequest.math(tex: "x", display: false)
+    var cursor = ArtifactCursor()
+    let outside = cursor.next(request)
+    #expect(outside == nil, "outside every positioned block")
+    cursor.enter(document.blocks[0])
+    let next = (cursor.next(request), cursor.next(request))
+    let first = try #require(next.0)
+    let second = try #require(next.1)
+    #expect((first.ordinal, second.ordinal) == (0, 1))
+    #expect(first.block == document.blocks[0].byteRange)
+    guard case .quote(let children) = document.blocks[1].content else {
+        Issue.record("expected a quote")
+        return
+    }
+    let saved = cursor.enter(document.blocks[1])
+    cursor.enter(children[0])
+    let nested = cursor.next(request)?.ordinal
+    #expect(nested == 0, "a nested block counts on its own")
+    cursor.restore(saved)
+    let outer = cursor.next(request)?.ordinal
+    #expect(outer == 2, "restoring keeps the outer count")
+    cursor.enter(document.blocks[0])
+    let again = cursor.next(request)?.ordinal
+    #expect(again == 0, "entering again starts over")
+
+    var store = ArtifactStore()
+    let shared = Artifact(data: Data("s".utf8), format: .svg)
+    let own = Artifact(data: Data("o".utf8), format: .svg)
+    store.add(shared, for: request)
+    store.add(own, for: second)
+    #expect(store.artifact(for: request, at: first, in: [.svg]) == shared, "unbound occurrences use the request")
+    #expect(store.artifact(for: request, at: second, in: [.svg]) == own)
+    #expect(store.artifact(for: request, at: second, in: [.png]) == nil, "a bound occurrence ignores the request")
+    #expect(store.artifact(for: request, at: nil, in: [.svg]) == shared)
+}
