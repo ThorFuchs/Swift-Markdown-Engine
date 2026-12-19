@@ -99,7 +99,7 @@ var targets: [Target] = [
         "MarkdownSemantics", "SwiftMD", "SwiftMDHTML", "SwiftMDText", "SwiftMDEPUB", "SwiftMDTypst", "SwiftMDDOCX",
     ]),
     // Interactive path: streaming, revisions, edits, lazy block plans.
-    .target(name: "MarkdownSession", dependencies: ["MarkdownSemantics"]),
+    .target(name: "MarkdownSession", dependencies: ["MarkdownSemantics", "SwiftUIMDCore"]),
     // Real math provider: Swift Math Engine's portable MathML engine.
     .target(name: "MarkdownEngineMath", dependencies: [
         "MarkdownSemantics", "SwiftMDTypst",

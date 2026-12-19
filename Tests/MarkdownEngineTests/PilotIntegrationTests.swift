@@ -221,4 +221,40 @@ import Testing
         let snapshotRanges = snapshot.blocks.filter { $0.kind != .footnoteDefinition }.map(\.span)
         #expect(ranges.prefix(snapshotRanges.count).elementsEqual(snapshotRanges))
     }
+
+    @Test func anEditPreparesOnlyTheChangedBlockFromTheSessionSnapshot() async throws {
+        let counters = EngineCounters()
+        let session = MarkdownSession(counters: counters)
+        try await session.open(try SourceText(bytes: Pilot.bytes))
+        let first = try #require(try await session.nativePreparation())
+        #expect(first.reusedBlocks == 0)
+        #expect(first.blocks.allSatisfy { $0.blockID != nil }, "every prepared block maps to a session block")
+        let again = try #require(try await session.nativePreparation())
+        #expect(again.document.revision == first.document.revision, "one revision is prepared once")
+
+        let edited = try #require(await session.snapshot?.blocks.first)
+        try await session.apply(
+            SourceEdit(base: DocumentRevision(1), range: edited.span.upperBound..<edited.span.upperBound, replacement: " v2"))
+        let second = try #require(try await session.nativePreparation())
+        #expect(counters.count(.parse) == 2, "preparation reads the session parse")
+        #expect(second.blocks.count == first.blocks.count)
+        #expect(second.reusedBlocks == first.blocks.count - 1)
+        #expect(second.blocks[0].id != first.blocks[0].id)
+        #expect(second.blocks[0].document.revision == second.document.revision)
+        for (old, new) in zip(first.blocks.dropFirst(), second.blocks.dropFirst()) {
+            #expect(old.id == new.id && old.blockID == new.blockID)
+        }
+    }
+
+    @Test func aChangedReferenceDefinitionIsNotCarriedOverInItsUses() async throws {
+        let session = MarkdownSession()
+        let text = "See [x].\n\nPlain.\n\n[x]: https://a.example\n"
+        try await session.open(SourceText(text))
+        let first = try #require(try await session.nativePreparation())
+        let at = text.utf8.count - 2
+        try await session.apply(SourceEdit(base: DocumentRevision(1), range: at..<at, replacement: "x"))
+        let second = try #require(try await session.nativePreparation())
+        #expect(second.blocks.first?.id != first.blocks.first?.id, "the link's target changed")
+        #expect(second.blocks.dropFirst().first?.id == first.blocks.dropFirst().first?.id)
+    }
 }

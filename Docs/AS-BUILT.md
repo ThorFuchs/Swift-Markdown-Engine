@@ -164,8 +164,13 @@ External clients, built as separate packages:
    diagrams. Swift-MD's default options classify only `mermaid`; its old API is unchanged, so old clients
    still see PlantUML as code.
 4. **Incremental parsing.** The session parses the whole source on every revision and reuses identities
-   and artwork for untouched blocks. SwiftUIMDCore's windowed re-preparation (P1-3) could become the
-   session's parse step once its equivalence proof covers the engine snapshot.
+   and artwork for untouched blocks. Native views no longer parse on their own:
+   `MarkdownSession.nativePreparation()` prepares the session snapshot's parse with `MarkdownPreparer`
+   and carries over every block whose session identity and `BlockContentKey` are unchanged, together with
+   the prepared document of its revision, so `MarkdownView(block:in:)` keeps identity and layout across
+   edits. Content keys include resolved references, so a block whose link target changed is prepared anew.
+   Still open: a windowed parse (SwiftUIMDCore P1-3) as the session's parse step, once its equivalence
+   proof covers the engine snapshot.
 5. **Dependency resolution.** The merged package resolves Swift-Highlight 1.12.0 within SwiftUI-MD's
    `from: "1.1.0"` range, where SwiftUI-MD's lock held 1.1.0. All 159 SwiftUI-MD tests pass with it.
 6. **Package identity.** Consumers that switch from the Swift-MD or SwiftUI-MD URLs to this repository get a

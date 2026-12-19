@@ -125,6 +125,8 @@ public actor MarkdownSession {
     private var nextRequest: UInt64 = 1
     private var outstanding: [UInt64: RenderTicket] = [:]
     private var cache: [RenderKey: Result<RenderedArtifact, ArtifactFailure>] = [:]
+    /// The last native preparation, reused block by block on the next one.
+    var nativeCache: NativePreparation?
 
     /// Creates an empty session.
     public init(
