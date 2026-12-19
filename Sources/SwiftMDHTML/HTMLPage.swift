@@ -43,6 +43,8 @@ extension HTMLWriter {
         .markdown-alert-caution { border-color: #d1242f; } .markdown-alert-caution .markdown-alert-title { color: #d1242f; }
         .contains-task-list { list-style: none; padding-left: 1.2em; }
         .missing-image { font-style: italic; }
+        img.appearance-dark { display: none; }
+        @media (prefers-color-scheme: dark) { img.appearance-light { display: none; } img.appearance-dark { display: inline; } }
         .footnotes { margin-top: 2em; border-top: 1px solid rgba(127, 127, 127, 0.4); font-size: 0.9em; }
         """
 

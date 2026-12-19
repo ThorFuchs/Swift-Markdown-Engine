@@ -75,7 +75,10 @@ private let computerModern = """
         Artifact(data: TestSupport.svg, format: .svg, size: ArtifactSize(width: 20, height: 10)),
         for: .math(tex: "\\foo", display: true))
     let output = try write("$$\n\\foo\n$$\n\n$\\bar$\n", artifacts: artifacts) { _ in throw RendererFailure() }
-    #expect(output.value.body.contains("#align(center, md-image(\"assets/image-0001.svg\", 20.00pt, \"math\"))"))
+    #expect(
+        output.value.body.contains(
+            "#figure(kind: \"md-math\", supplement: none, numbering: none, outlined: false, md-image(\"assets/image-0001.svg\", 20.00pt, \"math\"))"
+        ))
     #expect(output.value.body.contains("#raw(\"$\\\\bar$\")"))
     #expect(output.diagnostics.map(\.code) == [.mathConversionFailed, .mathConversionFailed, .fallback])
     #expect(output.diagnostics.compactMap(\.fallback) == [.mathAsSource])

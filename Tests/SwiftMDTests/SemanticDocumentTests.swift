@@ -214,3 +214,17 @@ extension SemanticBlock {
     #expect(store.artifact(for: request, at: second, in: [.png]) == nil, "a bound occurrence ignores the request")
     #expect(store.artifact(for: request, at: nil, in: [.svg]) == shared)
 }
+
+@Test func artifactStoreKeepsDarkVariantsApart() {
+    let request = ArtifactRequest.diagram(language: "mermaid", source: "A")
+    var store = ArtifactStore()
+    store.add(Artifact(data: Data("dark".utf8), format: .svg, appearance: .dark), for: request)
+    store.add(Artifact(data: Data("png".utf8), format: .png), for: request)
+    store.add(Artifact(data: Data("light".utf8), format: .svg, appearance: .light), for: request)
+    // Writers that cannot switch appearance never see a dark variant.
+    #expect(store.artifact(for: request, in: [.svg, .png])?.data == Data("light".utf8))
+    #expect(store.artifact(for: request, in: [.svg, .png], appearance: .dark)?.data == Data("dark".utf8))
+    #expect(store.artifact(for: request, in: [.png], appearance: .dark) == nil)
+    #expect(store.artifact(for: request, in: [.png], appearance: .light) == nil)
+    #expect(store.artifact(for: request, in: [.png])?.data == Data("png".utf8))
+}

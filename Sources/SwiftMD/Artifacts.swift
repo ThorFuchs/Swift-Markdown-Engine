@@ -19,6 +19,18 @@ public enum ArtifactRequest: Sendable, Hashable {
     case image(destination: String)
 }
 
+/// The background a rendered artifact is drawn for.
+///
+/// A host may supply a light and a dark variant of the same picture, such as
+/// a diagram drawn for a light and for a dark page. Writers that can switch
+/// at display time (HTML) include both; all others use the light one.
+public enum ArtifactAppearance: String, Sendable, Hashable, CaseIterable {
+    /// Drawn for a light background.
+    case light
+    /// Drawn for a dark background.
+    case dark
+}
+
 /// A rendered or loaded artifact.
 public struct Artifact: Sendable, Hashable {
     /// The encoding of an artifact's bytes.
@@ -65,6 +77,8 @@ public struct Artifact: Sendable, Hashable {
     public let size: ArtifactSize?
     /// For math, the distance from the bottom edge up to the text baseline, in points.
     public let baseline: Double?
+    /// The background the artifact is drawn for, or nil when it suits any.
+    public let appearance: ArtifactAppearance?
 
     /// The largest width, height or baseline accepted, in points: 200 inches.
     public static let maximumLength = 14_400.0
@@ -74,12 +88,16 @@ public struct Artifact: Sendable, Hashable {
     /// A size whose width or height is not finite and positive, or exceeds
     /// ``maximumLength``, is dropped, as is a baseline that is not finite or
     /// exceeds it in magnitude. Writers then treat them as unknown.
-    public init(data: Data, format: Format, size: ArtifactSize? = nil, baseline: Double? = nil) {
+    public init(
+        data: Data, format: Format, size: ArtifactSize? = nil, baseline: Double? = nil,
+        appearance: ArtifactAppearance? = nil
+    ) {
         let range = Double.leastNonzeroMagnitude...Self.maximumLength
         self.data = data
         self.format = format
         self.size = size.flatMap { range.contains($0.width) && range.contains($0.height) ? $0 : nil }
         self.baseline = baseline.flatMap { $0.isFinite && abs($0) <= Self.maximumLength ? $0 : nil }
+        self.appearance = appearance
     }
 }
 
@@ -200,20 +218,40 @@ public struct ArtifactStore: Sendable {
     }
 
     /// The first artifact for a request in one of the given formats, tried in order.
+    ///
+    /// Dark variants are skipped: this is the picture for a light page or
+    /// for a writer that cannot switch appearance.
     public func artifact(for request: ArtifactRequest, in formats: [Artifact.Format]) -> Artifact? {
-        Self.first(in: artifacts(for: request), formats: formats)
+        Self.first(in: artifacts(for: request), formats: formats, appearance: nil)
+    }
+
+    /// The first artifact for a request in one of the given formats, tried in
+    /// order, that is drawn for exactly the given appearance.
+    public func artifact(
+        for request: ArtifactRequest, in formats: [Artifact.Format], appearance: ArtifactAppearance
+    ) -> Artifact? {
+        Self.first(in: artifacts(for: request), formats: formats, appearance: appearance)
     }
 
     /// The first artifact for a use in one of the given formats: the
-    /// occurrence's own when bound, else the request's.
+    /// occurrence's own when bound, else the request's. Dark variants are
+    /// skipped unless `appearance` asks for one.
     public func artifact(
-        for request: ArtifactRequest, at occurrence: ArtifactOccurrence?, in formats: [Artifact.Format]
+        for request: ArtifactRequest, at occurrence: ArtifactOccurrence?, in formats: [Artifact.Format],
+        appearance: ArtifactAppearance? = nil
     ) -> Artifact? {
-        guard let occurrence else { return artifact(for: request, in: formats) }
-        return Self.first(in: artifacts(for: occurrence), formats: formats)
+        let available = occurrence.map { artifacts(for: $0) } ?? artifacts(for: request)
+        return Self.first(in: available, formats: formats, appearance: appearance)
     }
 
-    private static func first(in available: [Artifact], formats: [Artifact.Format]) -> Artifact? {
+    /// Without an appearance, any artifact that is not a dark variant.
+    private static func first(
+        in candidates: [Artifact], formats: [Artifact.Format], appearance: ArtifactAppearance?
+    ) -> Artifact? {
+        let available = candidates.filter { candidate in
+            if let appearance { return candidate.appearance == appearance }
+            return candidate.appearance != .dark
+        }
         for format in formats {
             if let match = available.first(where: { $0.format == format }) { return match }
         }

@@ -430,6 +430,10 @@ private struct HTMLRenderer {
     }
 
     /// An `<img>` for an artifact, or nil if none in the given formats was supplied.
+    ///
+    /// When the store also holds a dark variant, both are written: the light
+    /// one with class `appearance-light` and the dark one with class
+    /// `appearance-dark`. The page's stylesheet shows one of them.
     private mutating func picture(
         _ request: ArtifactRequest, at occurrence: ArtifactOccurrence?, formats: [Artifact.Format], alt: String,
         title: String = "", className: String?
@@ -438,6 +442,17 @@ private struct HTMLRenderer {
         else {
             return nil
         }
+        guard let dark = artifacts.artifact(for: request, at: occurrence, in: formats, appearance: .dark),
+            dark.format != .mathML
+        else {
+            return image(artifact, alt: alt, title: title, classes: className.map { [$0] } ?? [])
+        }
+        let base = className.map { [$0] } ?? []
+        return image(artifact, alt: alt, title: title, classes: base + ["appearance-light"])
+            + image(dark, alt: alt, title: title, classes: base + ["appearance-dark"])
+    }
+
+    private mutating func image(_ artifact: Artifact, alt: String, title: String, classes: [String]) -> String {
         let source: String
         switch options.resourceLinking {
         case .embedded:
@@ -458,7 +473,7 @@ private struct HTMLRenderer {
         if let baseline = artifact.baseline { style.append("vertical-align: -\(points(baseline))") }
         return "<img src=\"\(escape(source))\" alt=\"\(escape(alt))\""
             + (title.isEmpty ? "" : " title=\"\(escape(title))\"")
-            + (className.map { " class=\"\($0)\"" } ?? "")
+            + (classes.isEmpty ? "" : " class=\"\(classes.joined(separator: " "))\"")
             + (style.isEmpty ? "" : " style=\"\(style.joined(separator: "; "))\"") + "/>"
     }
 

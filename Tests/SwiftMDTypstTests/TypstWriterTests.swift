@@ -75,7 +75,7 @@ private func compiled(_ output: WriterOutput<TypstDocument>) throws -> String? {
     let output = try write(markdown)
     let body = output.value.body
     #expect(body.contains("#heading(level: 2)[Größe 2] #label(\"größe-2\")"))
-    #expect(body.contains("#footnote[The #emph[note];.] <md:footnote-1>"))
+    #expect(body.contains("#footnote[The #emph[note];.]<md:footnote-1>"))
     #expect(body.contains("#footnote(<md:footnote-1>)"))
     #expect(body.contains("#link(label(\"bericht\"))[up]"))
     #expect(body.contains("#md-alert(\"warning\", \"Warning\")[\nCareful.\n]"))
@@ -129,7 +129,10 @@ private func compiled(_ output: WriterOutput<TypstDocument>) throws -> String? {
         output.value.files.map(\.path) == ["assets/image-0001.png", "assets/image-0002.jpg", "assets/image-0003.svg"])
     #expect(body.contains("#box(md-image(\"assets/image-0001.png\", 48.00pt, \"A\"))"))
     #expect(body.contains("#box(md-image(\"assets/image-0001.png\", 48.00pt, \"A again\"))"))
-    #expect(body.contains("#align(center, md-image(\"assets/image-0003.svg\", auto, \"mermaid\"))"))
+    #expect(
+        body.contains(
+            "#figure(kind: \"md-diagram\", supplement: none, numbering: none, outlined: false, md-image(\"assets/image-0003.svg\", auto, \"mermaid\"))"
+        ))
     #expect(body.contains("#emph[\\[Missing\\]]"))
     #expect(body.contains("#raw(\"A\", block: true)"))
     #expect(body.contains("#raw(\"<div>raw</div>\", block: true)"))
@@ -143,4 +146,22 @@ private func compiled(_ output: WriterOutput<TypstDocument>) throws -> String? {
     #expect(output.diagnostics.map(\.code) == [.invalidCharacter])
     let deep = String(repeating: "> ", count: 100) + "x\n"
     #expect(throws: (any Error).self) { try write(deep) }
+}
+
+@Test func blockMarksSurroundTopLevelBlocksAndNotes() throws {
+    var writer = TypstWriter(math: nil)
+    writer.marksBlocks = true
+    let markdown = "# Title\n\nText.[^1]\n\n> Quote\n> more\n\n[^1]: The note.\n"
+    let body = try writer.write(try SemanticDocument(markdown: markdown)).value.body
+    for index in 0..<3 {
+        #expect(body.contains(#"#metadata((block: \#(index), edge: "start"))<md-block>"#))
+        #expect(body.contains(#"#metadata((block: \#(index), edge: "end"))<md-block>"#))
+    }
+    #expect(!body.contains("block: 3,"))
+    #expect(body.contains(#"#metadata((footnote: 1, edge: "start"))<md-footnote>"#))
+    // A heading still starts its line.
+    #expect(body.contains("<md-block>\n\n= Title"))
+    // Off by default.
+    let plain = try TypstWriter(math: nil).write(try SemanticDocument(markdown: markdown)).value.body
+    #expect(!plain.contains("metadata"))
 }

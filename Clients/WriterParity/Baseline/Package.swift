@@ -1,13 +1,13 @@
 // swift-tools-version: 6.4
 // SPDX-License-Identifier: Apache-2.0
-// The old client build: Swift-MD by URL at its ADR baseline revision.
+// The old client build: Swift-MD by URL at its last release, 3.1.0 (dddb7cf).
 import PackageDescription
 
 let package = Package(
     name: "WriterParityBaseline",
     platforms: [.macOS(.v15)],
     dependencies: [
-        .package(url: "https://github.com/ThorFuchs/Swift-MD.git", revision: "60b6ad0504f86d3de5b660238cdaf683f9bf9fa7"),
+        .package(url: "https://github.com/ThorFuchs/Swift-MD.git", exact: "3.1.0"),
     ],
     targets: [
         .executableTarget(name: "WriterParity", dependencies: [

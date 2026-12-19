@@ -197,3 +197,42 @@ private final class Recorder: @unchecked Sendable {
     #expect(ids.count == 2 && Set(ids).count == 2)
     #expect(ids.allSatisfy { $0.count == "WARC-Record-ID: <urn:uuid:00000000-0000-8000-8000-000000000000>".count })
 }
+
+@Test func darkVariantsAreWrittenBesideLightOnes() throws {
+    let darkSVG = Data(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20\"><rect width=\"40\" height=\"20\" fill=\"#fff\"/></svg>"
+            .utf8)
+    let request = ArtifactRequest.diagram(language: "mermaid", source: "A\n")
+    var artifacts = ArtifactStore()
+    // The dark variant comes first: order in the store must not decide the default.
+    artifacts.add(Artifact(data: darkSVG, format: .svg, appearance: .dark), for: request)
+    artifacts.add(Artifact(data: TestSupport.svg, format: .svg, appearance: .light), for: request)
+    let files = try body("```mermaid\nA\n```\n", artifacts: artifacts)
+    #expect(files.value.resources.map(\.name) == ["image-0001.svg", "image-0002.svg"])
+    #expect(files.value.resources.map(\.data) == [TestSupport.svg, darkSVG])
+    #expect(
+        files.value.html
+            == "<figure class=\"diagram\"><img src=\"assets/image-0001.svg\" alt=\"mermaid\" class=\"diagram appearance-light\"/>"
+            + "<img src=\"assets/image-0002.svg\" alt=\"mermaid\" class=\"diagram appearance-dark\"/></figure>")
+    #expect(files.diagnostics.isEmpty)
+    #expect(isWellFormed(files.value.html))
+}
+
+@Test func darkVariantAloneIsNotUsed() throws {
+    let request = ArtifactRequest.diagram(language: "mermaid", source: "A\n")
+    var artifacts = ArtifactStore()
+    artifacts.add(Artifact(data: TestSupport.svg, format: .svg, appearance: .dark), for: request)
+    let files = try body("```mermaid\nA\n```\n", artifacts: artifacts)
+    #expect(files.value.html == "<pre><code class=\"language-mermaid\">A</code></pre>")
+    #expect(files.diagnostics.compactMap(\.fallback) == [.diagramAsSource])
+}
+
+@Test func artifactsWithoutAppearanceAreWrittenAsBefore() throws {
+    var artifacts = ArtifactStore()
+    artifacts.add(Artifact(data: TestSupport.svg, format: .svg), for: .diagram(language: "mermaid", source: "A\n"))
+    let files = try body("```mermaid\nA\n```\n", artifacts: artifacts)
+    #expect(
+        files.value.html
+            == "<figure class=\"diagram\"><img src=\"assets/image-0001.svg\" alt=\"mermaid\" class=\"diagram\"/></figure>"
+    )
+}
