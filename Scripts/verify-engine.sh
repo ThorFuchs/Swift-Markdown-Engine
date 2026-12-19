@@ -3,6 +3,7 @@
 # Reproduces the as-built evidence of Docs/AS-BUILT.md on one machine.
 # Set EPUBCHECK_JAR to an EPUBCheck 5.x jar to validate the EPUB output, and
 # TYPST_BIN to the Typst CLI matching SwiftMathTypst (0.15.1) to compile Typst.
+# With pandoc on PATH, the DOCX equations are read back independently as TeX.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -23,6 +24,9 @@ test ! -e "$out/strict"
 if [[ -n "${EPUBCHECK_JAR:-}" ]]; then java -jar "$EPUBCHECK_JAR" "$out/epub/document.epub"; fi
 "$bin" build Examples/Pilot.md --out "$out/typst" --target typst
 if [[ -n "${TYPST_BIN:-}" ]]; then "$TYPST_BIN" compile "$out/typst/main.typ" "$out/typst/main.pdf"; fi
+"$bin" build Examples/Pilot.md --out "$out/docx" --target docx
+unzip -p "$out/docx/document.docx" word/document.xml | grep -q '<m:oMathPara>'
+if command -v pandoc >/dev/null; then pandoc "$out/docx/document.docx" -t markdown | grep -qF '\frac{1}{2}'; fi
 "$bin" plan Examples/Pilot.md --visible 0..2 --prefetch 2
 
 (cd Clients/HeadlessClient && swift build && "$(swift build --show-bin-path)/HeadlessClient" ../../Examples/Pilot.md)

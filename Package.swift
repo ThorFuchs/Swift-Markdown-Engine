@@ -87,7 +87,7 @@ var targets: [Target] = [
     .target(name: "MarkdownSemantics", dependencies: ["SwiftMD", gfm]),
     // Frozen builds, writers and atomic publication for the CLI and API.
     .target(name: "MarkdownCompiler", dependencies: [
-        "MarkdownSemantics", "SwiftMD", "SwiftMDHTML", "SwiftMDText", "SwiftMDEPUB", "SwiftMDTypst",
+        "MarkdownSemantics", "SwiftMD", "SwiftMDHTML", "SwiftMDText", "SwiftMDEPUB", "SwiftMDTypst", "SwiftMDDOCX",
     ]),
     // Interactive path: streaming, revisions, edits, lazy block plans.
     .target(name: "MarkdownSession", dependencies: ["MarkdownSemantics"]),

@@ -295,3 +295,25 @@ public struct ArtifactPlan: Sendable {
             entries: order.map { Entry(job: jobs[$0]!, occurrences: bound[$0]!) }, keys: keys, contexts: contexts)
     }
 }
+
+/// A deterministic conversion between artifact formats, for example
+/// Presentation MathML to Office Math. Applied when a frozen build is
+/// written, so one render serves several targets.
+public struct ArtifactConverter: Sendable {
+    /// Source media type.
+    public let from: String
+    /// Target media type.
+    public let to: String
+    /// Name and version, recorded in build manifests.
+    public let identity: ProviderIdentity
+    /// The conversion; nil when the input has no faithful form in the target.
+    public let convert: @Sendable ([UInt8]) -> [UInt8]?
+
+    /// Creates a converter.
+    public init(from: String, to: String, identity: ProviderIdentity, convert: @escaping @Sendable ([UInt8]) -> [UInt8]?) {
+        self.from = from
+        self.to = to
+        self.identity = identity
+        self.convert = convert
+    }
+}

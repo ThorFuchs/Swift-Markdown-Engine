@@ -86,6 +86,8 @@ public struct CompilationRequest: Sendable {
     /// MarkdownEngineMath. Without it formulas are written as Typst raw TeX
     /// with a diagnostic.
     public var typstMath: TypstWriter.MathRenderer?
+    /// Format conversions applied when writing, such as MathML to Office Math.
+    public var converters: [ArtifactConverter]
     /// Publication policy.
     public var policy: PublicationPolicy
     /// Work bounds.
@@ -98,7 +100,7 @@ public struct CompilationRequest: Sendable {
         source: SourceText, profile: MarkdownParseProfile = .viewMarkdownV1, options: SemanticOptions = .standard,
         parameters: RenderParameters = RenderParameters(), providers: [any ArtifactProvider] = [],
         mathContext: (any MathContextProvider)? = nil, typstMath: TypstWriter.MathRenderer? = nil,
-        preferredFormats: [String] = ["application/mathml+xml", "image/svg+xml", "image/png"],
+        converters: [ArtifactConverter] = [], preferredFormats: [String] = ["application/mathml+xml", "image/svg+xml", "image/png"],
         policy: PublicationPolicy = .preview, budget: ResourceBudget = .unlimited, metadata: [String: String] = [:]
     ) {
         self.source = source
@@ -109,6 +111,7 @@ public struct CompilationRequest: Sendable {
         self.mathContext = mathContext
         self.preferredFormats = preferredFormats
         self.typstMath = typstMath
+        self.converters = converters
         self.policy = policy
         self.budget = budget
         self.metadata = metadata
@@ -136,6 +139,8 @@ public struct FrozenBuild: Sendable {
     public let metadata: [String: String]
     /// Native Typst math renderer, frozen with the build.
     public let typstMath: TypstWriter.MathRenderer?
+    /// Format conversions, frozen with the build.
+    public let converters: [ArtifactConverter]
     /// Counter values when the build was frozen.
     public let counters: [EngineCounters.Event: Int]
 
@@ -245,6 +250,6 @@ public enum Compiler {
         return FrozenBuild(
             snapshot: snapshot, plan: plan, results: results, policy: request.policy, parameters: request.parameters,
             providers: request.providers.map(\.identity), mathContextProvider: request.mathContext?.identity,
-            metadata: request.metadata, typstMath: request.typstMath, counters: counters.snapshot)
+            metadata: request.metadata, typstMath: request.typstMath, converters: request.converters, counters: counters.snapshot)
     }
 }

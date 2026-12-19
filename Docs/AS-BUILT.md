@@ -168,7 +168,17 @@ External clients, built as separate packages:
 6. **Package identity.** Consumers that switch from the Swift-MD or SwiftUI-MD URLs to this repository get a
    new package identity; product and module names are unchanged. No consumer has switched.
 
-## Next
+## Compiler targets after the first example
 
-EPUB from the snapshot (chapters, spine, navigation, MathML with a declared fallback, EPUBCheck), then
-Typst with SwiftMathTypst and a pinned toolchain, then DOCX with native equations, as ordered in the ADR.
+The sections above describe the first example at `aa0724a`. The targets were added afterwards in ADR order;
+each writes from the same frozen snapshot and artifact store.
+
+| Target | Math | Diagrams | Independent check |
+|---|---|---|---|
+| EPUB (`--target epub`) | SwiftMathML MathML | SVG from the provider | EPUBCheck 5.2.1: 0 errors, 0 warnings |
+| Typst (`--target typst`) | SwiftMathTypst native Typst math | named assets in the project | Typst 0.15.1 compiles without warnings |
+| DOCX (`--target docx`) | MathML converted to Office Math (`MathMLToOMML`, an `ArtifactConverter`) | PNG or JPEG, SVG with a raster fallback | pandoc 3.1.3 reads the equations back as TeX; LibreOffice 24.2 imports them as formula objects |
+
+`swift test` with `TYPST_BIN` set: Swift-MD 74 + SwiftUI-MD portable 159 + engine 21 passed, 3 known issues.
+`MathMLToOMML` refuses MathML elements it does not map (`unsupported`); the DOCX writer then falls back
+to the next representation and strict publication refuses that fallback.

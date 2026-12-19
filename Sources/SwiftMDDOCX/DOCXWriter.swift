@@ -298,9 +298,14 @@ private struct DOCXRenderer {
             case .code(_, let literal):
                 result += code(literal.droppingFinalLineEnding, context: context)
             case .math(let tex):
-                result += figure(
-                    .math(tex: tex, display: true), fallback: tex, as: .mathAsSource, label: "math",
-                    context: context)
+                if let equation = nativeEquation(.math(tex: tex, display: true)) {
+                    result += paragraphXML(
+                        style: "Figure", extra: indent(context), runs: "<m:oMathPara>\(equation)</m:oMathPara>")
+                } else {
+                    result += figure(
+                        .math(tex: tex, display: true), fallback: tex, as: .mathAsSource, label: "math",
+                        context: context)
+                }
             case .diagram(let language, let source):
                 result += figure(
                     .diagram(language: language, source: source), fallback: source.droppingFinalLineEnding,
@@ -338,6 +343,16 @@ private struct DOCXRenderer {
     }
 
     /// A display formula or diagram: a centered picture, or its source as code.
+    /// A supplied Office Math element, written as a native equation. Only a
+    /// single well-delimited `<m:oMath>` element is accepted.
+    private func nativeEquation(_ request: ArtifactRequest) -> String? {
+        guard let artifact = artifacts.artifact(for: request, in: [.omml]),
+            let markup = String(data: artifact.data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
+            markup.hasPrefix("<m:oMath>"), markup.hasSuffix("</m:oMath>"), XMLText.isValid(markup)
+        else { return nil }
+        return markup
+    }
+
     private mutating func figure(
         _ request: ArtifactRequest, fallback: String, as kind: SemanticDiagnostic.Fallback,
         label: String, context: ParagraphContext
@@ -468,7 +483,9 @@ private struct DOCXRenderer {
                     result += run("[\(alt.isEmpty ? destination : alt)]", style: italic)
                 }
             case .math(let tex):
-                if let drawing = picture(.math(tex: tex, display: false), description: tex, style: style) {
+                if let equation = nativeEquation(.math(tex: tex, display: false)) {
+                    result += equation
+                } else if let drawing = picture(.math(tex: tex, display: false), description: tex, style: style) {
                     result += drawing
                 } else {
                     report(.mathAsSource, "No rendered formula was supplied; its TeX is written.")
@@ -670,7 +687,8 @@ private enum OOXML {
         xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" \
         xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" \
         xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" \
-        xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"
+        xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" \
+        xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"
         """
 
     static func relationship(_ id: String, _ type: String, _ target: String, external: Bool = false) -> String {

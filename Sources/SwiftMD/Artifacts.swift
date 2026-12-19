@@ -37,6 +37,10 @@ public struct Artifact: Sendable, Hashable {
         public static let pdf = Self(rawValue: "application/pdf")
         /// MathML, as a `<math>` element.
         public static let mathML = Self(rawValue: "application/mathml+xml")
+        /// Office Math Markup, as one `<m:oMath>` element in the
+        /// `http://schemas.openxmlformats.org/officeDocument/2006/math` namespace.
+        /// DOCX writes it as a native, editable equation.
+        public static let omml = Self(rawValue: "application/omml+xml")
 
         /// The conventional file extension, without a dot.
         public var fileExtension: String {
@@ -46,6 +50,7 @@ public struct Artifact: Sendable, Hashable {
             case .jpeg: "jpg"
             case .pdf: "pdf"
             case .mathML: "mml"
+            case .omml: "omml"
             default: "bin"
             }
         }

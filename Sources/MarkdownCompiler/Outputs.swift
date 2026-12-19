@@ -3,6 +3,7 @@ import Foundation
 import MarkdownSemantics
 import SwiftGFM
 import SwiftMD
+import SwiftMDDOCX
 import SwiftMDEPUB
 import SwiftMDHTML
 import SwiftMDText
@@ -38,6 +39,8 @@ public enum OutputTarget: String, Sendable, Hashable, CaseIterable {
     case epub
     /// A Typst project: `main.typ` and named assets.
     case typst
+    /// A WordprocessingML document with native equations.
+    case docx
     /// Plain text.
     case text
     /// The semantic trace.
@@ -82,6 +85,11 @@ extension FrozenBuild {
                     size: artifact.size.map { ArtifactSize(width: $0.width, height: $0.height) },
                     baseline: artifact.baseline),
                 for: request)
+            for converter in converters where converter.from == artifact.format {
+                if let converted = converter.convert(artifact.data) {
+                    store.add(Artifact(data: Data(converted), format: Artifact.Format(rawValue: converter.to)), for: request)
+                }
+            }
         }
         return (store, diagnostics)
     }
@@ -148,6 +156,11 @@ extension FrozenBuild {
             var files = [OutputFile(path: "main.typ", data: Array(typst.value.source.utf8))]
             files += typst.value.files.map { OutputFile(path: $0.path, data: Array($0.data)) }
             return BuildOutput(files: files, diagnostics: base + engineDiagnostics(typst.diagnostics))
+        case .docx:
+            let docx = try DOCXWriter().write(snapshot.semantic, title: title, artifacts: store)
+            return BuildOutput(
+                files: [OutputFile(path: "document.docx", data: Array(docx.value))],
+                diagnostics: base + engineDiagnostics(docx.diagnostics))
         case .text:
             let text = try PlainTextWriter().write(snapshot.semantic)
             return BuildOutput(
