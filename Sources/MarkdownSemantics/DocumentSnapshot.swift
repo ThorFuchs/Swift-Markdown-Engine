@@ -232,6 +232,10 @@ public struct DocumentSnapshot: Sendable {
     public let profileIdentity: String
     /// The semantic settings.
     public let options: SemanticOptions
+    /// The single SwiftGFM parse of ``SourceText/parserText``. Native
+    /// preparation (`MarkdownPreparer.prepare(parsed:)`) consumes it instead
+    /// of parsing again; its offsets are parser offsets.
+    public let parse: MarkdownDocument
     /// The model every Swift-MD writer reads.
     public let semantic: SemanticDocument
     /// Top-level blocks, footnote definitions included, in source order.
@@ -399,7 +403,7 @@ private struct Reader {
         }
         return DocumentSnapshot(
             source: source, revision: revision, profileIdentity: profileIdentity, options: options,
-            semantic: semantic, blocks: blocks, occurrences: occurrences, diagnostics: diagnostics, nextBlockID: next)
+            parse: parsed, semantic: semantic, blocks: blocks, occurrences: occurrences, diagnostics: diagnostics, nextBlockID: next)
     }
 
     private func kind(of node: MarkdownNode) -> BlockKind {

@@ -1,0 +1,174 @@
+# As built: first end-to-end example
+
+Checkpoint for [ADR 0001](Architecture.md), recorded once when both execution paths first ran
+[Pilot.md](../Examples/Pilot.md) end to end. Revisit only if a boundary changes.
+
+Measured on Linux x86_64 (Ubuntu 24.04) with Swift 6.4.2 (swift-6.4.2-RELEASE), 2026-12-19.
+
+## Provenance
+
+| Source | Resolved revision | How it entered |
+|---|---|---|
+| Swift-MD | `60b6ad0504f86d3de5b660238cdaf683f9bf9fa7` (main, ADR baseline) | History merged at the root, so all 8 targets, tests, notices and `git log` stay intact |
+| SwiftUI-MD | `709102a298c91113e6686c49b561762ae74e0011` (main, ADR baseline) | Recorded as a merge parent; 8 targets and 3 test targets copied unchanged, decisions in [Docs/SwiftUI-MD](SwiftUI-MD) |
+| Swift-GFM | 1.3.0 = `085a6b9b7c8a` (dependency, unchanged) | Remains an independent package; `main` is `7a6daa2` |
+
+Not imported: upstream workflows, SwiftUI-MD `Adapters/`, `Qualification/` donor copies and qualification
+scripts (see [NOTICE](../NOTICE)). No source repository, app pin or release was changed. Open PRs at the
+time: none in Swift-MD or SwiftUI-MD; two Dependabot workflow bumps in Swift-GFM.
+
+## Target graph
+
+The real graph of [Package.swift](../Package.swift). Solid arrows are target dependencies; dotted arrows
+are trait-guarded products. SwiftUI targets exist only when the manifest is evaluated on macOS.
+
+```mermaid
+flowchart BT
+    GFM["SwiftGFM<br/>(Swift-GFM 1.3.0)"]
+    MD["SwiftMD"] --> GFM
+    W["SwiftMDHTML · SwiftMDText · SwiftMDTypst<br/>SwiftMDEPUB · SwiftMDODT · SwiftMDDOCX · SwiftMDExport"] --> MD
+    SEM["MarkdownSemantics<br/>snapshot · occurrences · block IDs · plans · provider contracts"] --> MD
+    SEM --> GFM
+    COMP["MarkdownCompiler<br/>frozen build · writers · atomic publication"] --> SEM
+    COMP --> W
+    SES["MarkdownSession<br/>stream · edits · lazy block plan · stale rejection"] --> SEM
+    MATH["MarkdownEngineMath<br/>SwiftMathML provider"] --> SEM
+    MATH -.->|trait Math| SME["SwiftMathML<br/>(Swift-Math-Engine 1.0.1)"]
+    CLI["swift-markdown (CLI)"] --> COMP
+    CLI --> SES
+    CLI --> MATH
+    CORE["SwiftUIMDCore"] --> GFM
+    HL["SwiftUIMDHighlight"] --> CORE
+    HL -.->|trait Highlighting| SH["SwiftHighlight"]
+    DS["SwiftUIMDDocumentStyles"] --> CORE
+    DS --> DOC["DocumentStyles (Swift-DocStudio 0.8)"]
+    subgraph macOS["Apple only"]
+        UI["SwiftUIMD"] --> CORE
+        ED["SwiftUIMDEditor"] --> UI
+        UMATH["SwiftUIMDMath"] --> UI
+        UMATH -.->|trait Math| SME
+        UDIA["SwiftUIMDDiagrams"] --> UI
+        UDIA -.->|trait Diagrams| SD["Swift-Diagrams 0.3"]
+    end
+```
+
+SwiftUI is not in the headless graph: `MarkdownSemantics`, `MarkdownCompiler`, `MarkdownSession` and the
+CLI depend on no UI target.
+
+## Interfaces
+
+| Module | Public surface |
+|---|---|
+| MarkdownSemantics | `SourceText` (original bytes, SHA-256, BOM, line endings, parser text, offset map) · `DocumentSnapshot.read(_:revision:profile:options:previous:counters:)` with `parse`, `semantic`, `blocks: [BlockDescriptor]`, `occurrences: [Occurrence]`, `diagnostics` · `BlockID`, `DocumentRevision`, `OccurrenceID(revision, block, ordinal)` · `SemanticOptions` (one fence classification) · `SemanticTrace.render` · `ArtifactPlan.make`, `RenderKey`, `RenderParameters`, `MathContext` · `ArtifactProvider`, `MathContextProvider`, `ProviderIdentity(isTestDouble:)`, `ArtifactFailure` (representation, fidelity, cancelled, missing capability, budget) · `EngineCounters` |
+| MarkdownCompiler | `CompilationRequest` (source, profile, options, parameters, providers, math context, policy, budget, metadata) · `Compiler.build` → `FrozenBuild` (`results`, `blockingProblems`, `write(_ target)`, `artifactStore()`) · `OutputTarget` html, text, trace, manifest · `Publisher.publish` (staging directory, one rename; strict refuses atomically) · `MediaCatalog` |
+| MarkdownSession | `actor MarkdownSession`: `open`, `beginStream`/`append`/`finish`, `apply(SourceEdit(base:range:replacement:))`, `activate`, `setParameters`, `blockPlan(visible:prefetch:)` → `LazyBlockPlan`, `requestRender` → `RenderTicket`, `deliver` → `DeliveryOutcome`, `freeze` · `BlockDelta` |
+| MarkdownEngineMath | `SwiftMathMLProvider`: a real `ArtifactProvider` and `MathContextProvider` (Presentation MathML; macros from the engine's own `\gdef` semantics) |
+| swift-markdown | `trace <file>` · `build <file> --out <dir> [--target …] [--strict] [--width] [--no-math] [--max-renders]` · `plan <file> [--visible a..b] [--prefetch n]` |
+
+## One source-to-output trace
+
+`swift-markdown trace Examples/Pilot.md` (abridged; the full trace is the `trace` output target):
+
+```text
+profile swiftgfm-ast1-cmark27d942c8b0a6-x23-o8194-math-cells-recover
+source sha256=fa331cbc4d4d2aae14678296bf3e4a4772dd7f1ffb472b5af77f0b82247466fd bytes=341 bom=false endings=lf
+block 1 paragraph id=b2 span=15..74 lines=1 digest=5b51aaeb8b235c2b
+  occ 1.0 math.inline span=21..26/exact payload="x^2"
+  occ 1.1 math.inline span=38..43/exact payload="x^2"
+  occ 1.2 link span=49..66/backend payload="https://example.org/light"
+  occ 1.3 footnote-ref number=1 span=67..74/backend payload="note"
+block 2 math id=b3 span=76..93 lines=3
+  occ 2.0 math.display span=76..93/exact payload="\\frac{1}{2}"
+block 4 diagram id=b5 span=144..181      occ 4.0 diagram.mermaid
+block 5 diagram id=b6 span=183..236      occ 5.0 diagram.plantuml
+block 6 code id=b7 span=238..270        occ 6.0 code.text payload="$x^2$ stays literal.\n"
+block 8 footnote-definition id=b9 span=315..340
+```
+
+The plan binds both `x^2` occurrences to one render key
+(`math.inline|5b029881cc5d|ctx:2a7f54dc1f9b|SwiftMathML@1.0.1|application/mathml+xml|`); each keeps its own
+ID and span. `swift-markdown build` writes `index.html` with `<msup><mi>x</mi><mn>2</mn></msup>` twice and
+`<mfrac>` once, the Mermaid and PlantUML sources as code, `document.txt`, `trace.txt` and
+`build-manifest.json`, which records providers, every binding and its status.
+
+## Measured counts
+
+| Path, Pilot.md | parse | projection | render |
+|---|---|---|---|
+| CLI `build` (real math, no diagram provider) | 1 | 1 | 2 (shared `x^2`, `\frac{1}{2}`); 2 diagrams missing |
+| CLI `trace`, CLI `plan` | 1 | 1 | 0 (planning renders nothing) |
+| Session `open` + frozen build of its snapshot | 1 | 1 | as above; the build does not parse |
+| Session + `x^3` edit | 2 (one per revision) | 2 | jobs only for the changed formula |
+| Session width 320 → 640 | 1 (unchanged) | 1 | invalidates the 2 diagram keys only |
+| Native preparation from the session snapshot (`MarkdownPreparer.prepare(parsed:)`) | 1 | — | — |
+
+## Providers
+
+| Provider | Version | Kind | Where |
+|---|---|---|---|
+| SwiftMathML (Swift-Math-Engine) | 1.0.1, `f18178bdf66c` | real; MathML and macro context | `MarkdownEngineMath`, trait `Math` |
+| MediaCatalog | content digest | real; host-admitted bytes only, no IO | `MarkdownCompiler` |
+| DiagramDouble, MathDouble | 1 | **test doubles**, `isTestDouble: true` in every result and manifest | tests only |
+| Swift-Diagrams engines | 0.3 | not linked on Linux (WebKit, Java); `SwiftUIMDDiagrams` on macOS | — |
+
+## Test evidence
+
+`Scripts/verify-engine.sh` reproduces everything below. `swift test`: **247 passed, 0 failed, 3 known issues**
+= Swift-MD 74 + SwiftUI-MD portable 159 (both equal to their baselines) + engine 14.
+
+| Engine test | Proves |
+|---|---|
+| `pilotMatchesExpectedDigestRangesAndKinds` | SHA-256, inline and display ranges, `$x^2$` literal in the text fence, reference, footnote, table, Mermaid, PlantUML |
+| `headlessBuildAndSessionAgreeOnOneTrace` | identical trace from the compiler and the session; one parse each |
+| `streamingAcrossCutsMatchesAFreshParse` ×4 | cuts inside `Ü`, the display delimiter, the opening fence and the footnote; LF, CRLF, BOM, BOM+CRLF; offsets recomputed per variant; equal to a fresh parse and to the LF meaning |
+| `streamBuffersAnIncompleteScalar` | incomplete UTF-8 waits for the next chunk |
+| `editingTheSecondFormulaRejectsTheLateOldResult` | `x^3` edit: expected result digest, untouched block IDs, one changed block, new key, late old result rejected, frozen revision 1 still `x^2` |
+| `editsAgainstAStaleBaseOrSplittingAScalarAreRefused` | base revision and scalar-boundary validation |
+| `missingDiagramProviderPreviewKeepsSourceAndStrictPublishesNothing` | preview keeps source and diagnostics at both diagram locations; strict leaves an existing publication and no staging directory; strict succeeds with a labelled double |
+| `exhaustedBudgetIsAReportedFailureClass`, `aRepresentationFailureIsNotPassedOffAsArtwork` | separate failure classes at source locations |
+| `widthChangeInvalidatesLayoutButNotTheGrammar` | width-only change |
+| `lazyPlanRendersVisibleBlocksThenBoundedPrefetch` | visible, prefetch, placeholder, active source block |
+| `orderedMacroContextsKeepTheirOwnOccurrence` ×2 | `\v+1` twice around a redefinition, then in a footnote; contexts in source order; edit converges |
+| `nativePreparationReusesTheSessionParse` | SwiftUIMDCore prepares from the session's parse |
+
+External clients, built as separate packages:
+
+- `Clients/HeadlessClient`: `traits: []`, imports `SwiftMD`, `SwiftMDTypst`, `MarkdownCompiler`; resolves only
+  Swift-GFM and Swift-DocStudio, links no math engine, runs the pilot with one parse.
+- `Clients/WriterParity`: the old build (Swift-MD by URL at `60b6ad0`) and the candidate (this package by
+  path) produce byte-identical HTML, text and Typst for the pilot, in separate builds so no identity is
+  duplicated.
+- `Clients/AppleClient`: `SwiftUIMD`, `SwiftUIMDEditor` and the session; prepares native blocks from the
+  session's parse. Builds only on macOS.
+
+## Not covered here
+
+- macOS, iOS and visionOS: no Apple SDK in this environment. The SwiftUI targets, `Clients/AppleClient`,
+  `SwiftUIMDTests` and the NR10.3 minimum-OS matrix have not run against this candidate.
+- No real diagram renderer runs on Linux; diagram success paths use a labelled test double.
+- The CI workflow of the source repositories was deliberately not copied; this repository has no CI yet.
+
+## Boundaries that need a decision
+
+1. **Writer binding by occurrence.** Swift-MD writers look artifacts up by request (TeX and mode). When
+   macro contexts give two identical spellings different artwork, `FrozenBuild.artifactStore()` reports
+   `occurrence-binding-ambiguous` and strict publication refuses. Writers should accept artifacts by
+   occurrence; this changes Swift-MD's public writer API additively.
+2. **Builtin macro override.** Swift Math Engine 1.0.1 does not let an option macro replace the builtin
+   `\v` accent, which KaTeX does. Contexts and keys are correct; the rendering is a recorded known issue.
+   The fix belongs in Swift-Math-Engine.
+3. **Diagram fence languages.** The engine classifies `plantuml` and the other Swift-Diagrams fences as
+   diagrams. Swift-MD's default options classify only `mermaid`; its old API is unchanged, so old clients
+   still see PlantUML as code.
+4. **Incremental parsing.** The session parses the whole source on every revision and reuses identities
+   and artwork for untouched blocks. SwiftUIMDCore's windowed re-preparation (P1-3) could become the
+   session's parse step once its equivalence proof covers the engine snapshot.
+5. **Dependency resolution.** The merged package resolves Swift-Highlight 1.12.0 within SwiftUI-MD's
+   `from: "1.1.0"` range, where SwiftUI-MD's lock held 1.1.0. All 159 SwiftUI-MD tests pass with it.
+6. **Package identity.** Consumers that switch from the Swift-MD or SwiftUI-MD URLs to this repository get a
+   new package identity; product and module names are unchanged. No consumer has switched.
+
+## Next
+
+EPUB from the snapshot (chapters, spine, navigation, MathML with a declared fallback, EPUBCheck), then
+Typst with SwiftMathTypst and a pinned toolchain, then DOCX with native equations, as ordered in the ADR.

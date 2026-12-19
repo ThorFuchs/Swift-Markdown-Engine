@@ -4,6 +4,7 @@ import MarkdownCompiler
 import MarkdownEngineMath
 import MarkdownSemantics
 import MarkdownSession
+import SwiftUIMDCore
 import SwiftGFM
 import Testing
 
@@ -202,5 +203,22 @@ import Testing
             try await session.apply(SourceEdit(base: DocumentRevision(1), range: 0..<1, replacement: "#"))
         }
         #expect(await session.snapshot?.revision == DocumentRevision(2))
+    }
+}
+
+/// The portable native preparation consumes the session's parse.
+@Suite struct NativePreparationTests {
+    @Test func nativePreparationReusesTheSessionParse() async throws {
+        let counters = EngineCounters()
+        let session = MarkdownSession(counters: counters)
+        try await session.open(try SourceText(bytes: Pilot.bytes))
+        let snapshot = try #require(await session.snapshot)
+        let prepared = try MarkdownPreparer().prepare(parsed: snapshot.parse)
+        #expect(counters.count(.parse) == 1)
+        #expect(prepared.source == snapshot.source.parserText)
+        // Prepared blocks are derived views of the same top-level blocks.
+        let ranges = prepared.blocks.compactMap { $0.utf8Range.map { $0.lowerBound..<$0.upperBound } }
+        let snapshotRanges = snapshot.blocks.filter { $0.kind != .footnoteDefinition }.map(\.span)
+        #expect(ranges.prefix(snapshotRanges.count).elementsEqual(snapshotRanges))
     }
 }
