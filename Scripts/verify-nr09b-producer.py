@@ -32,7 +32,9 @@ MINIMA = {
     "swift-antv": (0, 1, 1),
     "swift-graphviz": (0, 1, 0),
     "swift-plantuml": (0, 1, 0),
-    "swift-vectorkit": (0, 2, 0),
+    # The engines admit Swift-VectorKit from 0.1.0, so the root resolves its
+    # newest minor: 0.3.0 (2026-12-18) adds visionOS only, same API.
+    "swift-vectorkit": (0, 3, 0),
     "swift-math-engine": (1, 0, 1),
     # Transitive producers of Swift Math Engine, at its declared minima.
     "swift-crypto": (5, 2, 0),
