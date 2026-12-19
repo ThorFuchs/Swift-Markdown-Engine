@@ -76,6 +76,21 @@ import Testing
         }
     }
 
+    @Test func anOversizedArtifactFailsAloneUnderThePerArtifactLimit() async throws {
+        let math = MathDouble()
+        let unlimited = try await Compiler.build(
+            CompilationRequest(
+                source: try SourceText(bytes: Pilot.bytes), providers: [math, DiagramDouble()], policy: .strict))
+        #expect(unlimited.blockingProblems.isEmpty)
+        let build = try await Compiler.build(
+            CompilationRequest(
+                source: try SourceText(bytes: Pilot.bytes), providers: [math, DiagramDouble()], policy: .strict,
+                budget: ResourceBudget(maximumBytesPerArtifact: 1)))
+        #expect(!build.blockingProblems.isEmpty)
+        #expect(build.blockingProblems.allSatisfy { $0.code == "budget-exhausted" })
+        #expect(build.blockingProblems.allSatisfy { $0.message.contains("per artifact") })
+    }
+
     @Test func aRepresentationFailureIsNotPassedOffAsArtwork() async throws {
         let math = SwiftMathMLProvider()
         let build = try await Compiler.build(

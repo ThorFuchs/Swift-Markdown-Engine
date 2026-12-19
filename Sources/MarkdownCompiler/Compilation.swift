@@ -17,11 +17,15 @@ public struct ResourceBudget: Sendable, Hashable {
     public var maximumRenders: Int?
     /// Most artifact bytes in total, nil for no bound.
     public var maximumArtifactBytes: Int?
+    /// Most bytes of any one artifact, nil for no bound. A larger artifact
+    /// fails on its own and does not count toward the total.
+    public var maximumBytesPerArtifact: Int?
 
     /// Creates a budget.
-    public init(maximumRenders: Int? = nil, maximumArtifactBytes: Int? = nil) {
+    public init(maximumRenders: Int? = nil, maximumArtifactBytes: Int? = nil, maximumBytesPerArtifact: Int? = nil) {
         self.maximumRenders = maximumRenders
         self.maximumArtifactBytes = maximumArtifactBytes
+        self.maximumBytesPerArtifact = maximumBytesPerArtifact
     }
 
     /// No bounds.
@@ -237,7 +241,10 @@ public enum Compiler {
             counters.record(.render)
             do throws(ArtifactFailure) {
                 let artifact = try await provider.render(entry.job)
-                if let maximum = request.budget.maximumArtifactBytes, bytes + artifact.data.count > maximum {
+                if let maximum = request.budget.maximumBytesPerArtifact, artifact.data.count > maximum {
+                    results[key] = .failure(
+                        .budgetExhausted("Artifact of \(artifact.data.count) bytes exceeds the limit of \(maximum) per artifact."))
+                } else if let maximum = request.budget.maximumArtifactBytes, bytes + artifact.data.count > maximum {
                     results[key] = .failure(.budgetExhausted("Artifact budget of \(maximum) bytes reached."))
                 } else {
                     bytes += artifact.data.count
