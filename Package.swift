@@ -87,21 +87,23 @@ var targets: [Target] = [
     .target(name: "MarkdownSemantics", dependencies: ["SwiftMD", gfm]),
     // Frozen builds, writers and atomic publication for the CLI and API.
     .target(name: "MarkdownCompiler", dependencies: [
-        "MarkdownSemantics", "SwiftMD", "SwiftMDHTML", "SwiftMDText", "SwiftMDEPUB",
+        "MarkdownSemantics", "SwiftMD", "SwiftMDHTML", "SwiftMDText", "SwiftMDEPUB", "SwiftMDTypst",
     ]),
     // Interactive path: streaming, revisions, edits, lazy block plans.
     .target(name: "MarkdownSession", dependencies: ["MarkdownSemantics"]),
     // Real math provider: Swift Math Engine's portable MathML engine.
     .target(name: "MarkdownEngineMath", dependencies: [
-        "MarkdownSemantics",
+        "MarkdownSemantics", "SwiftMDTypst",
         .product(name: "SwiftMathML", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
+        .product(name: "SwiftMathTypst", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
     ]),
     .executableTarget(name: "swift-markdown", dependencies: [
-        "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath",
+        "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "SwiftMDTypst",
     ]),
     .testTarget(name: "MarkdownEngineTests", dependencies: [
         "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "SwiftMD", "SwiftUIMDCore", "SwiftMDTestSupport", gfm,
         .product(name: "SwiftMathML", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
+        .product(name: "SwiftMathTypst", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
     ]),
 ]
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Reproduces the as-built evidence of Docs/AS-BUILT.md on one machine.
-# Set EPUBCHECK_JAR to an EPUBCheck 5.x jar to validate the EPUB output.
+# Set EPUBCHECK_JAR to an EPUBCheck 5.x jar to validate the EPUB output, and
+# TYPST_BIN to the Typst CLI matching SwiftMathTypst (0.15.1) to compile Typst.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -20,6 +21,8 @@ fi
 test ! -e "$out/strict"
 "$bin" build Examples/Pilot.md --out "$out/epub" --target epub,manifest
 if [[ -n "${EPUBCHECK_JAR:-}" ]]; then java -jar "$EPUBCHECK_JAR" "$out/epub/document.epub"; fi
+"$bin" build Examples/Pilot.md --out "$out/typst" --target typst
+if [[ -n "${TYPST_BIN:-}" ]]; then "$TYPST_BIN" compile "$out/typst/main.typ" "$out/typst/main.pdf"; fi
 "$bin" plan Examples/Pilot.md --visible 0..2 --prefetch 2
 
 (cd Clients/HeadlessClient && swift build && "$(swift build --show-bin-path)/HeadlessClient" ../../Examples/Pilot.md)

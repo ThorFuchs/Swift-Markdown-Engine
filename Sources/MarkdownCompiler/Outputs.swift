@@ -6,6 +6,7 @@ import SwiftMD
 import SwiftMDEPUB
 import SwiftMDHTML
 import SwiftMDText
+import SwiftMDTypst
 
 /// A file a build produces, relative to the publication directory.
 public struct OutputFile: Sendable, Hashable {
@@ -35,6 +36,8 @@ public enum OutputTarget: String, Sendable, Hashable, CaseIterable {
     /// An EPUB 3.3 publication with MathML and the Markdown source as a
     /// linked, non-reading resource.
     case epub
+    /// A Typst project: `main.typ` and named assets.
+    case typst
     /// Plain text.
     case text
     /// The semantic trace.
@@ -93,13 +96,20 @@ extension FrozenBuild {
         }
     }
 
+    /// Writer codes that mean content was lost or approximated. They block
+    /// strict publication.
+    static let lossCodes: Set<SemanticDiagnostic.Code> = [.mathApproximated, .mathConversionFailed]
+    static let lossFallbacks: Set<SemanticDiagnostic.Fallback> = [.mathAsSource, .diagramAsSource, .imageAsText]
+
     /// Writer diagnostics mapped from parser offsets to original offsets.
     func engineDiagnostics(_ diagnostics: [SemanticDiagnostic]) -> [EngineDiagnostic] {
         diagnostics.map { diagnostic in
-            EngineDiagnostic(
+            let loss = Self.lossCodes.contains(diagnostic.code)
+                || diagnostic.fallback.map { Self.lossFallbacks.contains($0) } ?? false
+            return EngineDiagnostic(
                 code: diagnostic.fallback.map { "\(diagnostic.code.rawValue):\($0.rawValue)" }
                     ?? diagnostic.code.rawValue,
-                severity: .warning, message: diagnostic.message,
+                severity: loss && policy == .strict ? .error : .warning, message: diagnostic.message,
                 span: diagnostic.byteRange.map {
                     snapshot.source.originalRange(ofParserRange: $0.lowerBound..<$0.upperBound)
                 })
@@ -132,6 +142,12 @@ extension FrozenBuild {
             return BuildOutput(
                 files: [OutputFile(path: "document.epub", data: Array(epub.value))],
                 diagnostics: base + engineDiagnostics(epub.diagnostics))
+        case .typst:
+            let writer = TypstWriter(math: typstMath)
+            let typst = try writer.write(snapshot.semantic, artifacts: store)
+            var files = [OutputFile(path: "main.typ", data: Array(typst.value.source.utf8))]
+            files += typst.value.files.map { OutputFile(path: $0.path, data: Array($0.data)) }
+            return BuildOutput(files: files, diagnostics: base + engineDiagnostics(typst.diagnostics))
         case .text:
             let text = try PlainTextWriter().write(snapshot.semantic)
             return BuildOutput(

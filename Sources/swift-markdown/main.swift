@@ -5,10 +5,11 @@ import MarkdownCompiler
 import MarkdownEngineMath
 import MarkdownSemantics
 import MarkdownSession
+import SwiftMDTypst
 
 let usage = """
     usage: swift-markdown trace <file>
-           swift-markdown build <file> --out <dir> [--target html,text,trace,manifest] [--strict]
+           swift-markdown build <file> --out <dir> [--target html,epub,typst,text,trace,manifest] [--strict]
                                 [--width <points>] [--no-math] [--max-renders <n>]
            swift-markdown plan <file> [--visible <first>..<end>] [--prefetch <n>] [--width <points>]
 
@@ -43,11 +44,13 @@ do {
 
 var providers: [any ArtifactProvider] = []
 var mathContext: (any MathContextProvider)?
+var typstMath: TypstWriter.MathRenderer?
 #if canImport(SwiftMathML)
 if !flag("--no-math") {
     let math = SwiftMathMLProvider()
     providers.append(math)
     mathContext = math
+    typstMath = SwiftMathTypstRenderer.renderer()
 }
 #endif
 let parameters = RenderParameters(width: option("--width").flatMap(Double.init))
@@ -71,7 +74,7 @@ case "build":
     }
     let request = CompilationRequest(
         source: source, parameters: parameters, providers: providers, mathContext: mathContext,
-        policy: flag("--strict") ? .strict : .preview,
+        typstMath: typstMath, policy: flag("--strict") ? .strict : .preview,
         budget: ResourceBudget(maximumRenders: option("--max-renders").flatMap(Int.init)),
         metadata: ["input": URL(fileURLWithPath: path).lastPathComponent])
     do {

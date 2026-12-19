@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import MarkdownSemantics
 import SwiftGFM
+import SwiftMDTypst
 
 /// Whether a build may publish with missing or degraded artifacts.
 public enum PublicationPolicy: String, Sendable, Hashable {
@@ -81,6 +82,10 @@ public struct CompilationRequest: Sendable {
     public var mathContext: (any MathContextProvider)?
     /// Preferred artifact formats, most preferred first.
     public var preferredFormats: [String]
+    /// Native Typst math, for example Swift Math Engine's TypstEngine via
+    /// MarkdownEngineMath. Without it formulas are written as Typst raw TeX
+    /// with a diagnostic.
+    public var typstMath: TypstWriter.MathRenderer?
     /// Publication policy.
     public var policy: PublicationPolicy
     /// Work bounds.
@@ -92,7 +97,7 @@ public struct CompilationRequest: Sendable {
     public init(
         source: SourceText, profile: MarkdownParseProfile = .viewMarkdownV1, options: SemanticOptions = .standard,
         parameters: RenderParameters = RenderParameters(), providers: [any ArtifactProvider] = [],
-        mathContext: (any MathContextProvider)? = nil,
+        mathContext: (any MathContextProvider)? = nil, typstMath: TypstWriter.MathRenderer? = nil,
         preferredFormats: [String] = ["application/mathml+xml", "image/svg+xml", "image/png"],
         policy: PublicationPolicy = .preview, budget: ResourceBudget = .unlimited, metadata: [String: String] = [:]
     ) {
@@ -103,6 +108,7 @@ public struct CompilationRequest: Sendable {
         self.providers = providers
         self.mathContext = mathContext
         self.preferredFormats = preferredFormats
+        self.typstMath = typstMath
         self.policy = policy
         self.budget = budget
         self.metadata = metadata
@@ -128,6 +134,8 @@ public struct FrozenBuild: Sendable {
     public let mathContextProvider: ProviderIdentity?
     /// Recorded metadata.
     public let metadata: [String: String]
+    /// Native Typst math renderer, frozen with the build.
+    public let typstMath: TypstWriter.MathRenderer?
     /// Counter values when the build was frozen.
     public let counters: [EngineCounters.Event: Int]
 
@@ -237,6 +245,6 @@ public enum Compiler {
         return FrozenBuild(
             snapshot: snapshot, plan: plan, results: results, policy: request.policy, parameters: request.parameters,
             providers: request.providers.map(\.identity), mathContextProvider: request.mathContext?.identity,
-            metadata: request.metadata, counters: counters.snapshot)
+            metadata: request.metadata, typstMath: request.typstMath, counters: counters.snapshot)
     }
 }
