@@ -1,6 +1,6 @@
 # Blockeditor auf MarkdownSession
 
-Designnotiz · 19.12.2026 · Status: Entwurf, Code folgt nach dem Merge von PR 1
+Designnotiz · 19.12.2026 · Status: angenommen. PR 1 und SwiftUI-MD PR 60 sind auf `main` (`5726f3a`, `25417d9`).
 
 Diese Notiz beschreibt, wie der Blockeditor aus SwiftUI-MD auf die interaktive Session dieser Engine abgebildet wird. Sie ändert keine Entscheidung aus [ADR 0001](Architecture.md), sondern legt die Schnittstelle zwischen Editor und Session fest und benennt die Lücken, die vor der Umstellung geschlossen werden müssen.
 
@@ -96,12 +96,12 @@ PR 60 zeigt inaktive Blöcke als Quelle. Für den gerenderten Modus liefert `blo
 2. **Reihenfolge im Delta.** `BlockDelta` kennt `inserted`, `removed`, `changed` und `unchanged`, aber keine Bewegung. Der Editor muss die neue Reihenfolge sonst aus `snapshot.blocks` rekonstruieren. Vorschlag: `moved: [BlockID]` und die neue Ordnung `order: [BlockID]` im Delta.
 3. **Überschriftenebene im Deskriptor.** `SectionOutline` braucht die Ebene jeder Überschrift. `BlockDescriptor` hat nur `kind == .heading`. Vorschlag: `headingLevel: Int?` im Deskriptor oder eine `SectionOutline` in `MarkdownSemantics`, damit Zoom und Leser denselben Abschnittsbegriff nutzen.
 4. **Vollständiger Parse je Revision.** Die Session parst bei jedem Edit die ganze Quelle (AS-BUILT, Grenze 4). PR 60 misst im 2-MB-Buch mit 4.650 Blöcken 22 bis 36 ms für das fensterweise Neuvorbereiten. Für die Session ist dieser Wert noch nicht gemessen. Vorschlag: denselben Skalentest gegen `apply` fahren, danach die Fenstervorbereitung aus `MarkdownSourceEdit.swift` als Parse-Schritt der Session übernehmen, mit Vergleich zum frischen Parse.
-5. **Vorbereitung je Block.** Die native Ansicht braucht `PreparedBlock`s. Heute bereitet `MarkdownPreparer.prepare(parsed:)` das ganze Dokument aus dem Session-Parse vor. Nötig ist eine Vorbereitung nur der Blöcke aus `inserted` und `changed`.
+5. **Vorbereitung je Block.** Geschlossen mit `25417d9`: `MarkdownSession.nativePreparation()` bereitet aus dem Session-Parse vor und übernimmt jeden Block, dessen `BlockID` und `BlockContentKey` gleich bleiben. Die Übernahme hängt an der ID. Solange Lücke 1 offen ist, wird ein verschobener Block deshalb neu vorbereitet statt übernommen.
 6. **Knotenbudget.** PR 60 meldet, dass ein dichtes 2-MB-Dokument `maximumNodes` (100.000) überschreitet. Die Session braucht ein eigenes, gemeldetes Budget statt eines stillen Abbruchs.
 7. **Koordinaten des Entwurfs.** Der Editor rechnet in UTF-8-Offsets eines `String`. Wenn der Host die Datei mit BOM oder CRLF anders dekodiert, weichen sie von Originalbytes ab. Der Adapter nimmt Bereiche deshalb nur aus `BlockDescriptor.span` und ersetzt immer ganze Blöcke.
 8. **Undo-Granularität.** ADR-001 legt Undo beim Host fest. Damit ein Undo die IDs zurückbringt, muss der Host den strukturellen Edit invertieren (Lücke 1a) und nicht nur Bytes zurückschreiben. Sonst greift nur der Digest-Abgleich (1b).
 
-## Umsetzung nach dem Merge von PR 1
+## Umsetzung
 
 1. Tests in `MarkdownSessionTests` für Lücke 1 und 2 (rot), dann `reconcile` mit Digest-Abgleich und `moved`/`order` im Delta.
 2. `StructuralEdit` mit der Byte-Logik aus `BlockSourceEdits`, Tests für Tausch, Abschnitt, Duplizieren, Undo.
@@ -109,4 +109,4 @@ PR 60 zeigt inaktive Blöcke als Quelle. Für den gerenderten Modus liefert `blo
 4. Skalentest der Session mit dem 2-MB-Buch aus PR 60, danach Entscheidung über den inkrementellen Parse.
 5. Adapter: `MarkdownBlockEditorModel` über eine Session statt über `MarkdownDocumentModel` und `MarkdownPreparer`, zuerst hinter einem eigenen Initialisierer, damit der bisherige Weg baubar bleibt.
 
-Quellrepos, App-Pins und Releases bleiben unverändert. PR 60 in SwiftUI-MD wird nicht angefasst. Seine Operationen werden in diesem Repository erst übernommen, wenn er gemergt ist oder die Migration qualifiziert ist.
+Quellrepos, App-Pins und Releases bleiben unverändert. Der Editor-Core liegt seit `5726f3a` in diesem Repository; Änderungen daran passieren hier, nicht in SwiftUI-MD.
