@@ -1,0 +1,43 @@
+{
+  "profile": "viewMarkdownV1",
+  "offsets": "UTF-8 bytes, zero-based, end exclusive, original LF source including delimiters",
+  "sha256": "fa331cbc4d4d2aae14678296bf3e4a4772dd7f1ffb472b5af77f0b82247466fd",
+  "splitBeforeBytes": [
+    3,
+    77,
+    146,
+    319
+  ],
+  "inlineMath": [
+    [
+      21,
+      26
+    ],
+    [
+      38,
+      43
+    ]
+  ],
+  "displayMath": [
+    [
+      76,
+      93
+    ]
+  ],
+  "literalInCode": [
+    246,
+    251
+  ],
+  "diagrams": [
+    "mermaid",
+    "plantuml"
+  ],
+  "edit": {
+    "range": [
+      38,
+      43
+    ],
+    "replacement": "$x^3$",
+    "resultSHA256": "3170eb12d6d49351f0e9e7c5d74ab82fe995f7162f30aa16609820229536af1e"
+  }
+}
