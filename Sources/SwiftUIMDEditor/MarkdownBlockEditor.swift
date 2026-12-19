@@ -364,7 +364,9 @@ struct MarkdownBlockPaletteView: View {
 
 extension View {
     /// Click: edit the block's source. Shift-click: extend the range to it.
+    /// On iOS, a tap edits; ranges come from the keyboard.
     func blockClicks(_ model: MarkdownBlockEditorModel, _ id: MarkdownBlockID) -> some View {
+        #if os(macOS)
         contentShape(Rectangle())
             .gesture(ExclusiveGesture(TapGesture().modifiers(.shift), TapGesture()).onEnded { value in
                 switch value {
@@ -372,6 +374,10 @@ extension View {
                 case .second: model.perform(.activate(id, .start))
                 }
             })
+        #else
+        contentShape(Rectangle())
+            .onTapGesture { model.perform(.activate(id, .start)) }
+        #endif
     }
 
     /// Focus and range in the mode colours, with the mode's name on the
