@@ -1,0 +1,15 @@
+Swift Markdown Engine
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository merges the history of two packages by the same copyright
+holder, both Apache-2.0:
+
+  Swift-MD   60b6ad0504f86d3de5b660238cdaf683f9bf9fa7
+             Sources/SwiftMD*, Tests/SwiftMD*, Documentation/, ThirdPartyLicenses/
+  SwiftUI-MD 709102a298c91113e6686c49b561762ae74e0011
+             Sources/SwiftUIMD*, Tests/SwiftUIMD*, Docs/SwiftUI-MD/
+
+Third-party notices of Swift-MD are kept in ThirdPartyLicenses/. The
+ViewMarkdown donor copies under SwiftUI-MD's Qualification/ directory, its
+nested Adapters/ packages, qualification scripts and workflows were not
+imported; they remain in SwiftUI-MD.

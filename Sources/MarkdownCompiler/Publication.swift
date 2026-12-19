@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: Apache-2.0
+import Foundation
+import MarkdownSemantics
+
+/// Why nothing was published.
+public enum PublicationError: Error, Sendable, CustomStringConvertible {
+    /// Strict publication found missing or degraded results.
+    case incomplete([EngineDiagnostic])
+    /// A path would leave the publication directory.
+    case invalidPath(String)
+    /// The file system refused the operation.
+    case fileSystem(String)
+
+    public var description: String {
+        switch self {
+        case .incomplete(let problems):
+            "Strict publication refused, \(problems.count) problem(s):\n"
+                + problems.map { "  \($0)" }.joined(separator: "\n")
+        case .invalidPath(let path): "Invalid output path \(path)."
+        case .fileSystem(let detail): "File system error: \(detail)"
+        }
+    }
+}
+
+/// Publishes outputs atomically: everything is written to a sibling staging
+/// directory and moved into place in one rename. A strict build with any
+/// missing, failed, degraded or ambiguously bound artifact publishes nothing.
+public enum Publisher {
+    /// Writes the targets of a build into `directory`.
+    ///
+    /// - Returns: Every diagnostic of the published outputs.
+    /// - Throws: ``PublicationError``; then `directory` is unchanged.
+    @discardableResult
+    public static func publish(_ build: FrozenBuild, targets: [OutputTarget], to directory: URL) throws
+        -> [EngineDiagnostic]
+    {
+        var files: [OutputFile] = []
+        var diagnostics: [EngineDiagnostic] = []
+        for target in targets {
+            let output: BuildOutput
+            do {
+                output = try build.write(target)
+            } catch {
+                throw PublicationError.fileSystem("writer \(target.rawValue) failed: \(error)")
+            }
+            files += output.files
+            for diagnostic in output.diagnostics where !diagnostics.contains(diagnostic) {
+                diagnostics.append(diagnostic)
+            }
+        }
+        if build.policy == .strict {
+            let blocking = diagnostics.filter { $0.severity == .error }
+            if !blocking.isEmpty { throw PublicationError.incomplete(blocking) }
+        }
+        try commit(files, to: directory)
+        return diagnostics
+    }
+
+    /// Writes files to a staging directory and renames it into place.
+    public static func commit(_ files: [OutputFile], to directory: URL) throws {
+        let manager = FileManager.default
+        let parent = directory.deletingLastPathComponent()
+        let staging = parent.appendingPathComponent(".\(directory.lastPathComponent).staging-\(UUID().uuidString)")
+        do {
+            try manager.createDirectory(at: parent, withIntermediateDirectories: true)
+            try manager.createDirectory(at: staging, withIntermediateDirectories: false)
+            for file in files {
+                let components = file.path.split(separator: "/")
+                guard !file.path.hasPrefix("/"), !components.contains(".."), !components.isEmpty else {
+                    throw PublicationError.invalidPath(file.path)
+                }
+                let url = staging.appendingPathComponent(file.path)
+                try manager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(file.data).write(to: url)
+            }
+            if manager.fileExists(atPath: directory.path) {
+                let retired = parent.appendingPathComponent(
+                    ".\(directory.lastPathComponent).retired-\(UUID().uuidString)")
+                try manager.moveItem(at: directory, to: retired)
+                do {
+                    try manager.moveItem(at: staging, to: directory)
+                } catch {
+                    try? manager.moveItem(at: retired, to: directory)
+                    throw error
+                }
+                try? manager.removeItem(at: retired)
+            } else {
+                try manager.moveItem(at: staging, to: directory)
+            }
+        } catch let error as PublicationError {
+            try? manager.removeItem(at: staging)
+            throw error
+        } catch {
+            try? manager.removeItem(at: staging)
+            throw PublicationError.fileSystem(String(describing: error))
+        }
+    }
+}

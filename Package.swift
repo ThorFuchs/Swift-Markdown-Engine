@@ -1,0 +1,172 @@
+// swift-tools-version: 6.4
+// SPDX-License-Identifier: Apache-2.0
+import PackageDescription
+
+// Swift Markdown Engine: one package for the headless compiler (Swift-MD
+// writers) and the native presentation layer (SwiftUI-MD), see
+// Docs/Architecture.md (ADR 0001).
+//
+// Module names, writer imports, conditional Apple platforms and the optional
+// traits of both source packages are kept unchanged. The headless graph
+// (SwiftMD*, MarkdownEngine*) never depends on SwiftUI; the Apple-only
+// SwiftUI targets are declared only when the manifest is evaluated on macOS,
+// exactly as SwiftUI-MD did.
+
+var products: [Product] = [
+    // Swift-MD 60b6ad0: semantic model and writers.
+    .library(name: "SwiftMD", targets: ["SwiftMD"]),
+    .library(name: "SwiftMDHTML", targets: ["SwiftMDHTML"]),
+    .library(name: "SwiftMDTypst", targets: ["SwiftMDTypst"]),
+    .library(name: "SwiftMDEPUB", targets: ["SwiftMDEPUB"]),
+    .library(name: "SwiftMDODT", targets: ["SwiftMDODT"]),
+    .library(name: "SwiftMDDOCX", targets: ["SwiftMDDOCX"]),
+    .library(name: "SwiftMDText", targets: ["SwiftMDText"]),
+    .library(name: "SwiftMDExport", targets: ["SwiftMDExport"]),
+    // SwiftUI-MD 709102a: portable preparation.
+    .library(name: "SwiftUIMDCore", targets: ["SwiftUIMDCore"]),
+    .library(name: "SwiftUIMDHighlight", targets: ["SwiftUIMDHighlight"]),
+    .library(name: "SwiftUIMDDocumentStyles", targets: ["SwiftUIMDDocumentStyles"]),
+    // SwiftUI-MD PR 60: portable block editor state: modes, focus, range, keys, commits.
+    .library(name: "SwiftUIMDEditorCore", targets: ["SwiftUIMDEditorCore"]),
+    // Engine (ADR 0001): one semantic snapshot, two execution paths.
+    .library(name: "MarkdownSemantics", targets: ["MarkdownSemantics"]),
+    .library(name: "MarkdownCompiler", targets: ["MarkdownCompiler"]),
+    .library(name: "MarkdownSession", targets: ["MarkdownSession"]),
+    .library(name: "MarkdownEngineMath", targets: ["MarkdownEngineMath"]),
+    .library(name: "MarkdownEngineDiagrams", targets: ["MarkdownEngineDiagrams"]),
+    .executable(name: "swift-markdown", targets: ["swift-markdown"]),
+]
+
+var dependencies: [Package.Dependency] = [
+    .package(url: "https://github.com/ThorFuchs/Swift-GFM.git", from: "1.3.0"),
+    .package(url: "https://github.com/ThorFuchs/Swift-Highlight.git", from: "1.1.0"),
+    .package(url: "https://github.com/ThorFuchs/Swift-DocStudio.git", .upToNextMinor(from: "0.8.0")),
+    // Trait `Math`: SwiftUIMDMath on Apple platforms, MarkdownEngineMath everywhere.
+    .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", .upToNextMinor(from: "1.0.1")),
+    // Trait `Diagrams`: SwiftUIMDDiagrams on Apple platforms, MarkdownEngineDiagrams everywhere.
+    // Replaces Swift-Diagrams 0.3, whose products the Diagram Engine keeps, so `Diagrams` exists once.
+    // Pinned to the reviewed Diagram Engine candidate until it is released.
+    .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", revision: "17cb8193712e9f28817de9b8fb0d2fb818e1295c"),
+]
+
+let gfm = Target.Dependency.product(name: "SwiftGFM", package: "Swift-GFM")
+
+var targets: [Target] = [
+    // MARK: Swift-MD
+    .target(name: "SwiftMD", dependencies: [gfm]),
+    .target(name: "SwiftMDHTML", dependencies: ["SwiftMD", gfm]),
+    .target(name: "SwiftMDTypst", dependencies: ["SwiftMD", gfm]),
+    .target(name: "SwiftMDEPUB", dependencies: ["SwiftMD", "SwiftMDHTML"]),
+    .target(name: "SwiftMDODT", dependencies: ["SwiftMD", gfm]),
+    .target(name: "SwiftMDDOCX", dependencies: ["SwiftMD", gfm]),
+    .target(name: "SwiftMDText", dependencies: ["SwiftMD", gfm]),
+    .target(name: "SwiftMDExport", dependencies: ["SwiftMD", "SwiftMDHTML"]),
+    .target(name: "SwiftMDTestSupport", dependencies: ["SwiftMD"], path: "Tests/SwiftMDTestSupport"),
+    .testTarget(name: "SwiftMDTests", dependencies: ["SwiftMD", gfm]),
+    .testTarget(name: "SwiftMDHTMLTests", dependencies: ["SwiftMDHTML", "SwiftMD", "SwiftMDTestSupport"]),
+    .testTarget(name: "SwiftMDTypstTests", dependencies: ["SwiftMDTypst", "SwiftMD", "SwiftMDTestSupport"]),
+    .testTarget(name: "SwiftMDEPUBTests", dependencies: ["SwiftMDEPUB", "SwiftMD", "SwiftMDTestSupport"]),
+    .testTarget(name: "SwiftMDODTTests", dependencies: ["SwiftMDODT", "SwiftMD", "SwiftMDTestSupport"]),
+    .testTarget(name: "SwiftMDDOCXTests", dependencies: ["SwiftMDDOCX", "SwiftMD", "SwiftMDTestSupport"]),
+    .testTarget(name: "SwiftMDTextTests", dependencies: ["SwiftMDText", "SwiftMD", "SwiftMDTestSupport"]),
+    .testTarget(
+        name: "SwiftMDExportTests", dependencies: ["SwiftMDExport", "SwiftMDHTML", "SwiftMD", "SwiftMDTestSupport"]),
+
+    // MARK: SwiftUI-MD, portable
+    .target(name: "SwiftUIMDCore", dependencies: [gfm]),
+    .testTarget(name: "SwiftUIMDCoreTests", dependencies: ["SwiftUIMDCore", gfm]),
+    .target(name: "SwiftUIMDEditorCore", dependencies: ["SwiftUIMDCore"]),
+    .testTarget(name: "SwiftUIMDEditorCoreTests", dependencies: ["SwiftUIMDEditorCore", "SwiftUIMDCore"]),
+    .target(name: "SwiftUIMDHighlight", dependencies: [
+        "SwiftUIMDCore",
+        .product(name: "SwiftHighlight", package: "Swift-Highlight", condition: .when(traits: ["Highlighting"])),
+    ]),
+    .target(name: "SwiftUIMDDocumentStyles", dependencies: [
+        "SwiftUIMDCore",
+        .product(name: "DocumentStyles", package: "Swift-DocStudio"),
+    ]),
+    .testTarget(name: "SwiftUIMDDocumentStylesTests", dependencies: [
+        "SwiftUIMDDocumentStyles", "SwiftUIMDCore",
+        .product(name: "DocumentStyles", package: "Swift-DocStudio"),
+    ]),
+
+    // MARK: Engine
+    // Portable semantic core: source bytes, one parse, ordered occurrences,
+    // block identities, artifact plans and provider contracts. No IO, no UI.
+    .target(name: "MarkdownSemantics", dependencies: ["SwiftMD", gfm]),
+    // Frozen builds, writers and atomic publication for the CLI and API.
+    .target(name: "MarkdownCompiler", dependencies: [
+        "MarkdownSemantics", "SwiftMD", "SwiftMDHTML", "SwiftMDText", "SwiftMDEPUB", "SwiftMDTypst", "SwiftMDDOCX",
+    ]),
+    // Interactive path: streaming, revisions, edits, lazy block plans.
+    .target(name: "MarkdownSession", dependencies: ["MarkdownSemantics", "SwiftUIMDCore"]),
+    // Real math provider: Swift Math Engine's portable MathML engine.
+    .target(name: "MarkdownEngineMath", dependencies: [
+        "MarkdownSemantics", "SwiftMDTypst",
+        .product(name: "SwiftMathML", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
+        .product(name: "SwiftMathTypst", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
+    ]),
+    // Real diagram provider: an injected Diagram Engine runtime; reports missing backends.
+    .target(name: "MarkdownEngineDiagrams", dependencies: [
+        "MarkdownSemantics",
+        .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
+        .product(name: "DiagramRuntime", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
+    ]),
+    .executableTarget(name: "swift-markdown", dependencies: [
+        "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "MarkdownEngineDiagrams",
+        "SwiftMDTypst",
+        .product(name: "DiagramEngines", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
+    ]),
+    .testTarget(name: "MarkdownEngineTests", dependencies: [
+        "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "MarkdownEngineDiagrams",
+        "SwiftMD", "SwiftUIMDCore", "SwiftMDTestSupport", gfm,
+        .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
+        .product(name: "DiagramRuntime", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
+        .product(name: "SwiftMathML", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
+        .product(name: "SwiftMathTypst", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
+    ]),
+]
+
+// SwiftPM resolves the manifest on the host. Apple SDK consumers use the
+// native products; Linux builds and tests the portable graph.
+#if os(macOS)
+products += [
+    .library(name: "SwiftUIMD", targets: ["SwiftUIMD"]),
+    .library(name: "SwiftUIMDDiagrams", targets: ["SwiftUIMDDiagrams"]),
+    .library(name: "SwiftUIMDMath", targets: ["SwiftUIMDMath"]),
+    .executable(name: "SwiftUIMDSpecimen", targets: ["SwiftUIMDSpecimen"]),
+    .library(name: "SwiftUIMDEditor", targets: ["SwiftUIMDEditor"]),
+]
+targets += [
+    .target(name: "SwiftUIMD", dependencies: ["SwiftUIMDCore", gfm]),
+    .target(name: "SwiftUIMDDiagrams", dependencies: [
+        "SwiftUIMD", "SwiftUIMDCore",
+        .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
+        .product(name: "DiagramEngines", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
+    ]),
+    .target(name: "SwiftUIMDMath", dependencies: [
+        "SwiftUIMD", "SwiftUIMDCore",
+        .product(name: "SwiftMathNative", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
+    ]),
+    .executableTarget(name: "SwiftUIMDSpecimen", dependencies: ["SwiftUIMD", "SwiftUIMDCore"]),
+    .target(name: "SwiftUIMDEditor", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDEditorCore"]),
+    .testTarget(name: "SwiftUIMDTests", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDEditor"]),
+]
+#endif
+
+let package = Package(
+    name: "Swift-Markdown-Engine",
+    platforms: [.macOS(.v15), .iOS(.v18), .visionOS(.v2)],
+    products: products,
+    traits: [
+        .default(enabledTraits: ["Diagrams", "Math", "Highlighting"]),
+        .trait(
+            name: "Diagrams",
+            description: "Diagram artwork from Swift-Diagram-Engine (Mermaid, Vega-Lite, ECharts, AntV G2, Graphviz, PlantUML): SwiftUIMDDiagrams and MarkdownEngineDiagrams."),
+        .trait(name: "Math", description: "SwiftUIMDMath: native math artwork with Swift Math Engine."),
+        .trait(name: "Highlighting", description: "SwiftUIMDHighlight: code highlighting with Swift-Highlight."),
+    ],
+    dependencies: dependencies,
+    targets: targets,
+    swiftLanguageModes: [.v6]
+)
