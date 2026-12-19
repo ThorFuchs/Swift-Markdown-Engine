@@ -26,12 +26,20 @@ var products: [Product] = [
     .library(name: "SwiftUIMDCore", targets: ["SwiftUIMDCore"]),
     .library(name: "SwiftUIMDHighlight", targets: ["SwiftUIMDHighlight"]),
     .library(name: "SwiftUIMDDocumentStyles", targets: ["SwiftUIMDDocumentStyles"]),
+    // Engine (ADR 0001): one semantic snapshot, two execution paths.
+    .library(name: "MarkdownSemantics", targets: ["MarkdownSemantics"]),
+    .library(name: "MarkdownCompiler", targets: ["MarkdownCompiler"]),
+    .library(name: "MarkdownSession", targets: ["MarkdownSession"]),
+    .library(name: "MarkdownEngineMath", targets: ["MarkdownEngineMath"]),
+    .executable(name: "swift-markdown", targets: ["swift-markdown"]),
 ]
 
 var dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/ThorFuchs/Swift-GFM.git", from: "1.3.0"),
     .package(url: "https://github.com/ThorFuchs/Swift-Highlight.git", from: "1.1.0"),
     .package(url: "https://github.com/ThorFuchs/Swift-DocStudio.git", .upToNextMinor(from: "0.8.0")),
+    // Trait `Math`: SwiftUIMDMath on Apple platforms, MarkdownEngineMath everywhere.
+    .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", .upToNextMinor(from: "1.0.1")),
 ]
 
 let gfm = Target.Dependency.product(name: "SwiftGFM", package: "Swift-GFM")
@@ -72,6 +80,28 @@ var targets: [Target] = [
         "SwiftUIMDDocumentStyles", "SwiftUIMDCore",
         .product(name: "DocumentStyles", package: "Swift-DocStudio"),
     ]),
+
+    // MARK: Engine
+    // Portable semantic core: source bytes, one parse, ordered occurrences,
+    // block identities, artifact plans and provider contracts. No IO, no UI.
+    .target(name: "MarkdownSemantics", dependencies: ["SwiftMD", gfm]),
+    // Frozen builds, writers and atomic publication for the CLI and API.
+    .target(name: "MarkdownCompiler", dependencies: [
+        "MarkdownSemantics", "SwiftMD", "SwiftMDHTML", "SwiftMDText",
+    ]),
+    // Interactive path: streaming, revisions, edits, lazy block plans.
+    .target(name: "MarkdownSession", dependencies: ["MarkdownSemantics"]),
+    // Real math provider: Swift Math Engine's portable MathML engine.
+    .target(name: "MarkdownEngineMath", dependencies: [
+        "MarkdownSemantics",
+        .product(name: "SwiftMathML", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
+    ]),
+    .executableTarget(name: "swift-markdown", dependencies: [
+        "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath",
+    ]),
+    .testTarget(name: "MarkdownEngineTests", dependencies: [
+        "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "SwiftMD", gfm,
+    ]),
 ]
 
 // SwiftPM resolves the manifest on the host. Apple SDK consumers use the
@@ -86,7 +116,7 @@ products += [
 ]
 dependencies += [
     .package(url: "https://github.com/ThorFuchs/Swift-Diagrams.git", .upToNextMinor(from: "0.3.0")),
-    .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", .upToNextMinor(from: "1.0.1")),
+
 ]
 targets += [
     .target(name: "SwiftUIMD", dependencies: ["SwiftUIMDCore", gfm]),
