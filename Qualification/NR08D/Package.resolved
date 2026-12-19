@@ -1,5 +1,15 @@
 {
+  "originHash" : "8541d21cb763c63ee62c4ad6f8f9c088eaf3aac4d87f6a4c1c2a37866f8a886a",
   "pins" : [
+    {
+      "identity" : "swift-docstudio",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ThorFuchs/Swift-DocStudio.git",
+      "state" : {
+        "revision" : "87f76268db1ffcf702aaec371e9e7d5263803baf",
+        "version" : "0.8.0"
+      }
+    },
     {
       "identity" : "swift-gfm",
       "kind" : "remoteSourceControl",
@@ -32,10 +42,10 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-Mermaid.git",
       "state" : {
-        "revision" : "7b5d315c8c3232808f190e85b31b1513508cbe9a",
-        "version" : "0.1.5"
+        "revision" : "475e5ccf4c6f04a591cf424a55cd531a818be196",
+        "version" : "0.4.1"
       }
     }
   ],
-  "version" : 2
+  "version" : 3
 }

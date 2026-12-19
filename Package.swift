@@ -18,12 +18,16 @@ import PackageDescription
 var products: [Product] = [
     .library(name: "SwiftUIMDCore", targets: ["SwiftUIMDCore"]),
     .library(name: "SwiftUIMDHighlight", targets: ["SwiftUIMDHighlight"]),
+    .library(name: "SwiftUIMDDocumentStyles", targets: ["SwiftUIMDDocumentStyles"]),
     // Portable block editor state: modes, focus, range, keys, commits.
     .library(name: "SwiftUIMDEditorCore", targets: ["SwiftUIMDEditorCore"]),
 ]
 var dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/ThorFuchs/Swift-GFM.git", from: "1.3.0"),
     .package(url: "https://github.com/ThorFuchs/Swift-Highlight.git", from: "1.1.0"),
+    // DS01 (owner decision 2026-12-18): DocumentStyles is the one semantic
+    // stylesheet of every view. Pre-1.0: minor-compatible range (NR01).
+    .package(url: "https://github.com/ThorFuchs/Swift-DocStudio.git", .upToNextMinor(from: "0.8.0")),
 ]
 var targets: [Target] = [
     .target(
@@ -40,6 +44,16 @@ var targets: [Target] = [
     .target(name: "SwiftUIMDHighlight", dependencies: [
         "SwiftUIMDCore",
         .product(name: "SwiftHighlight", package: "Swift-Highlight", condition: .when(traits: ["Highlighting"])),
+    ]),
+    // Portable: a DocumentStyles theme as the native semantic style snapshot
+    // and the style inputs of rich-content artwork.
+    .target(name: "SwiftUIMDDocumentStyles", dependencies: [
+        "SwiftUIMDCore",
+        .product(name: "DocumentStyles", package: "Swift-DocStudio"),
+    ]),
+    .testTarget(name: "SwiftUIMDDocumentStylesTests", dependencies: [
+        "SwiftUIMDDocumentStyles", "SwiftUIMDCore",
+        .product(name: "DocumentStyles", package: "Swift-DocStudio"),
     ]),
 ]
 
@@ -58,9 +72,8 @@ products += [
 dependencies += [
     // Pre-1.0 producers: minor-compatible ranges (NR01).
     .package(url: "https://github.com/ThorFuchs/Swift-Diagrams.git", .upToNextMinor(from: "0.3.0")),
-    // Swift Math Engine replaced its 0.1 line with 1.0; until 1.0.0 ships,
-    // its release candidate is the only published release (NR01 exception).
-    .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", .upToNextMinor(from: "1.0.0-rc.1")),
+    // Swift Math Engine 1.0.1: stable API (one failure type, FormulaFailure).
+    .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", .upToNextMinor(from: "1.0.1")),
 ]
 targets += [
     .target(name: "SwiftUIMD", dependencies: ["SwiftUIMDCore", .product(name: "SwiftGFM", package: "Swift-GFM")]),

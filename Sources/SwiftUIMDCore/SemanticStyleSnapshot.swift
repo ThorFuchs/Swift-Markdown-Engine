@@ -203,6 +203,13 @@ private extension SemanticStyleSnapshot {
                 guard style == .init(role: role) else { throw SemanticStyleAdmissionError.invalidRole(role) }
                 continue
             }
+            if let family = style.fontFamily {
+                guard style.font != nil, !family.isEmpty, family.count <= 100,
+                      !family.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }),
+                      !family.contains("\""), !family.contains("\\") else {
+                    throw SemanticStyleAdmissionError.invalidValue(role, .font)
+                }
+            }
             if let color = style.foreground, !valid(color) {
                 throw SemanticStyleAdmissionError.invalidValue(role, .foreground)
             }
