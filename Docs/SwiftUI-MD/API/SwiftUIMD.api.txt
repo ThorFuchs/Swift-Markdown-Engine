@@ -1,0 +1,96 @@
+MarkdownArtworkEngineRegistration | struct MarkdownArtworkEngineRegistration
+MarkdownArtworkEngineRegistration.concurrencyLimit | let concurrencyLimit: Int
+MarkdownArtworkEngineRegistration.identity | let identity: String
+MarkdownArtworkEngineRegistration.init(identity:kinds:concurrencyLimit:make:) | init?(identity: String, kinds: Set<SpecialContentKind>, concurrencyLimit: Int = 1, make: @escaping @MainActor @Sendable () throws -> any NativeRichArtifactProvider)
+MarkdownArtworkEngineRegistration.kinds | let kinds: Set<SpecialContentKind>
+MarkdownBlockEdges | enum MarkdownBlockEdges
+MarkdownBlockEdges.documentFlow | case documentFlow
+MarkdownBlockEdges.hostOwned | case hostOwned
+MarkdownEngineCatalog | struct MarkdownEngineCatalog
+MarkdownEngineCatalog.==(_:_:) | static func == (lhs: `Self`, rhs: `Self`) -> Bool
+MarkdownEngineCatalog.adding(_:) | func adding(_ registration: MarkdownAnnotationEngineRegistration) throws(MarkdownEngineCatalogError) -> MarkdownEngineCatalog
+MarkdownEngineCatalog.adding(_:) | func adding(_ registration: MarkdownArtworkEngineRegistration) throws(MarkdownEngineCatalogError) -> MarkdownEngineCatalog
+MarkdownEngineCatalog.init() | init()
+MarkdownEngineCatalog.none | static let none: MarkdownEngineCatalog
+MarkdownEngineCatalogError | enum MarkdownEngineCatalogError
+MarkdownEngineCatalogError.annotationClaimedTwice | case annotationClaimedTwice
+MarkdownEngineCatalogError.duplicateIdentity(_:) | case duplicateIdentity(String)
+MarkdownEngineCatalogError.kindClaimedTwice(_:) | case kindClaimedTwice(SpecialContentKind)
+MarkdownLayoutMode | enum MarkdownLayoutMode
+MarkdownLayoutMode.eager | case eager
+MarkdownLayoutMode.lazy | case lazy
+MarkdownView | @MainActor struct MarkdownView
+MarkdownView.body | @MainActor var body: some View { get }
+MarkdownView.init(block:in:style:adjustments:codeHighlighting:links:navigator:artwork:mathPointSize:edges:fallbackSource:) | @MainActor init(block: PreparedBlock, in document: PreparedMarkdownDocument, style: SemanticStyleSnapshot? = nil, adjustments: SemanticStyleContract.ReaderThemeAdjustments = .init(), codeHighlighting: NativeCodeHighlightOptions? = nil, links: (any NativeLinkAuthority)? = nil, navigator: (any NativeDocumentNavigator)? = nil, artwork: (any NativeRichArtifactProvider)? = nil, mathPointSize: Double? = nil, edges: MarkdownBlockEdges = .hostOwned, fallbackSource: Substring? = nil)
+MarkdownView.init(document:style:adjustments:layout:codeHighlighting:links:navigator:artwork:mathPointSize:) | @MainActor init(document: PreparedMarkdownDocument, style: SemanticStyleSnapshot? = nil, adjustments: SemanticStyleContract.ReaderThemeAdjustments = .init(), layout: MarkdownLayoutMode = .eager, codeHighlighting: NativeCodeHighlightOptions? = nil, links: (any NativeLinkAuthority)? = nil, navigator: (any NativeDocumentNavigator)? = nil, artwork: (any NativeRichArtifactProvider)? = nil, mathPointSize: Double? = nil)
+MarkdownView.init(markdown:configuration:style:adjustments:layout:mathRecognition:codeHighlighting:links:navigator:) | @MainActor init(markdown: String, configuration: MarkdownConfiguration = .gfm, style: SemanticStyleSnapshot? = nil, adjustments: SemanticStyleContract.ReaderThemeAdjustments = .init(), layout: MarkdownLayoutMode = .eager, mathRecognition: MarkdownMathRecognition = .disabled, codeHighlighting: NativeCodeHighlightOptions? = nil, links: (any NativeLinkAuthority)? = nil, navigator: (any NativeDocumentNavigator)? = nil)
+MarkdownView.prewarm(_:style:colorScheme:adjustments:admission:) | @MainActor static func prewarm(_ document: PreparedMarkdownDocument, style: SemanticStyleSnapshot? = nil, colorScheme: ColorScheme, adjustments: SemanticStyleContract.ReaderThemeAdjustments = .init(), admission: SpecialContentAdmission = .standard) async
+NativeCodeHighlightOptions | struct NativeCodeHighlightOptions
+NativeCodeHighlightOptions.dark | let dark: NativeCodeTheme
+NativeCodeHighlightOptions.init(provider:light:dark:) | init(provider: any CodeHighlightProvider, light: NativeCodeTheme = .light, dark: NativeCodeTheme = .dark)
+NativeCodeHighlightOptions.light | let light: NativeCodeTheme
+NativeCodeHighlightOptions.provider | let provider: any CodeHighlightProvider
+NativeCodeScopeStyle | struct NativeCodeScopeStyle
+NativeCodeScopeStyle.bold | var bold: Bool
+NativeCodeScopeStyle.color | var color: Color?
+NativeCodeScopeStyle.init(color:bold:italic:) | init(color: Color? = nil, bold: Bool = false, italic: Bool = false)
+NativeCodeScopeStyle.italic | var italic: Bool
+NativeCodeTheme | struct NativeCodeTheme
+NativeCodeTheme.background | var background: Color
+NativeCodeTheme.dark | static var dark: `Self` { get }
+NativeCodeTheme.foreground | var foreground: Color
+NativeCodeTheme.init(foreground:background:scopes:) | init(foreground: Color, background: Color, scopes: [String : NativeCodeScopeStyle])
+NativeCodeTheme.init(palette:base:) | init(palette: CodeTokenPalette, base: NativeCodeTheme)
+NativeCodeTheme.light | static var light: `Self` { get }
+NativeCodeTheme.scopes | var scopes: [String : NativeCodeScopeStyle]
+NativeCodeTheme.style(for:) | func style(for scopes: [String]) -> NativeCodeScopeStyle?
+NativeDocumentNavigator | @MainActor protocol NativeDocumentNavigator : AnyObject
+NativeDocumentNavigator.reveal(_:) | @MainActor func reveal(_ request: NativeSemanticNavigationRequest)
+NativeImageAdmissionError | enum NativeImageAdmissionError
+NativeImageAdmissionError.decodedBudget | case decodedBudget
+NativeImageAdmissionError.encodedBudget | case encodedBudget
+NativeImageAdmissionError.invalidDimensions | case invalidDimensions
+NativeImageAdmissionError.invalidImage | case invalidImage
+NativeImageAdmissionError.unsupportedFormat | case unsupportedFormat
+NativeImageResources | @MainActor final class NativeImageResources
+NativeImageResources.init(source:images:) | @MainActor init?(source: String, images: [MarkdownImageResourceKey : NativeRasterImage])
+NativeLinkAuthority | @MainActor protocol NativeLinkAuthority : AnyObject
+NativeLinkAuthority.activate(_:) | @MainActor func activate(_ link: SemanticLinkOccurrence)
+NativeLinkAuthority.admits(_:) | @MainActor func admits(_ link: SemanticLinkOccurrence) -> Bool
+NativeRasterImage | struct NativeRasterImage
+NativeRasterImage.decodedBytes | let decodedBytes: Int
+NativeRasterImage.init(data:) | init(data: Data) throws
+NativeRasterImage.pixelSize | let pixelSize: MediaDisplaySize
+NativeRichArtifactProvider | @MainActor protocol NativeRichArtifactProvider : AnyObject
+NativeRichArtifactProvider.artworkIdentity | @MainActor var artworkIdentity: String? { get }
+NativeRichArtifactProvider.render(_:) | @MainActor func render(_ request: RichArtifactRequest) async throws -> NativeRichPDF
+NativeRichMarkdownView | @MainActor struct NativeRichMarkdownView
+NativeRichMarkdownView.body | @MainActor var body: some View { get }
+NativeRichMarkdownView.init(markdown:provider:configuration:style:adjustments:mathPointSize:layout:mathRecognition:codeHighlighting:links:navigator:) | @MainActor init(markdown: String, provider: any NativeRichArtifactProvider, configuration: MarkdownConfiguration = .gfm, style: SemanticStyleSnapshot? = nil, adjustments: SemanticStyleContract.ReaderThemeAdjustments = .init(), mathPointSize: Double = 18, layout: MarkdownLayoutMode = .eager, mathRecognition: MarkdownMathRecognition = .enabled, codeHighlighting: NativeCodeHighlightOptions? = nil, links: (any NativeLinkAuthority)? = nil, navigator: (any NativeDocumentNavigator)? = nil)
+NativeRichPDF | struct NativeRichPDF
+NativeRichPDF.baseline | let baseline: Double
+NativeRichPDF.height | let height: Double
+NativeRichPDF.init(request:pdf:width:height:baseline:) | init(request: RichArtifactRequest, pdf: Data, width: Double, height: Double, baseline: Double) throws
+NativeRichPDF.pdf | let pdf: Data
+NativeRichPDF.request | let request: RichArtifactRequest
+NativeRichPDF.width | let width: Double
+NativeSemanticAnchor | struct NativeSemanticAnchor
+NativeSemanticAnchor.blockID | let blockID: PreparedNodeID
+NativeSemanticAnchor.init(blockID:) | init(blockID: PreparedNodeID)
+NativeSemanticNavigationRequest | enum NativeSemanticNavigationRequest
+NativeSemanticNavigationRequest.anchor | var anchor: NativeSemanticAnchor { get }
+NativeSemanticNavigationRequest.endnote(number:anchor:) | case endnote(number: Int, anchor: NativeSemanticAnchor)
+NativeSemanticNavigationRequest.reference(number:ordinal:anchor:) | case reference(number: Int, ordinal: Int, anchor: NativeSemanticAnchor)
+RichArtifactError | enum RichArtifactError
+RichArtifactError.busy | case busy
+RichArtifactError.invalidArtwork | case invalidArtwork
+RichArtifactError.invalidInlineMetrics | case invalidInlineMetrics
+RichArtifactError.invalidRequest | case invalidRequest
+View.markdownArtworkProvider(_:) | @MainActor func markdownArtworkProvider(_ provider: (any NativeRichArtifactProvider)?) -> some View
+View.markdownCodeThemes(light:dark:) | @MainActor func markdownCodeThemes(light: NativeCodeTheme, dark: NativeCodeTheme) -> some View
+View.markdownEngineCatalog(_:) | @MainActor func markdownEngineCatalog(_ catalog: MarkdownEngineCatalog) -> some View
+View.markdownSpecialContentAdmission(_:) | @MainActor func markdownSpecialContentAdmission(_ admission: SpecialContentAdmission) -> some View
+View.nativeDiagramLayout(_:) | @MainActor func nativeDiagramLayout(_ layout: NativeDiagramLayout) -> some View
+View.nativeImageResources(_:) | @MainActor func nativeImageResources(_ resources: NativeImageResources?) -> some View
+View.onMarkdownBlockHeightChange(_:) | @MainActor func onMarkdownBlockHeightChange(_ action: @escaping @MainActor @Sendable (Double) -> Void) -> some View
+View.onMarkdownRefusal(_:) | @MainActor func onMarkdownRefusal(_ action: @escaping @MainActor @Sendable (PreparedNodeID?, String) -> Void) -> some View

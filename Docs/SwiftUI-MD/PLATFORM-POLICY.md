@@ -1,0 +1,27 @@
+# Toolchain and deployment policy
+
+Use Swift tools 6.4 or later and Swift language mode 6 for all five SwiftUI-MD manifests. The compiler requirement is independent of deployment minima; keep macOS 15 / iOS 18 unless real API requirements justify a reviewed change. Do not raise OS floors merely to align dependency declarations.
+
+## Admitted dependency baseline
+
+| Component | Tools | Declared Apple minima | Exact admission |
+| --- | --- | --- | --- |
+| Root (Core, Native and the trait-guarded `SwiftUIMDHighlight`, `SwiftUIMDMermaid`, `SwiftUIMDMath` products), the local Rich adapter, the test harnesses and qualification packages | 6.4 | macOS 15 / iOS 18 | All local manifests |
+| Swift-GFM | 6.4 | no explicit platform override | `>=1.3.0, <2.0.0` (0.2.0: exact UTF-8 block ranges); published 1.3.0 = `085a6b9b7c8a397d504fd6e99a709695f04f745d` (earlier: 1.2.0 `56b02dc0`, historical pin `0cbe61eb`) |
+| Swift-Highlight | 6.1 | macOS 15 / iOS 18 | 1.1.0 / `50b0dcf73cb8c27d0d402f52efa1e294cc3d50ee` |
+| Swift-KaTeX | 6.4 | macOS 14 / iOS 17 / visionOS 1 | 0.2.1 / `0a4b542ae56954bc0ab21c85fe3c3949428cf497` |
+| Swift-Mermaid | 6.4 | macOS 14 / iOS 17 / visionOS 1 | 0.1.5 / `7b5d315c8c3232808f190e85b31b1513508cbe9a` |
+| Swift-Math-Engine (root trait `Math`) | 6.4 | macOS 15 / iOS 18 | `>=0.1.0, <0.2.0`; published 0.1.0 = `32c179ba2bb1bc170a362066a35a6a4596feb94c` (historical pin `2af331d`) |
+
+Apart from Swift-Math-Engine, these external manifests introduce no additional SwiftPM dependencies; the engine requires `swift-crypto` from 5.2.0 (linked only on Linux, so not in the Apple adapter build), which the math adapter therefore resolves together with `swift-asn1`. 0.2.0: the root package itself resolves Swift-GFM, Swift-Highlight, Swift-Mermaid and Swift-Math-Engine (with `swift-crypto` and `swift-asn1`) on macOS, and Swift-GFM and Swift-Highlight on Linux; a consumer resolves only the dependencies of the traits it enables (`Highlighting`, `Diagrams`, `Math`, all on by default). Swift-KaTeX is not in the root graph (owner decision 2026-12-10); only the local `Adapters/SwiftUIMDRich` package admits it. An older tools minimum is compatible with a 6.4 compiler. Lower dependency OS floors are intentional and are not raised. Active manifests use compatible published ranges (NR01.1); CI retains the exact resolved release, tag and checkout. Swift-Math-Engine is a trait-guarded root dependency (`SwiftUIMDMath`, trait `Math`); `Adapters/SwiftUIMDMath` is its test harness. The root admits its 0.1.x releases (pre-1.0 minor-compatible range; NR10.4 ended the temporary revision exception). The engine declares macOS 15 / iOS 18, the same floors as the root; its adapter tests run on actual macOS 15 in the NR10.3 runtime matrix.
+
+The native renderer uses SwiftUI TextRenderer and custom TextAttribute (introduced with iOS 18 / macOS 15, see [WWDC24](https://developer.apple.com/videos/play/wwdc2024/10151/?time=743)). Core itself has no SwiftUI dependency; its independently lower Apple floor is not established, and SwiftPM applies the root platform declarations to its products. Linux remains portable Core and `SwiftUIMDHighlight` only. The visible renderer and the semantic IR stay WebKit-free; only `SwiftUIMDMermaid` (trait `Diagrams`) and the local Rich adapter use offscreen WebKit producers. Other Apple platforms are not admitted by this policy.
+
+## Qualification and custody
+
+- [Qualified integration main](https://github.com/ThorFuchs/SwiftUI-MD/actions/runs/46899134839) at `fa392d31e2026071d360df4f4cf931dc0dbf596a` passed both hosted Linux and macOS. The exact producer and dependency-closure verifier checks resolved identities, versions, revisions and clean checkout HEADs. Earlier historical verifiers remain unchanged.
+- CI requires Swift 6.4 or later, records the actual checkout and compiler, runs portable and native inventories, adapter and integrated provider tests, specimen builds and retains artifacts.
+- The current macOS CI lane must additionally build the integrated library for generic iOS Simulator, without overriding its deployment target. Reuse the NR08D compiler-target verifier to check exact iOS 18 module floors, the lower provider floors, and Swift-GFM compatibility. Verify the actual Xcode dependency checkout revisions against the existing admitted graph.
+- This SDK build is not minimum-OS runtime qualification. Newer hosted macOS tests and generic simulator builds do not prove minimum-OS runtime behavior.
+- NR10.3 runtime matrix (`.github/workflows/runtime-matrix.yml`, see [NR10.3](NR10-3-RUNTIME-MATRIX.md)): every pull request runs the root Core and native test suites, built with the swift.org Swift 6.4.3 toolchain for the floor targets, on actual macOS 15 (all 262 tests at 0.2.0, [run 48716634365](https://github.com/ThorFuchs/SwiftUI-MD/actions/runs/48716634365)) and on an iOS 18.6 simulator runtime (159 tests: 141 Core and the 18 native tests that compile for iOS). The root lanes build without the engine traits; the math harness lane runs the Swift Math Engine adapter tests on macOS 15. Exact inventories are verified from structured results. Still open for release acceptance: rich rendering and attachment layout on the minimum OS (optional adapters), iOS pixel comparison, iPadOS and physical devices.
+- Do not interpret a runner/toolchain failure as a product failure. No tag or release is implied by mainline qualification.

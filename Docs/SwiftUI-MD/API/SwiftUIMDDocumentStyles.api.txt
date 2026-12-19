@@ -1,0 +1,30 @@
+DocumentStylesBridge | enum DocumentStylesBridge
+DocumentStylesBridge.documentTheme(_:) | static func documentTheme(_ theme: ResolvedTheme) throws -> SemanticStyleContract.ResolvedDocumentTheme
+DocumentStylesBridge.snapshot(_:) | static func snapshot(_ theme: ResolvedTheme) throws -> SemanticStyleSnapshot
+DocumentStylesBridgeError | enum DocumentStylesBridgeError
+DocumentStylesBridgeError.unrepresentable(_:) | case unrepresentable(String)
+RichContentStyle | struct RichContentStyle
+RichContentStyle.Role | struct Role
+RichContentStyle.Role.alignment | let alignment: SemanticStyleContract.StyleAlignment?
+RichContentStyle.Role.background | let background: SemanticStyleContract.ResolvedThemeColor?
+RichContentStyle.Role.fontFamily | let fontFamily: String?
+RichContentStyle.Role.foreground | let foreground: SemanticStyleContract.ResolvedThemeColor?
+RichContentStyle.Role.maximumWidth | let maximumWidth: Double?
+RichContentStyle.Role.pointSize | let pointSize: Double?
+RichContentStyle.Role.spaceAfter | let spaceAfter: Double?
+RichContentStyle.Role.spaceBefore | let spaceBefore: Double?
+RichContentStyle.accent | let accent: SemanticStyleContract.ResolvedThemeColor
+RichContentStyle.artworkKey | var artworkKey: String { get }
+RichContentStyle.caption | let caption: Role
+RichContentStyle.diagram | let diagram: Role
+RichContentStyle.displayMath | let displayMath: Role
+RichContentStyle.image | let image: Role
+RichContentStyle.init(_:mode:) | init(_ theme: ResolvedTheme, mode: RichArtifactAppearance)
+RichContentStyle.ink | let ink: SemanticStyleContract.ResolvedThemeColor
+RichContentStyle.inlineMath | let inlineMath: Role
+RichContentStyle.mathInk(display:) | func mathInk(display: Bool) -> SemanticStyleContract.ResolvedThemeColor
+RichContentStyle.mode | let mode: RichArtifactAppearance
+RichContentStyle.palette | let palette: [SemanticStyleContract.ResolvedThemeColor]
+RichContentStyle.paper | let paper: SemanticStyleContract.ResolvedThemeColor
+RichContentStyle.rule | let rule: SemanticStyleContract.ResolvedThemeColor
+RichContentStyle.styleIdentity | let styleIdentity: String

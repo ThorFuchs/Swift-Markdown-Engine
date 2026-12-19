@@ -1,0 +1,16 @@
+MarkdownArtworkEngineRegistration.swiftMathEngine | static let swiftMathEngine: MarkdownArtworkEngineRegistration
+SwiftMathEngineProvider | @MainActor final class SwiftMathEngineProvider
+SwiftMathEngineProvider.artworkIdentity | nonisolated var artworkIdentity: String? { get }
+SwiftMathEngineProvider.init() | @MainActor init()
+SwiftMathEngineProvider.render(_:) | @MainActor func render(_ request: RichArtifactRequest) async throws -> NativeRichPDF
+SwiftMathEngineProvider.revision | nonisolated static let revision: String
+SwiftMathEngineProvider.statistics() | @MainActor func statistics() -> SwiftMathEngineStatistics
+SwiftMathEngineProviderError | enum SwiftMathEngineProviderError
+SwiftMathEngineProviderError.engineRefused(stage:message:) | case engineRefused(stage: String, message: String)
+SwiftMathEngineProviderError.missingGeometry | case missingGeometry
+SwiftMathEngineProviderError.unsupportedKind(_:) | case unsupportedKind(SpecialContentKind)
+SwiftMathEngineStatistics | struct SwiftMathEngineStatistics
+SwiftMathEngineStatistics.hits | let hits: Int
+SwiftMathEngineStatistics.producerCalls | let producerCalls: Int
+SwiftMathEngineStatistics.retainedEntries | let retainedEntries: Int
+SwiftMathEngineStatistics.retainedPDFBytes | let retainedPDFBytes: Int

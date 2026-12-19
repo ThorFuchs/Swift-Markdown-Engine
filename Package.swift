@@ -2,41 +2,122 @@
 // SPDX-License-Identifier: Apache-2.0
 import PackageDescription
 
+// Swift Markdown Engine: one package for the headless compiler (Swift-MD
+// writers) and the native presentation layer (SwiftUI-MD), see
+// Docs/Architecture.md (ADR 0001).
+//
+// Module names, writer imports, conditional Apple platforms and the optional
+// traits of both source packages are kept unchanged. The headless graph
+// (SwiftMD*, MarkdownEngine*) never depends on SwiftUI; the Apple-only
+// SwiftUI targets are declared only when the manifest is evaluated on macOS,
+// exactly as SwiftUI-MD did.
+
+var products: [Product] = [
+    // Swift-MD 60b6ad0: semantic model and writers.
+    .library(name: "SwiftMD", targets: ["SwiftMD"]),
+    .library(name: "SwiftMDHTML", targets: ["SwiftMDHTML"]),
+    .library(name: "SwiftMDTypst", targets: ["SwiftMDTypst"]),
+    .library(name: "SwiftMDEPUB", targets: ["SwiftMDEPUB"]),
+    .library(name: "SwiftMDODT", targets: ["SwiftMDODT"]),
+    .library(name: "SwiftMDDOCX", targets: ["SwiftMDDOCX"]),
+    .library(name: "SwiftMDText", targets: ["SwiftMDText"]),
+    .library(name: "SwiftMDExport", targets: ["SwiftMDExport"]),
+    // SwiftUI-MD 709102a: portable preparation.
+    .library(name: "SwiftUIMDCore", targets: ["SwiftUIMDCore"]),
+    .library(name: "SwiftUIMDHighlight", targets: ["SwiftUIMDHighlight"]),
+    .library(name: "SwiftUIMDDocumentStyles", targets: ["SwiftUIMDDocumentStyles"]),
+]
+
+var dependencies: [Package.Dependency] = [
+    .package(url: "https://github.com/ThorFuchs/Swift-GFM.git", from: "1.3.0"),
+    .package(url: "https://github.com/ThorFuchs/Swift-Highlight.git", from: "1.1.0"),
+    .package(url: "https://github.com/ThorFuchs/Swift-DocStudio.git", .upToNextMinor(from: "0.8.0")),
+]
+
+let gfm = Target.Dependency.product(name: "SwiftGFM", package: "Swift-GFM")
+
+var targets: [Target] = [
+    // MARK: Swift-MD
+    .target(name: "SwiftMD", dependencies: [gfm]),
+    .target(name: "SwiftMDHTML", dependencies: ["SwiftMD", gfm]),
+    .target(name: "SwiftMDTypst", dependencies: ["SwiftMD", gfm]),
+    .target(name: "SwiftMDEPUB", dependencies: ["SwiftMD", "SwiftMDHTML"]),
+    .target(name: "SwiftMDODT", dependencies: ["SwiftMD", gfm]),
+    .target(name: "SwiftMDDOCX", dependencies: ["SwiftMD", gfm]),
+    .target(name: "SwiftMDText", dependencies: ["SwiftMD", gfm]),
+    .target(name: "SwiftMDExport", dependencies: ["SwiftMD", "SwiftMDHTML"]),
+    .target(name: "SwiftMDTestSupport", dependencies: ["SwiftMD"], path: "Tests/SwiftMDTestSupport"),
+    .testTarget(name: "SwiftMDTests", dependencies: ["SwiftMD", gfm]),
+    .testTarget(name: "SwiftMDHTMLTests", dependencies: ["SwiftMDHTML", "SwiftMD", "SwiftMDTestSupport"]),
+    .testTarget(name: "SwiftMDTypstTests", dependencies: ["SwiftMDTypst", "SwiftMD", "SwiftMDTestSupport"]),
+    .testTarget(name: "SwiftMDEPUBTests", dependencies: ["SwiftMDEPUB", "SwiftMD", "SwiftMDTestSupport"]),
+    .testTarget(name: "SwiftMDODTTests", dependencies: ["SwiftMDODT", "SwiftMD", "SwiftMDTestSupport"]),
+    .testTarget(name: "SwiftMDDOCXTests", dependencies: ["SwiftMDDOCX", "SwiftMD", "SwiftMDTestSupport"]),
+    .testTarget(name: "SwiftMDTextTests", dependencies: ["SwiftMDText", "SwiftMD", "SwiftMDTestSupport"]),
+    .testTarget(
+        name: "SwiftMDExportTests", dependencies: ["SwiftMDExport", "SwiftMDHTML", "SwiftMD", "SwiftMDTestSupport"]),
+
+    // MARK: SwiftUI-MD, portable
+    .target(name: "SwiftUIMDCore", dependencies: [gfm]),
+    .testTarget(name: "SwiftUIMDCoreTests", dependencies: ["SwiftUIMDCore", gfm]),
+    .target(name: "SwiftUIMDHighlight", dependencies: [
+        "SwiftUIMDCore",
+        .product(name: "SwiftHighlight", package: "Swift-Highlight", condition: .when(traits: ["Highlighting"])),
+    ]),
+    .target(name: "SwiftUIMDDocumentStyles", dependencies: [
+        "SwiftUIMDCore",
+        .product(name: "DocumentStyles", package: "Swift-DocStudio"),
+    ]),
+    .testTarget(name: "SwiftUIMDDocumentStylesTests", dependencies: [
+        "SwiftUIMDDocumentStyles", "SwiftUIMDCore",
+        .product(name: "DocumentStyles", package: "Swift-DocStudio"),
+    ]),
+]
+
+// SwiftPM resolves the manifest on the host. Apple SDK consumers use the
+// native products; Linux builds and tests the portable graph.
+#if os(macOS)
+products += [
+    .library(name: "SwiftUIMD", targets: ["SwiftUIMD"]),
+    .library(name: "SwiftUIMDDiagrams", targets: ["SwiftUIMDDiagrams"]),
+    .library(name: "SwiftUIMDMath", targets: ["SwiftUIMDMath"]),
+    .executable(name: "SwiftUIMDSpecimen", targets: ["SwiftUIMDSpecimen"]),
+    .library(name: "SwiftUIMDEditor", targets: ["SwiftUIMDEditor"]),
+]
+dependencies += [
+    .package(url: "https://github.com/ThorFuchs/Swift-Diagrams.git", .upToNextMinor(from: "0.3.0")),
+    .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", .upToNextMinor(from: "1.0.1")),
+]
+targets += [
+    .target(name: "SwiftUIMD", dependencies: ["SwiftUIMDCore", gfm]),
+    .target(name: "SwiftUIMDDiagrams", dependencies: [
+        "SwiftUIMD", "SwiftUIMDCore",
+        .product(name: "Diagrams", package: "Swift-Diagrams", condition: .when(traits: ["Diagrams"])),
+        .product(name: "DiagramEngines", package: "Swift-Diagrams", condition: .when(traits: ["Diagrams"])),
+    ]),
+    .target(name: "SwiftUIMDMath", dependencies: [
+        "SwiftUIMD", "SwiftUIMDCore",
+        .product(name: "SwiftMathNative", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
+    ]),
+    .executableTarget(name: "SwiftUIMDSpecimen", dependencies: ["SwiftUIMD", "SwiftUIMDCore"]),
+    .target(name: "SwiftUIMDEditor", dependencies: ["SwiftUIMD", "SwiftUIMDCore"]),
+    .testTarget(name: "SwiftUIMDTests", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDEditor"]),
+]
+#endif
+
 let package = Package(
-    name: "Swift-MD",
+    name: "Swift-Markdown-Engine",
     platforms: [.macOS(.v15), .iOS(.v18), .visionOS(.v2)],
-    products: [
-        .library(name: "SwiftMD", targets: ["SwiftMD"]),
-        .library(name: "SwiftMDHTML", targets: ["SwiftMDHTML"]),
-        .library(name: "SwiftMDTypst", targets: ["SwiftMDTypst"]),
-        .library(name: "SwiftMDEPUB", targets: ["SwiftMDEPUB"]),
-        .library(name: "SwiftMDODT", targets: ["SwiftMDODT"]),
-        .library(name: "SwiftMDDOCX", targets: ["SwiftMDDOCX"]),
-        .library(name: "SwiftMDText", targets: ["SwiftMDText"]),
-        .library(name: "SwiftMDExport", targets: ["SwiftMDExport"]),
+    products: products,
+    traits: [
+        .default(enabledTraits: ["Diagrams", "Math", "Highlighting"]),
+        .trait(
+            name: "Diagrams",
+            description: "SwiftUIMDDiagrams: diagram artwork from Swift-Diagrams (Mermaid, Vega-Lite, ECharts, AntV G2, Graphviz, PlantUML)."),
+        .trait(name: "Math", description: "SwiftUIMDMath: native math artwork with Swift Math Engine."),
+        .trait(name: "Highlighting", description: "SwiftUIMDHighlight: code highlighting with Swift-Highlight."),
     ],
-    dependencies: [
-        .package(url: "https://github.com/ThorFuchs/Swift-GFM.git", from: "1.3.0")
-    ],
-    targets: [
-        .target(name: "SwiftMD", dependencies: [.product(name: "SwiftGFM", package: "Swift-GFM")]),
-        .target(name: "SwiftMDHTML", dependencies: ["SwiftMD", .product(name: "SwiftGFM", package: "Swift-GFM")]),
-        .target(name: "SwiftMDTypst", dependencies: ["SwiftMD", .product(name: "SwiftGFM", package: "Swift-GFM")]),
-        .target(name: "SwiftMDEPUB", dependencies: ["SwiftMD", "SwiftMDHTML"]),
-        .target(name: "SwiftMDODT", dependencies: ["SwiftMD", .product(name: "SwiftGFM", package: "Swift-GFM")]),
-        .target(name: "SwiftMDDOCX", dependencies: ["SwiftMD", .product(name: "SwiftGFM", package: "Swift-GFM")]),
-        .target(name: "SwiftMDText", dependencies: ["SwiftMD", .product(name: "SwiftGFM", package: "Swift-GFM")]),
-        .target(name: "SwiftMDExport", dependencies: ["SwiftMD", "SwiftMDHTML"]),
-        .target(name: "SwiftMDTestSupport", dependencies: ["SwiftMD"], path: "Tests/SwiftMDTestSupport"),
-        .testTarget(name: "SwiftMDTests", dependencies: ["SwiftMD", .product(name: "SwiftGFM", package: "Swift-GFM")]),
-        .testTarget(name: "SwiftMDHTMLTests", dependencies: ["SwiftMDHTML", "SwiftMD", "SwiftMDTestSupport"]),
-        .testTarget(name: "SwiftMDTypstTests", dependencies: ["SwiftMDTypst", "SwiftMD", "SwiftMDTestSupport"]),
-        .testTarget(name: "SwiftMDEPUBTests", dependencies: ["SwiftMDEPUB", "SwiftMD", "SwiftMDTestSupport"]),
-        .testTarget(name: "SwiftMDODTTests", dependencies: ["SwiftMDODT", "SwiftMD", "SwiftMDTestSupport"]),
-        .testTarget(name: "SwiftMDDOCXTests", dependencies: ["SwiftMDDOCX", "SwiftMD", "SwiftMDTestSupport"]),
-        .testTarget(name: "SwiftMDTextTests", dependencies: ["SwiftMDText", "SwiftMD", "SwiftMDTestSupport"]),
-        .testTarget(
-            name: "SwiftMDExportTests", dependencies: ["SwiftMDExport", "SwiftMDHTML", "SwiftMD", "SwiftMDTestSupport"]),
-    ],
+    dependencies: dependencies,
+    targets: targets,
     swiftLanguageModes: [.v6]
 )

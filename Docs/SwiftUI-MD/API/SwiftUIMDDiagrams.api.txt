@@ -1,0 +1,15 @@
+DiagramArtworkProvider | @MainActor final class DiagramArtworkProvider
+DiagramArtworkProvider.artworkIdentity | nonisolated var artworkIdentity: String? { get }
+DiagramArtworkProvider.identity(for:) | nonisolated static func identity(for descriptors: [DiagramEngineDescriptor]) -> String
+DiagramArtworkProvider.init(registry:) | @MainActor init(registry: DiagramRegistry = .standard())
+DiagramArtworkProvider.kinds | @MainActor var kinds: Set<SpecialContentKind> { get }
+DiagramArtworkProvider.producerCalls | @MainActor var producerCalls: Int { get }
+DiagramArtworkProvider.registrations | nonisolated static var registrations: [DiagramRegistry.Registration] { get }
+DiagramArtworkProvider.render(_:) | @MainActor func render(_ request: RichArtifactRequest) async throws -> NativeRichPDF
+DiagramArtworkProvider.revision | nonisolated static let revision: String
+MarkdownArtworkEngineRegistration.diagrams | static let diagrams: MarkdownArtworkEngineRegistration
+SpecialContentAdmission.addingDiagramFences(_:) | func addingDiagramFences(_ registrations: [DiagramRegistry.Registration] = DiagramArtworkProvider.registrations) throws(SpecialContentAdmissionError) -> SpecialContentAdmission
+SpecialContentAdmission.standardWithDiagrams | static let standardWithDiagrams: SpecialContentAdmission
+SpecialContentKind.diagram(_:) | static func diagram(_ language: DiagramLanguage) -> SpecialContentKind
+SpecialContentKind.diagramLanguage | var diagramLanguage: DiagramLanguage? { get }
+SpecialContentKind.diagramUTF8Limit | static let diagramUTF8Limit: Int
