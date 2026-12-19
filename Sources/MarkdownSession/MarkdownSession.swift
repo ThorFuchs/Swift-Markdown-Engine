@@ -103,9 +103,9 @@ public struct LazyBlockPlan: Sendable {
 /// validity of render results. It never parses in a view: hosts call it from
 /// their own tasks and render jobs themselves or through providers.
 public actor MarkdownSession {
-    public let profile: MarkdownParseProfile
-    public let options: SemanticOptions
-    public let counters: EngineCounters
+    public nonisolated let profile: MarkdownParseProfile
+    public nonisolated let options: SemanticOptions
+    public nonisolated let counters: EngineCounters
     public private(set) var parameters: RenderParameters
     private let providers: [any ArtifactProvider]
     private let mathContext: (any MathContextProvider)?

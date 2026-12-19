@@ -101,6 +101,7 @@ var targets: [Target] = [
     ]),
     .testTarget(name: "MarkdownEngineTests", dependencies: [
         "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "SwiftMD", gfm,
+        .product(name: "SwiftMathML", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
     ]),
 ]
 
