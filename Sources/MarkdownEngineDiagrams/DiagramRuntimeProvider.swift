@@ -48,7 +48,7 @@ public struct DiagramRuntimeProvider: ArtifactProvider {
 
     public var formats: [String] { ["image/svg+xml", "application/pdf"] }
     /// Appearance follows the theme; engines choose their own size.
-    public var layoutDependencies: Set<LayoutDependency> { [.theme] }
+    public var layoutDependencies: Set<LayoutDependency> { [.theme, .appearance] }
 
     public func accepts(_ kind: Occurrence.Kind) -> Bool {
         if case .diagram = kind { return true }
@@ -68,7 +68,7 @@ public struct DiagramRuntimeProvider: ArtifactProvider {
         if Task.isCancelled { throw .cancelled }
         let request = DiagramRequest(
             language: language, source: job.input,
-            appearance: job.parameters.themeIdentity.lowercased().contains("dark") ? .dark : .light)
+            appearance: job.parameters.appearance == .dark ? .dark : .light)
         let artwork: DiagramArtwork
         do {
             artwork = try await runtime.render(request)

@@ -22,7 +22,13 @@ public struct ProviderIdentity: Sendable, Hashable, CustomStringConvertible {
 
 /// Layout inputs an artifact may depend on.
 public enum LayoutDependency: String, Sendable, Hashable, CaseIterable {
-    case width, scale, theme, fonts
+    case width, scale, theme, fonts, appearance
+}
+
+/// Light or dark presentation. A provider that lists
+/// ``LayoutDependency/appearance`` draws a distinct artifact for each.
+public enum RenderAppearance: String, Sendable, Hashable, CaseIterable {
+    case light, dark
 }
 
 /// Presentation inputs of a render. Which of them enter a key depends on
@@ -36,14 +42,26 @@ public struct RenderParameters: Sendable, Hashable {
     public var themeIdentity: String
     /// Digest of the fonts in use.
     public var fontsDigest: String
+    /// Light or dark presentation.
+    public var appearance: RenderAppearance
 
     /// Creates parameters.
-    public init(width: Double? = nil, scale: Double = 1, themeIdentity: String = "default", fontsDigest: String = "none")
-    {
+    public init(
+        width: Double? = nil, scale: Double = 1, themeIdentity: String = "default", fontsDigest: String = "none",
+        appearance: RenderAppearance = .light
+    ) {
         self.width = width
         self.scale = scale
         self.themeIdentity = themeIdentity
         self.fontsDigest = fontsDigest
+        self.appearance = appearance
+    }
+
+    /// The same parameters in another appearance.
+    public func with(appearance: RenderAppearance) -> RenderParameters {
+        var copy = self
+        copy.appearance = appearance
+        return copy
     }
 }
 
@@ -277,6 +295,7 @@ public struct ArtifactPlan: Sendable {
             if dependencies.contains(.scale) { layout.append("s=\(parameters.scale)") }
             if dependencies.contains(.theme) { layout.append("t=\(parameters.themeIdentity)") }
             if dependencies.contains(.fonts) { layout.append("f=\(parameters.fontsDigest)") }
+            if dependencies.contains(.appearance) { layout.append("a=\(parameters.appearance.rawValue)") }
             let mathIdentity = isMath ? (mathContext?.identity.description ?? "no-macros") : ""
             let key = RenderKey(
                 kind: occurrence.kind.name, inputDigest: ContentDigest.sha256Hex(occurrence.payload),

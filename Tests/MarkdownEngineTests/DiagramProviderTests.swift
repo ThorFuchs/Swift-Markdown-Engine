@@ -44,13 +44,13 @@ final class MermaidDouble: DiagramEngine {
         #expect(diagrams.identity.isTestDouble)
         let build = try await Compiler.build(
             CompilationRequest(
-                source: try SourceText(bytes: Pilot.bytes), parameters: RenderParameters(themeIdentity: "dark"),
+                source: try SourceText(bytes: Pilot.bytes), parameters: RenderParameters(appearance: .dark),
                 providers: [diagrams], policy: .preview))
         let occurrences = build.snapshot.occurrences.filter { if case .diagram = $0.kind { true } else { false } }
         #expect(occurrences.count == 2)
         let mermaid = try #require(build.result(for: occurrences[0].id)).get()
         #expect(mermaid.format == "image/svg+xml")
-        #expect(String(decoding: mermaid.data, as: UTF8.self).contains("<desc>dark</desc>"), "theme sets appearance")
+        #expect(String(decoding: mermaid.data, as: UTF8.self).contains("<desc>dark</desc>"), "parameters set the appearance")
         #expect(mermaid.provider.isTestDouble)
         guard case .failure(.missingCapability(let reason))? = build.result(for: occurrences[1].id) else {
             Issue.record("PlantUML should be a missing capability")
@@ -61,6 +61,37 @@ final class MermaidDouble: DiagramEngine {
         let html = String(decoding: try build.write(.html).files[0].data, as: UTF8.self)
         #expect(html.contains("<figure class=\"diagram\">"))
         #expect(html.contains("Alice -&gt; Bob: Light"))
+    }
+
+    @Test func alternateAppearancesRenderOnlyAppearanceDependentArtworkAgain() async throws {
+        let diagrams = try await provider()
+        let math = MathDouble()
+        let single = EngineCounters()
+        let light = try await Compiler.build(
+            CompilationRequest(
+                source: try SourceText(bytes: Pilot.bytes), providers: [math, diagrams]),
+            counters: single)
+        let both = EngineCounters()
+        let build = try await Compiler.build(
+            CompilationRequest(
+                source: try SourceText(bytes: Pilot.bytes), alternateAppearances: [.dark], providers: [math, diagrams]),
+            counters: both)
+        // Only the Mermaid diagram depends on appearance; math and the
+        // missing PlantUML backend are planned once per key.
+        #expect(both.count(.render) == single.count(.render) + 2)
+        let dark = try #require(build.variants[.dark])
+        let mermaid = try #require(
+            build.snapshot.occurrences.first { if case .diagram("mermaid") = $0.kind { true } else { false } })
+        #expect(dark.keys[mermaid.id] != build.plan.keys[mermaid.id])
+        let formula = try #require(build.snapshot.occurrences.first { $0.kind.name.contains("math") })
+        #expect(dark.keys[formula.id] == build.plan.keys[formula.id])
+        let darkArt = try #require(dark.keys[mermaid.id].flatMap { build.results[$0] }).get()
+        #expect(String(decoding: darkArt.data, as: UTF8.self).contains("<desc>dark</desc>"))
+        let html = String(decoding: try build.write(.html).files[0].data, as: UTF8.self)
+        #expect(html.contains("appearance-light") && html.contains("appearance-dark"))
+        #expect(!String(decoding: try light.write(.html).files[0].data, as: UTF8.self).contains("appearance-dark\""))
+        // A failed dark variant blocks strict publication like any other.
+        #expect(build.blockingProblems.contains { $0.message.hasPrefix("dark variant:") })
     }
 
     @Test func unknownFenceLanguagesAreMissingCapabilities() async throws {

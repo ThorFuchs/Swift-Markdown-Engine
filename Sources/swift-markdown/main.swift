@@ -15,7 +15,7 @@ import DiagramRuntime
 let usage = """
     usage: swift-markdown trace <file>
            swift-markdown build <file> --out <dir> [--target html,epub,typst,docx,text,trace,manifest] [--strict]
-                                [--width <points>] [--no-math] [--no-diagrams] [--max-renders <n>]
+                                [--width <points>] [--no-math] [--no-diagrams] [--dark-variants] [--max-renders <n>]
            swift-markdown plan <file> [--visible <first>..<end>] [--prefetch <n>] [--width <points>]
 
     Builds parse once, resolve every artifact, then publish atomically. With
@@ -86,7 +86,8 @@ case "build":
         return target
     }
     let request = CompilationRequest(
-        source: source, parameters: parameters, providers: providers, mathContext: mathContext,
+        source: source, parameters: parameters, alternateAppearances: flag("--dark-variants") ? [.dark] : [],
+        providers: providers, mathContext: mathContext,
         typstMath: typstMath, converters: converters, policy: flag("--strict") ? .strict : .preview,
         budget: ResourceBudget(maximumRenders: option("--max-renders").flatMap(Int.init)),
         metadata: ["input": URL(fileURLWithPath: path).lastPathComponent])

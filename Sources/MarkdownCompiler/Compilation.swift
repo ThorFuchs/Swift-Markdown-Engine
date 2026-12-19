@@ -80,6 +80,11 @@ public struct CompilationRequest: Sendable {
     public var options: SemanticOptions
     /// Layout inputs for artwork.
     public var parameters: RenderParameters
+    /// Further appearances to draw, such as `[.dark]` beside a light
+    /// build. Only providers that depend on
+    /// ``LayoutDependency/appearance`` render again; writers receive the
+    /// results as appearance variants.
+    public var alternateAppearances: [RenderAppearance]
     /// Artifact providers, tried in order for each kind.
     public var providers: [any ArtifactProvider]
     /// Math definitions in source order, nil to disable macros.
@@ -102,7 +107,8 @@ public struct CompilationRequest: Sendable {
     /// Creates a request.
     public init(
         source: SourceText, profile: MarkdownParseProfile = .viewMarkdownV1, options: SemanticOptions = .standard,
-        parameters: RenderParameters = RenderParameters(), providers: [any ArtifactProvider] = [],
+        parameters: RenderParameters = RenderParameters(), alternateAppearances: [RenderAppearance] = [],
+        providers: [any ArtifactProvider] = [],
         mathContext: (any MathContextProvider)? = nil, typstMath: TypstWriter.MathRenderer? = nil,
         converters: [ArtifactConverter] = [], preferredFormats: [String] = ["application/mathml+xml", "image/svg+xml", "image/png"],
         policy: PublicationPolicy = .preview, budget: ResourceBudget = .unlimited, metadata: [String: String] = [:]
@@ -111,6 +117,7 @@ public struct CompilationRequest: Sendable {
         self.profile = profile
         self.options = options
         self.parameters = parameters
+        self.alternateAppearances = alternateAppearances
         self.providers = providers
         self.mathContext = mathContext
         self.preferredFormats = preferredFormats
@@ -129,6 +136,9 @@ public struct FrozenBuild: Sendable {
     public let snapshot: DocumentSnapshot
     /// The artifact plan.
     public let plan: ArtifactPlan
+    /// Plans for the alternate appearances. Their keys equal the main
+    /// plan's wherever a provider does not depend on appearance.
+    public let variants: [RenderAppearance: ArtifactPlan]
     /// Result of every plan entry.
     public let results: [RenderKey: Result<RenderedArtifact, ArtifactFailure>]
     /// Publication policy.
@@ -180,6 +190,18 @@ public struct FrozenBuild: Sendable {
                 }
             }
         }
+        for (appearance, variant) in variants.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
+            for occurrence in snapshot.occurrences where occurrence.kind.isRich {
+                guard let key = variant.keys[occurrence.id], key != plan.keys[occurrence.id],
+                    case .failure(let failure)? = results[key]
+                else { continue }
+                problems.append(
+                    EngineDiagnostic(
+                        code: failure.category, severity: .error,
+                        message: "\(appearance.rawValue) variant: \(failure.description)", span: occurrence.span,
+                        occurrence: occurrence.id))
+            }
+        }
         return problems
     }
 
@@ -220,17 +242,26 @@ public enum Compiler {
         let plan = ArtifactPlan.make(
             snapshot, providers: request.providers, parameters: request.parameters, mathContext: request.mathContext,
             preferredFormats: request.preferredFormats)
+        var variants: [RenderAppearance: ArtifactPlan] = [:]
+        for appearance in request.alternateAppearances where appearance != request.parameters.appearance {
+            variants[appearance] = ArtifactPlan.make(
+                snapshot, providers: request.providers, parameters: request.parameters.with(appearance: appearance),
+                mathContext: request.mathContext, preferredFormats: request.preferredFormats)
+        }
+        let jobs =
+            plan.entries.map(\.job)
+            + request.alternateAppearances.compactMap { variants[$0] }.flatMap { $0.entries.map(\.job) }
         var results: [RenderKey: Result<RenderedArtifact, ArtifactFailure>] = [:]
         var renders = 0
         var bytes = 0
-        for entry in plan.entries {
-            let key = entry.job.key
+        for job in jobs where results[job.key] == nil {
+            let key = job.key
             if Task.isCancelled {
                 results[key] = .failure(.cancelled)
                 continue
             }
-            guard let provider = request.providers.first(where: { $0.accepts(entry.job.kind) }) else {
-                results[key] = .failure(.missingCapability("No provider renders \(entry.job.kind.name)."))
+            guard let provider = request.providers.first(where: { $0.accepts(job.kind) }) else {
+                results[key] = .failure(.missingCapability("No provider renders \(job.kind.name)."))
                 continue
             }
             if let maximum = request.budget.maximumRenders, renders >= maximum {
@@ -240,7 +271,7 @@ public enum Compiler {
             renders += 1
             counters.record(.render)
             do throws(ArtifactFailure) {
-                let artifact = try await provider.render(entry.job)
+                let artifact = try await provider.render(job)
                 if let maximum = request.budget.maximumBytesPerArtifact, artifact.data.count > maximum {
                     results[key] = .failure(
                         .budgetExhausted("Artifact of \(artifact.data.count) bytes exceeds the limit of \(maximum) per artifact."))
@@ -255,7 +286,7 @@ public enum Compiler {
             }
         }
         return FrozenBuild(
-            snapshot: snapshot, plan: plan, results: results, policy: request.policy, parameters: request.parameters,
+            snapshot: snapshot, plan: plan, variants: variants, results: results, policy: request.policy, parameters: request.parameters,
             providers: request.providers.map(\.identity), mathContextProvider: request.mathContext?.identity,
             metadata: request.metadata, typstMath: request.typstMath, converters: request.converters, counters: counters.snapshot)
     }

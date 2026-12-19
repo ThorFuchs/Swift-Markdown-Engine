@@ -87,10 +87,17 @@ extension FrozenBuild {
             let ordinal = counts[container.parser, default: [:]][request, default: 0]
             counts[container.parser, default: [:]][request] = ordinal + 1
             let place = ArtifactOccurrence(request: request, block: container.parser, ordinal: ordinal)
-            for artifact in artifacts(for: key) { store.add(artifact, for: place) }
+            for artifact in artifacts(for: key) + variantArtifacts(for: occurrence.id, main: key) {
+                store.add(artifact, for: place)
+            }
         }
         for (request, keys) in keysByRequest where keys.count == 1 {
             for artifact in artifacts(for: keys.first!) { store.add(artifact, for: request) }
+            if let occurrence = snapshot.occurrences.first(where: { plan.keys[$0.id] == keys.first! }) {
+                for artifact in variantArtifacts(for: occurrence.id, main: keys.first!) {
+                    store.add(artifact, for: request)
+                }
+            }
         }
         for (occurrence, request) in unbound where (keysByRequest[request]?.count ?? 0) > 1 {
             diagnostics.append(
@@ -103,19 +110,29 @@ extension FrozenBuild {
         return (store, diagnostics)
     }
 
+    /// The appearance variants of one occurrence whose key differs from
+    /// the main plan's, marked with their appearance.
+    private func variantArtifacts(for occurrence: OccurrenceID, main: RenderKey) -> [Artifact] {
+        variants.sorted { $0.key.rawValue < $1.key.rawValue }.flatMap { appearance, variant -> [Artifact] in
+            guard let key = variant.keys[occurrence], key != main else { return [] }
+            return artifacts(for: key, appearance: appearance == .dark ? .dark : .light)
+        }
+    }
+
     /// The writer artifacts for one render key: the result and its conversions.
-    private func artifacts(for key: RenderKey) -> [Artifact] {
+    private func artifacts(for key: RenderKey, appearance: ArtifactAppearance? = nil) -> [Artifact] {
         guard case .success(let artifact)? = results[key] else { return [] }
         if case .degraded = artifact.fidelity, policy == .strict { return [] }
         var result = [
             Artifact(
                 data: Data(artifact.data), format: Artifact.Format(rawValue: artifact.format),
                 size: artifact.size.map { ArtifactSize(width: $0.width, height: $0.height) },
-                baseline: artifact.baseline)
+                baseline: artifact.baseline, appearance: appearance)
         ]
         for converter in converters where converter.from == artifact.format {
             if let converted = converter.convert(artifact.data) {
-                result.append(Artifact(data: Data(converted), format: Artifact.Format(rawValue: converter.to)))
+                result.append(
+                    Artifact(data: Data(converted), format: Artifact.Format(rawValue: converter.to), appearance: appearance))
             }
         }
         return result
@@ -237,6 +254,7 @@ extension FrozenBuild {
             parameters: [
                 "width": parameters.width.map { "\($0)" } ?? "auto", "scale": "\(parameters.scale)",
                 "theme": parameters.themeIdentity, "fonts": parameters.fontsDigest,
+                "appearance": parameters.appearance.rawValue,
             ],
             providers: providers.map {
                 .init(name: $0.name, version: $0.version, testDouble: $0.isTestDouble)

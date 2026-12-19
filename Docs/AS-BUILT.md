@@ -194,7 +194,13 @@ the package graph has one `Diagrams` module. `MarkdownEngineDiagrams` adds `Diag
 - On Linux no backend is linked. Both pilot diagrams are reported as missing capabilities with the runtime's
   reason ("not available on linux; it is linked on macOS, iOS, visionOS"). The source stays, and strict refuses.
 - `DiagramProviderTests` drive the real runtime with a labelled Mermaid test backend: SVG artwork, dark
-  appearance from the theme, and PlantUML missing with its reason.
+  appearance from `RenderParameters.appearance`, and PlantUML missing with its reason.
+- Appearance is its own layout dependency. `CompilationRequest.alternateAppearances: [.dark]` (CLI
+  `--dark-variants`) plans a second key set; only providers that list `.appearance` render again, and their
+  results reach writers as `Artifact.appearance == .dark` variants. HTML writes both with the page's
+  `prefers-color-scheme` switch. A failed dark variant blocks strict publication.
+- `ResourceBudget.maximumBytesPerArtifact` fails one oversized artifact as `budget-exhausted` without
+  touching the others.
 - The provider identity lists every registered backend with its engine version, so engine releases change keys.
 - Not yet run: `SwiftUIMDDiagrams` against the candidate and real Mermaid or PlantUML artwork, both macOS only.
   DOCX takes diagrams only as PNG or JPEG (SVG with a raster fallback); the runtime gives SVG or PDF.
