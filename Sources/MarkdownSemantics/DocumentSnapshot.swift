@@ -63,6 +63,9 @@ public struct BlockDescriptor: Sendable, Hashable {
     public let lineCount: Int
     /// Index into ``DocumentSnapshot/semantic`` blocks, nil for footnote definitions.
     public let semanticIndex: Int?
+    /// The level of a heading, 1 to 6; nil for every other kind. Sections
+    /// for zoom and outlines are derived from it.
+    public let headingLevel: Int?
 }
 
 /// One use of semantically relevant content, in source order.
@@ -377,7 +380,7 @@ private struct Reader {
                     id: ids[index], index: index, kind: block.kind,
                     span: source.originalRange(ofParserRange: block.parserSpan),
                     contentDigest: digests[index], occurrenceCount: blockOccurrences[index].count,
-                    lineCount: lines, semanticIndex: block.semanticIndex))
+                    lineCount: lines, semanticIndex: block.semanticIndex, headingLevel: headingLevel(of: block.node)))
             for (ordinal, found) in blockOccurrences[index].enumerated() {
                 occurrences.append(
                     Occurrence(
@@ -404,6 +407,11 @@ private struct Reader {
         return DocumentSnapshot(
             source: source, revision: revision, profileIdentity: profileIdentity, options: options,
             parse: parsed, semantic: semantic, blocks: blocks, occurrences: occurrences, diagnostics: diagnostics, nextBlockID: next)
+    }
+
+    private func headingLevel(of node: MarkdownNode) -> Int? {
+        if case .markdown(.heading(let level)) = node.semanticKind { return level }
+        return nil
     }
 
     private func kind(of node: MarkdownNode) -> BlockKind {
@@ -511,9 +519,15 @@ private struct Reader {
     }
 }
 
-/// Reconciles block identities across revisions: an unchanged prefix and
-/// suffix keep their identities, and blocks in the changed middle keep the
-/// identity at the same position when their kind is unchanged.
+/// Reconciles block identities across revisions.
+///
+/// An unchanged prefix and suffix keep their identities. In the changed
+/// middle an identity follows its content: a block whose content digest
+/// matches an old block of the middle takes that block's identity, the
+/// k-th new use of a digest the k-th old one, so moved blocks and whole
+/// sections keep their identities. Remaining blocks pair with the
+/// remaining old blocks in order when their kind is unchanged (an edited
+/// block keeps its identity); the rest are new.
 enum BlockIdentity {
     static func reconcile(
         previous: (blocks: [(BlockID, BlockKind, String)], next: UInt64)?, current: [(BlockKind, String)]
@@ -544,16 +558,68 @@ enum BlockIdentity {
             ids[current.count - 1 - suffix] = old[old.count - 1 - suffix].0
             suffix += 1
         }
-        let oldMiddle = Array(old[prefix..<(old.count - suffix)])
+        let oldMiddle = prefix..<(old.count - suffix)
         let newMiddle = prefix..<(current.count - suffix)
-        for (offset, index) in newMiddle.enumerated() {
-            if offset < oldMiddle.count, oldMiddle[offset].1 == current[index].0 {
-                ids[index] = oldMiddle[offset].0
+
+        // Identity follows content.
+        var byDigest: [String: [Int]] = [:]
+        for index in oldMiddle { byDigest[old[index].1.rawValue + "|" + old[index].2, default: []].append(index) }
+        var cursor: [String: Int] = [:]
+        var used = Set<Int>()
+        for index in newMiddle {
+            let digest = current[index].0.rawValue + "|" + current[index].1
+            guard let candidates = byDigest[digest] else { continue }
+            let position = cursor[digest, default: 0]
+            guard position < candidates.count else { continue }
+            cursor[digest] = position + 1
+            ids[index] = old[candidates[position]].0
+            used.insert(candidates[position])
+        }
+
+        // Edited blocks keep the identity of the old block in their place.
+        var remainingOld = oldMiddle.filter { !used.contains($0) }[...]
+        for index in newMiddle where ids[index] == nil {
+            if let candidate = remainingOld.first, old[candidate].1 == current[index].0 {
+                ids[index] = old[candidate].0
+                remainingOld.removeFirst()
             } else {
                 ids[index] = fresh()
             }
         }
         return (ids.map { $0! }, next)
+    }
+}
+
+/// Order of blocks across revisions.
+public enum BlockOrder {
+    /// Blocks present in both orders whose relative position changed: the
+    /// fewest blocks that, taken out and put back, turn the old order into
+    /// the new one (the complement of a longest increasing subsequence).
+    public static func moved(from old: [BlockID], to new: [BlockID]) -> [BlockID] {
+        var oldIndex: [BlockID: Int] = [:]
+        for (index, id) in old.enumerated() { oldIndex[id] = index }
+        let kept = new.filter { oldIndex[$0] != nil }
+        let sequence = kept.map { oldIndex[$0]! }
+        // Patience sorting with back pointers.
+        var tails: [Int] = []
+        var predecessor = [Int](repeating: -1, count: sequence.count)
+        for (position, value) in sequence.enumerated() {
+            var low = 0
+            var high = tails.count
+            while low < high {
+                let middle = (low + high) / 2
+                if sequence[tails[middle]] < value { low = middle + 1 } else { high = middle }
+            }
+            if low > 0 { predecessor[position] = tails[low - 1] }
+            if low == tails.count { tails.append(position) } else { tails[low] = position }
+        }
+        var stay = Set<Int>()
+        var position = tails.last ?? -1
+        while position >= 0 {
+            stay.insert(position)
+            position = predecessor[position]
+        }
+        return kept.indices.filter { !stay.contains($0) }.map { kept[$0] }
     }
 }
 

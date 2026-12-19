@@ -45,6 +45,11 @@ public struct BlockDelta: Sendable, Hashable {
     public let changed: [BlockID]
     /// Blocks that kept identity and content.
     public let unchanged: [BlockID]
+    /// Blocks that kept identity but changed their position relative to
+    /// the others: the fewest such blocks, so moving a section past its
+    /// sibling lists one of the two sections. A moved block can also be
+    /// in ``changed``. The new order is the snapshot's block order.
+    public let moved: [BlockID]
     /// Blocks whose source may still grow because the stream is open.
     public let provisional: [BlockID]
     /// Render requests cancelled because their occurrence changed.
@@ -389,6 +394,7 @@ public actor MarkdownSession {
         let provisional = provisionalTail ? next.blocks.last.map { [$0.id] } ?? [] : []
         return BlockDelta(
             revision: next.revision, inserted: inserted, removed: removed, changed: changed, unchanged: unchanged,
+            moved: BlockOrder.moved(from: (previous?.blocks ?? []).map(\.id), to: next.blocks.map(\.id)),
             provisional: provisional, cancelledRequests: cancelled.sorted { $0.request < $1.request }, fullParse: true)
     }
 }
