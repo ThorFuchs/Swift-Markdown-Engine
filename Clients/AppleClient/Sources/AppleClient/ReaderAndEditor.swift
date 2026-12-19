@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+import DiagramEngines
+import DiagramRuntime
+import MarkdownEngineDiagrams
+import MarkdownEngineMath
 import MarkdownSemantics
 import MarkdownSession
 import SwiftUI
@@ -28,7 +32,9 @@ public struct ReaderAndEditor: View {
     /// Opens a source in a session and prepares the native document from
     /// the session's own parse: one parse for both.
     public static func load(_ source: String) async throws -> (MarkdownSession, PreparedMarkdownDocument) {
-        let session = MarkdownSession()
+        let math = SwiftMathMLProvider()
+        let diagrams = DiagramRuntimeProvider(runtime: DiagramRuntime.standard())
+        let session = MarkdownSession(providers: [math, diagrams], mathContext: math)
         try await session.open(SourceText(source))
         guard let snapshot = await session.snapshot else { throw CancellationError() }
         return (session, try MarkdownPreparer().prepare(parsed: snapshot.parse))
