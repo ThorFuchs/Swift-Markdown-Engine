@@ -91,3 +91,26 @@ final class MathDouble: ArtifactProvider, Sendable {
             provider: identity)
     }
 }
+
+/// The same generator as the editor core's `syntheticDocument(bytes:)`.
+func syntheticBook(bytes: Int) -> String {
+    let sentence = "The quick brown fox jumps over the lazy dog while the editor keeps every block in place. "
+    let prose = String(repeating: sentence, count: 6) + "\n\n"
+    var text = ""
+    text.reserveCapacity(bytes + 4096)
+    var section = 0
+    while text.utf8.count < bytes {
+        section += 1
+        text += "## Section \(section)\n\n"
+        for _ in 0..<6 { text += prose }
+        guard section.isMultiple(of: 10) else { continue }
+        text += "A paragraph with *emphasis*, `code` and a [link](https://example.com) in section \(section). "
+        text += "It is long enough to wrap over more than one line in a typical window.\n\n"
+        text += "- first item\n- second item\n  - nested item\n\n"
+        text += "> A quotation in section \(section).\n\n"
+        text += "```swift\nlet value = \(section)\nprint(value)\n```\n\n"
+        text += "| A | B |\n| --- | --- |\n| \(section) | $x^2$ |\n\n"
+        text += "Closing paragraph \(section) with $a + b$ inline math.\n\n"
+    }
+    return text
+}
