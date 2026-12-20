@@ -124,7 +124,10 @@ var targets: [Target] = [
     // Real PDF typesetter: Swift-Typst's embedded Typst compiler over the Typst target.
     .target(name: "MarkdownEnginePDF", dependencies: [
         "MarkdownCompiler",
-        .product(name: "SwiftTypst", package: "Swift-Typst", condition: .when(traits: ["PDF"])),
+        // Swift-Typst's prebuilt bridge has no iOS or visionOS simulator slice that
+        // Xcode resolves for this graph; the PDF target is a host feature (CLI, macOS app).
+        .product(
+            name: "SwiftTypst", package: "Swift-Typst", condition: .when(platforms: [.macOS, .linux], traits: ["PDF"])),
     ]),
     .executableTarget(name: "swift-markdown", dependencies: [
         "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "MarkdownEngineDiagrams",

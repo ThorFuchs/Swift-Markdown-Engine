@@ -33,6 +33,8 @@ else
 fi
 cat "$out.log"
 fail() { echo "qualification: $*" >&2; exit 1; }
+# The typesetter must draw every picture it was given.
+if grep -q 'pdf-warning' "$out.log"; then fail "Typst warned while typesetting the PDF"; fi
 
 # Front matter is metadata, never a heading.
 grep -q '^front-matter span=0\.\.[0-9]* fields=title,author,lang$' "$out/trace.txt" || fail "trace lacks front matter"

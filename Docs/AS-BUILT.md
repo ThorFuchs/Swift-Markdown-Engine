@@ -213,6 +213,9 @@ source); macOS CI runs it strict, so every diagram must render in every target.
   drawn.
 - Images: `LocalMedia.catalog(for:in:)` admits relative images inside the document's directory for hosts that
   publish a file; nothing is fetched and paths that leave the directory are skipped.
+- Print: the CLI resolves Typst and PDF with PDF diagram artwork, because Typst cannot draw SVG labels written
+  as `foreignObject` (Mermaid); the qualification fails on any Typst warning. The `PDF` trait links Swift-Typst on
+  macOS and Linux only: its prebuilt bridge does not resolve for the iOS and visionOS simulator builds.
 - DOCX: `MathMLToOMML` writes stretchy fence pairs as `m:d` delimiters (matrices, `cases`, `\left…\right` grow
   with their content in Word) and matrix column alignment as `m:mcJc`. The CLI resolves DOCX separately with PDF
   diagram artwork rasterized by `PDFRasterConverter.pdfToPNG` (Apple platforms) from the same snapshot, and
