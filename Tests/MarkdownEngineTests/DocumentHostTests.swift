@@ -58,7 +58,7 @@ import Testing
         // Open, insert a block before the formula: revision 2.
         try await a.session.open(SourceText(bytes: bytes))
         let opened = try #require(await a.session.freeze())
-        let formulaBlock = try #require(opened.blocks[1].span)
+        let formulaBlock = opened.blocks[1].span
         try await a.session.apply(
             SourceEdit(base: opened.revision, range: formulaBlock.lowerBound..<formulaBlock.lowerBound, replacement: "Inserted.\r\n\r\n"))
         #expect(a.counters.count(.parse) == 2)
