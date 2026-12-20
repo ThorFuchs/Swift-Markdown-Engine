@@ -30,6 +30,8 @@ var products: [Product] = [
     .library(name: "SwiftUIMDEditorCore", targets: ["SwiftUIMDEditorCore"]),
     // Engine (ADR 0001): one semantic snapshot, two execution paths.
     .library(name: "MarkdownSemantics", targets: ["MarkdownSemantics"]),
+    // Artifact resolution and writer binding without writers or publisher.
+    .library(name: "MarkdownArtifacts", targets: ["MarkdownArtifacts"]),
     .library(name: "MarkdownCompiler", targets: ["MarkdownCompiler"]),
     .library(name: "MarkdownSession", targets: ["MarkdownSession"]),
     .library(name: "MarkdownSessionEditing", targets: ["MarkdownSessionEditing"]),
@@ -96,8 +98,9 @@ var targets: [Target] = [
     // block identities, artifact plans and provider contracts. No IO, no UI.
     .target(name: "MarkdownSemantics", dependencies: ["SwiftMD", gfm]),
     // Frozen builds, writers and atomic publication for the CLI and API.
+    .target(name: "MarkdownArtifacts", dependencies: ["MarkdownSemantics", "SwiftMD", gfm]),
     .target(name: "MarkdownCompiler", dependencies: [
-        "MarkdownSemantics", "SwiftMD", "SwiftMDHTML", "SwiftMDText", "SwiftMDEPUB", "SwiftMDTypst", "SwiftMDDOCX",
+        "MarkdownArtifacts", "MarkdownSemantics", "SwiftMD", "SwiftMDHTML", "SwiftMDText", "SwiftMDEPUB", "SwiftMDTypst", "SwiftMDDOCX",
     ]),
     // Interactive path: streaming, revisions, edits, lazy block plans.
     .target(name: "MarkdownSession", dependencies: ["MarkdownSemantics", "SwiftUIMDCore"]),

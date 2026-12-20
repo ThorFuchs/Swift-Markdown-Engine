@@ -217,3 +217,12 @@ the package graph has one `Diagrams` module. `MarkdownEngineDiagrams` adds `Diag
   Swift-DocStudio.
 `MathMLToOMML` refuses MathML elements it does not map (`unsupported`); the DOCX writer then falls back
 to the next representation and strict publication refuses that fallback.
+
+### Artifact resolution without the compiler
+
+`MarkdownArtifacts` holds `ArtifactResolver.resolve(_:providers:…)`, `ArtifactResolution` (plan, appearance
+variants, results, `blockingProblems`, `artifactStore()`), `ResourceBudget`, `PublicationPolicy` and
+`MediaCatalog`. It depends only on `MarkdownSemantics` and `SwiftMD`, so a host with its own writer, such as a
+Quick Look extension, resolves and binds artwork without linking writers or the publisher. `MarkdownCompiler`
+re-exports it; `FrozenBuild` wraps one resolution and keeps its API. `DiagramRuntimeProvider` returns the planned
+format: PDF when PDF is preferred (Typst, print), SVG otherwise.

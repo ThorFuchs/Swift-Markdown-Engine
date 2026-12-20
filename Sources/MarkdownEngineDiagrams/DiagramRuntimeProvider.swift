@@ -83,7 +83,9 @@ public struct DiagramRuntimeProvider: ArtifactProvider {
             throw .representation(String(describing: error))
         }
         let size = (width: artwork.width, height: artwork.height)
-        if let svg = artwork.svg {
+        // The planned format: PDF for Typst and print, SVG for the web.
+        // SVG falls back to PDF when an engine draws no SVG.
+        if job.key.format != "application/pdf", let svg = artwork.svg {
             return RenderedArtifact(
                 data: Array(svg.utf8), format: "image/svg+xml", size: size, baseline: artwork.baseline,
                 provider: identity)

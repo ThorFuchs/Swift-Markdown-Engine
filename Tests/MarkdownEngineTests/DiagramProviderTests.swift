@@ -94,6 +94,22 @@ final class MermaidDouble: DiagramEngine {
         #expect(build.blockingProblems.contains { $0.message.hasPrefix("dark variant:") })
     }
 
+    @Test func printTargetsGetThePlannedPDFAndResolveWithoutTheCompiler() async throws {
+        let diagrams = try await provider()
+        let snapshot = try DocumentSnapshot.read(
+            SourceText("```mermaid\ngraph TD; A-->B\n```\n"), revision: DocumentRevision(1), profile: .viewMarkdownV1)
+        let resolution = await ArtifactResolver.resolve(
+            snapshot, providers: [diagrams], preferredFormats: ["application/pdf"])
+        let artwork = try #require(snapshot.occurrences.first.flatMap { resolution.result(for: $0.id) }).get()
+        #expect(artwork.format == "application/pdf")
+        #expect(artwork.data == Array("%PDF".utf8))
+        let (store, problems) = resolution.artifactStore()
+        #expect(problems.isEmpty)
+        #expect(store.artifacts(for: .diagram(language: "mermaid", source: "graph TD; A-->B\n")).map(\.format) == [.pdf])
+        let web = await ArtifactResolver.resolve(snapshot, providers: [diagrams])
+        #expect(try web.result(for: snapshot.occurrences[0].id)?.get().format == "image/svg+xml")
+    }
+
     @Test func unknownFenceLanguagesAreMissingCapabilities() async throws {
         let diagrams = try await provider()
         let build = try await Compiler.build(
