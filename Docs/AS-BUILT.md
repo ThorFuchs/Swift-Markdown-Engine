@@ -220,6 +220,15 @@ source); macOS CI runs it strict, so every diagram must render in every target.
   with their content in Word) and matrix column alignment as `m:mcJc`. The CLI resolves DOCX separately with PDF
   diagram artwork rasterized by `PDFRasterConverter.pdfToPNG` (Apple platforms) from the same snapshot, and
   `Publisher.publish(_:to:)` writes both builds as one atomic publication.
+- Frozen revisions (#10): `Compiler.build(snapshot, request:)` treats the snapshot as authoritative and reports
+  a different source digest, parse profile or semantic options (`.standard` vs `.publication`, diagram languages)
+  as `FrozenBuild.inputProblems` (`snapshot-mismatch`): an error under strict publication, a warning in a
+  preview. A snapshot from an unfinished stream is `isProvisional` (`provisional-source`), so a provisional tail
+  never becomes a final publication. Building a frozen session revision adds no parse.
+- One render per key and publication: `Compiler.buildTargets(_:request:targets:rasterConverters:)` builds pages
+  (SVG), print (Typst and PDF with PDF diagrams) and Word (PDF rasterized) from one snapshot, and each later build
+  reuses the successful results of earlier ones by render key (`ArtifactResolver.resolve(reusing:)`, counted as
+  `renderCacheHit`; bytes still count against the budget). Nothing outlives the call. The CLI uses it.
 - Known limits: strict refuses a formula Typst can only approximate (an array `\hline` reports
   "Horizontal rules end at the array's cells"); alert titles are English in every language; LibreOffice shows
   an operator that opens an `aligned` cell as a placeholder, which pandoc and Word read correctly.

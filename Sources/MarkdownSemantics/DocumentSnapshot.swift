@@ -269,6 +269,10 @@ public struct DocumentSnapshot: Sendable {
     /// ``SemanticOptions/frontMatter`` is on. Its bytes belong to no block
     /// and no occurrence.
     public let frontMatter: FrontMatter?
+    /// Whether the last block may still grow: a stream that has not
+    /// finished. A provisional snapshot is fine for a preview; strict
+    /// publication refuses it.
+    public let isProvisional: Bool
 
     /// Identity of everything that decides the parse: profile, semantic
     /// options and the original source digest.
@@ -302,7 +306,7 @@ public struct DocumentSnapshot: Sendable {
     public static func read(
         _ source: SourceText, revision: DocumentRevision, profile: MarkdownParseProfile,
         options: SemanticOptions = .standard, previous: DocumentSnapshot? = nil, counters: EngineCounters? = nil,
-        expectedOrder: [BlockID?]? = nil
+        expectedOrder: [BlockID?]? = nil, provisional: Bool = false
     ) throws(SnapshotError) -> DocumentSnapshot {
         // Front matter is blanked byte for byte (line endings kept), so the
         // parser sees blank lines and every later offset is unchanged.
@@ -334,7 +338,27 @@ public struct DocumentSnapshot: Sendable {
         var reader = Reader(source: source, parsed: parsed, semantic: semantic, options: options, revision: revision)
         return reader.snapshot(
             profileIdentity: profile.identity, previous: previous, expectedOrder: expectedOrder,
-            frontMatter: frontMatter)
+            frontMatter: frontMatter, provisional: provisional)
+    }
+
+    /// Why this snapshot does not answer a request for `source` read with
+    /// `profile` and `options`; empty when it does. The snapshot stays
+    /// authoritative: it is what was parsed and what its identities and
+    /// spans refer to.
+    public func mismatches(source: SourceText, profile: MarkdownParseProfile, options: SemanticOptions) -> [String] {
+        var result: [String] = []
+        if source.sha256 != self.source.sha256 {
+            result.append("source digest \(source.sha256.prefix(12)) differs from the snapshot's \(self.source.sha256.prefix(12))")
+        }
+        var profile = profile
+        profile.configuration.options.insert(.sourcePositions)
+        if profile.identity != profileIdentity {
+            result.append("parse profile \(profile.identity) differs from the snapshot's \(profileIdentity)")
+        }
+        if options != self.options {
+            result.append("semantic options \(options.identity) differ from the snapshot's \(self.options.identity)")
+        }
+        return result
     }
 }
 
@@ -372,7 +396,8 @@ private struct Reader {
     }
 
     mutating func snapshot(
-        profileIdentity: String, previous: DocumentSnapshot?, expectedOrder: [BlockID?]?, frontMatter: FrontMatter?
+        profileIdentity: String, previous: DocumentSnapshot?, expectedOrder: [BlockID?]?, frontMatter: FrontMatter?,
+        provisional: Bool
     ) -> DocumentSnapshot {
         // Top-level blocks; cmark moves referenced footnote definitions to the end.
         var semanticByRange: [MarkdownByteRange: Int] = [:]
@@ -450,7 +475,7 @@ private struct Reader {
         return DocumentSnapshot(
             source: source, revision: revision, profileIdentity: profileIdentity, options: options,
             parse: parsed, semantic: semantic, blocks: blocks, occurrences: occurrences, diagnostics: diagnostics, nextBlockID: next,
-            frontMatter: frontMatter)
+            frontMatter: frontMatter, isProvisional: provisional)
     }
 
     private func headingLevel(of node: MarkdownNode) -> Int? {

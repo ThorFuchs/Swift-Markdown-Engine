@@ -368,6 +368,8 @@ public actor MarkdownSession {
     }
 
     /// The current snapshot as an immutable value for a frozen build.
+    /// While a stream is open it is ``DocumentSnapshot/isProvisional``:
+    /// a preview may use it, strict publication refuses it.
     public func freeze() -> DocumentSnapshot? { snapshot }
 
     // MARK: Internals
@@ -385,7 +387,7 @@ public actor MarkdownSession {
         do {
             next = try DocumentSnapshot.read(
                 source, revision: DocumentRevision(revisionNumber), profile: profile, options: options,
-                previous: previous, counters: counters, expectedOrder: expectedOrder)
+                previous: previous, counters: counters, expectedOrder: expectedOrder, provisional: provisionalTail)
         } catch {
             revisionNumber -= 1
             throw .snapshot(error)
