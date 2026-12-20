@@ -114,6 +114,9 @@ ID and span. `swift-markdown build` writes `index.html` with `<msup><mi>x</mi><m
 
 ## Test evidence
 
+The 2026-12-20 evidence for input switching, equal-profile parity, N to N+1 under load, chunked input and
+consumer graphs is in [EVIDENCE-2026-12-20.md](EVIDENCE-2026-12-20.md).
+
 `Scripts/verify-engine.sh` reproduces everything below. `swift test`: **247 passed, 0 failed, 3 known issues**
 = Swift-MD 74 + SwiftUI-MD portable 159 (both equal to their baselines) + engine 14.
 
@@ -241,6 +244,14 @@ source); macOS CI runs it strict, so every diagram must render in every target.
   as `FrozenBuild.inputProblems` (`snapshot-mismatch`): an error under strict publication, a warning in a
   preview. A snapshot from an unfinished stream is `isProvisional` (`provisional-source`), so a provisional tail
   never becomes a final publication. Building a frozen session revision adds no parse.
+- Switching input (`StreamTransitionTests`): a stream is a transaction. `beginStream()` returns the cancelled
+  render requests of the confirmed revision N, which stays in `MarkdownSession.confirmed`; `snapshot`, `freeze()`
+  and `blockPlan` are nil until the first complete scalar, then a provisional preview at a new revision. Only a
+  successful `finish()` confirms. A malformed byte, an incomplete scalar at `finish()`, a failed read,
+  `cancelStream()` or a cancelled calling task (`SessionError.cancelled`, checked before and after the read, no
+  parse when cancelled before) closes the stream and restores N under N's revision. `beginStream()` during a
+  stream restarts it. A build of N frozen before the switch stays N. On `d9b4c6b` `freeze()` returned N
+  (`isProvisional == false`) after `beginStream()` and an old ticket was still issued.
 - One render per key and publication: `Compiler.buildTargets(_:request:targets:rasterConverters:)` builds pages
   (SVG), print (Typst and PDF with PDF diagrams) and Word (PDF rasterized) from one snapshot, and each later build
   reuses the successful results of earlier ones by render key (`ArtifactResolver.resolve(reusing:)`, counted as
