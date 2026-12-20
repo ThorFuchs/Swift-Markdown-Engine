@@ -126,3 +126,51 @@ private func content(_ output: WriterOutput<Data>) -> String {
         #expect(text.contains(expected), "LibreOffice text lacks \(expected): \(text)")
     }
 }
+
+@Test func mathMLBecomesEditableFormulaObjects() throws {
+    let inline = "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><semantics><msup><mi>x</mi><mn>2</mn></msup>"
+        + "<annotation encoding=\"application/x-tex\">x^2</annotation></semantics></math>"
+    var artifacts = ArtifactStore()
+    artifacts.add(Artifact(data: Data(inline.utf8), format: .mathML), for: .math(tex: "x^2", display: false))
+    // A display formula with only a picture keeps the picture.
+    artifacts.add(
+        Artifact(data: TestSupport.svg, format: .svg, size: ArtifactSize(width: 40, height: 20)),
+        for: .math(tex: "y", display: true))
+    // MathML without a namespace gets one.
+    artifacts.add(
+        Artifact(data: Data("<math display=\"block\"><mi>z</mi></math>".utf8), format: .mathML),
+        for: .math(tex: "z", display: true))
+    let output = try write("Inline $x^2$ and again $x^2$.\n\n$$\ny\n$$\n\n$$\nz\n$$\n", artifacts: artifacts)
+    let entries = TestSupport.entries(output.value)
+    #expect(entries.map(\.name).suffix(4) == [
+        "Pictures/image-0001.svg", "Object1/content.xml", "Object2/content.xml", "Object3/content.xml",
+    ])
+    for entry in entries.dropFirst() {
+        #expect(TestSupport.isWellFormedXML(entry.data), "\(entry.name) is not well-formed")
+    }
+    #expect(TestSupport.text(output.value, "Object1/content.xml")?.contains("<annotation encoding=\"application/x-tex\">x^2") == true)
+    #expect(TestSupport.text(output.value, "Object3/content.xml")?.contains(
+        "<math xmlns=\"http://www.w3.org/1998/Math/MathML\" display=\"block\">") == true)
+    let body = content(output)
+    #expect(body.components(separatedBy: "<draw:object xlink:href=\"./Object").count == 4)
+    #expect(body.contains("draw:style-name=\"Formula\" draw:name=\"Formula1\" text:anchor-type=\"as-char\""))
+    #expect(body.contains("xlink:href=\"Pictures/image-0001.svg\""))
+    let manifest = TestSupport.text(output.value, "META-INF/manifest.xml") ?? ""
+    #expect(manifest.contains(
+        "manifest:full-path=\"Object2/\" manifest:version=\"1.4\" manifest:media-type=\"application/vnd.oasis.opendocument.formula\""))
+    #expect(manifest.contains("manifest:full-path=\"Object2/content.xml\" manifest:media-type=\"text/xml\""))
+    #expect(output.diagnostics.isEmpty)
+}
+
+@Test func libreOfficeReadsFormulaObjects() throws {
+    var artifacts = ArtifactStore()
+    artifacts.add(
+        Artifact(data: Data("<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mfrac><mi>a</mi><mi>b</mi></mfrac></math>".utf8),
+            format: .mathML),
+        for: .math(tex: "\\frac{a}{b}", display: false))
+    let output = try write("Bruch $\\frac{a}{b}$ im Text.\n", artifacts: artifacts)
+    guard let text = try TestSupport.libreOfficeHTML(output.value, extension: "odt") else { return }
+    #expect(text.contains("Bruch") && text.contains("im Text"))
+    // LibreOffice exports an embedded formula object as an image or as MathML.
+    #expect(text.contains("<img") || text.contains("<math"), "\(text)")
+}

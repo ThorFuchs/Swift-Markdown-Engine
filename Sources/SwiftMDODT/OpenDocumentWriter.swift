@@ -80,6 +80,14 @@ public struct ODTWriter: Sendable {
         let pictures = renderer.pictures.map {
             "<manifest:file-entry manifest:full-path=\"\($0.path)\" manifest:media-type=\"\($0.format.rawValue)\"/>"
         }
+        let formulas = renderer.formulas.map { (formula: (directory: String, content: Data)) -> String in
+            let object: String =
+                "<manifest:file-entry manifest:full-path=\"\(formula.directory)/\" manifest:version=\"1.4\""
+                + " manifest:media-type=\"\(ODF.formulaMediaType)\"/>"
+            let content: String =
+                "<manifest:file-entry manifest:full-path=\"\(formula.directory)/content.xml\" manifest:media-type=\"text/xml\"/>"
+            return object + content
+        }
         let manifest =
             ODF.header
             + "<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.4\">"
@@ -87,13 +95,14 @@ public struct ODTWriter: Sendable {
             + "<manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/>"
             + "<manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/>"
             + "<manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>"
-            + pictures.joined() + "</manifest:manifest>"
-        let entries: [(name: String, data: Data)] =
-            [
-                ("mimetype", Data(ODF.mediaType.utf8)), ("content.xml", Data(content.utf8)),
-                ("styles.xml", Data(ODF.styles(options).utf8)), ("meta.xml", Data(meta.utf8)),
-                ("META-INF/manifest.xml", Data(manifest.utf8)),
-            ] + renderer.pictures.map { ($0.path, $0.data) }
+            + pictures.joined() + (formulas.joined() + "</manifest:manifest>")
+        var entries: [(name: String, data: Data)] = [
+            ("mimetype", Data(ODF.mediaType.utf8)), ("content.xml", Data(content.utf8)),
+            ("styles.xml", Data(ODF.styles(options).utf8)), ("meta.xml", Data(meta.utf8)),
+            ("META-INF/manifest.xml", Data(manifest.utf8)),
+        ]
+        entries += renderer.pictures.map { ($0.path, $0.data) }
+        entries += renderer.formulas.map { ($0.directory + "/content.xml", $0.content) }
         let data: Data
         do {
             data = try StoredZIPArchive.encode(entries)
@@ -126,6 +135,9 @@ private struct ODTRenderer {
     private(set) var diagnostics: [SemanticDiagnostic] = []
     private(set) var pictures: [(path: String, format: Artifact.Format, data: Data)] = []
     private var picturePaths: [Data: String] = [:]
+    /// Embedded formula objects (ODF 1.4, 5.2): MathML sub-documents that
+    /// office suites open as editable formulas.
+    private(set) var formulas: [(directory: String, content: Data)] = []
     private var frames = 0
     private var tables = 0
     private var writtenFootnotes: Set<Int> = []
@@ -208,7 +220,10 @@ private struct ODTRenderer {
         _ request: ArtifactRequest, fallback: String,
         as kind: SemanticDiagnostic.Fallback, label: String
     ) -> String {
-        if let frame = picture(request, at: cursor.next(request), description: label, inline: false) {
+        let occurrence = cursor.next(request)
+        if let frame = formula(request, at: occurrence, description: label, inline: false)
+            ?? picture(request, at: occurrence, description: label, inline: false)
+        {
             return "<text:p text:style-name=\"Figure\">\(frame)</text:p>"
         }
         report(kind, "No rendered \(label) was supplied; its source is written as code.")
@@ -352,7 +367,10 @@ private struct ODTRenderer {
                 }
             case .math(let tex):
                 let request = ArtifactRequest.math(tex: tex, display: false)
-                if let frame = picture(request, at: cursor.next(request), description: tex, inline: true) {
+                let occurrence = cursor.next(request)
+                if let frame = formula(request, at: occurrence, description: tex, inline: true)
+                    ?? picture(request, at: occurrence, description: tex, inline: true)
+                {
                     result += frame
                 } else {
                     report(.mathAsSource, "No rendered formula was supplied; its TeX is written.")
@@ -391,6 +409,34 @@ private struct ODTRenderer {
         return "<text:note text:id=\"ftn\(number)\" text:note-class=\"footnote\">"
             + "<text:note-citation>\(number)</text:note-citation><text:note-body>"
             + (body.isEmpty ? "<text:p text:style-name=\"Footnote\"/>" : body) + "</text:note-body></text:note>"
+    }
+
+    // MARK: Formulas
+
+    /// An embedded formula object for MathML, or nil if no MathML was
+    /// supplied. Office suites lay the formula out themselves and keep it
+    /// editable; the TeX stays as the MathML annotation and frame description.
+    private mutating func formula(
+        _ request: ArtifactRequest, at occurrence: ArtifactOccurrence?, description: String, inline: Bool
+    ) -> String? {
+        guard case .math = request,
+            let artifact = artifacts.artifact(for: request, at: occurrence, in: [.mathML]),
+            let markup = String(data: artifact.data, encoding: .utf8),
+            let start = markup.range(of: "<math"), markup.contains("</math>")
+        else { return nil }
+        let directory = "Object" + String(formulas.count + 1)
+        var math = String(markup[start.lowerBound...])
+        if !math.hasPrefix("<math xmlns=") {
+            math = "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"" + math.dropFirst("<math".count)
+        }
+        formulas.append((directory, Data((ODF.header + math).utf8)))
+        frames += 1
+        // No frame size: office suites format the object and size the frame
+        // from its layout. A guessed size would be stretched to fit.
+        return "<draw:frame draw:style-name=\"\(inline ? "Formula" : "Picture")\" draw:name=\"Formula\(frames)\""
+            + " text:anchor-type=\"as-char\" draw:z-index=\"0\"><draw:object xlink:href=\"./\(directory)\""
+            + " xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>"
+            + "<svg:desc>\(escape(description))</svg:desc></draw:frame>"
     }
 
     // MARK: Pictures
@@ -441,6 +487,9 @@ private struct ODTRenderer {
         var result =
             "<office:automatic-styles>"
             + "<style:style style:name=\"Picture\" style:family=\"graphic\"><style:graphic-properties"
+            + " style:vertical-pos=\"middle\" style:vertical-rel=\"text\" fo:border=\"none\"/></style:style>"
+        result +=
+            "<style:style style:name=\"Formula\" style:family=\"graphic\"><style:graphic-properties"
             + " style:vertical-pos=\"middle\" style:vertical-rel=\"text\" fo:border=\"none\"/></style:style>"
         if usesInlineMath {
             result +=
@@ -522,6 +571,7 @@ private struct ODTRenderer {
 
 private enum ODF {
     static let mediaType = "application/vnd.oasis.opendocument.text"
+    static let formulaMediaType = "application/vnd.oasis.opendocument.formula"
     static let header = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
     static let namespaces = """
         xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" \

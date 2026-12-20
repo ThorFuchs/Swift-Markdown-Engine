@@ -11,7 +11,7 @@
 # diagram backend is linked, so the build is a preview and every diagram is
 # expected to fall back to its source; everything else must still render.
 # Optional readers: EPUBCHECK_JAR (EPUBCheck 5.x), TYPST_BIN (Typst CLI
-# 0.15.1), pandoc, pdfinfo/pdftotext (poppler).
+# 0.15.1), pandoc, pdfinfo/pdftotext (poppler), soffice (LibreOffice, ODT).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -20,7 +20,7 @@ rm -rf "$out"
 swift build --product swift-markdown >/dev/null
 bin="$(swift build --show-bin-path)/swift-markdown"
 input=Examples/Qualification.md
-targets=html,pdf,epub,typst,docx,text,trace,manifest
+targets=html,pdf,epub,typst,docx,odt,text,trace,manifest
 
 if [[ "$(uname)" == "Darwin" ]]; then
   "$bin" build "$input" --out "$out" --target "$targets" --strict 2> "$out.log" || { cat "$out.log" >&2; exit 1; }
@@ -29,7 +29,8 @@ else
   # Without backends only diagrams may be missing: 5 diagrams, nothing else.
   unexpected="$(grep -E '^(warning|error) ' "$out.log" | grep -vE 'missing-capability|diagram-as-source' || true)"
   if [[ -n "$unexpected" ]]; then echo "unexpected diagnostics:" >&2; echo "$unexpected" >&2; exit 1; fi
-  test "$(grep -c 'diagram-as-source' "$out.log")" -eq 5
+  # Each missing diagram once per writer family that falls back (Word, ODT), deduplicated by location.
+  test "$(grep 'diagram-as-source' "$out.log" | grep -o '@[0-9]*\.\.[0-9]*' | sort -u | wc -l)" -eq 5
 fi
 cat "$out.log"
 fail() { echo "qualification: $*" >&2; exit 1; }
@@ -62,9 +63,25 @@ if command -v pandoc >/dev/null; then
   grep -qF '\frac{\partial u}{\partial t}' "$out/docx-readback.md" || fail "DOCX equation read back"
   if grep -q 'title: Wärmeleitung' "$out/docx-readback.md"; then fail "YAML leaked into DOCX"; fi
 fi
+# ODT: every formula an editable MathML object; LibreOffice opens it.
+test "$(unzip -l "$out/document.odt" | grep -c 'Object[0-9]*/content.xml')" -ge 12 || fail "ODT formula objects"
+if command -v soffice >/dev/null; then
+  profile="$(mktemp -d)"
+  soffice "-env:UserInstallation=file://$profile" --headless --convert-to pdf --outdir "$out.odt-check" "$out/document.odt" >/dev/null 2>&1
+  rm -rf "$profile"
+  pdftotext "$out.odt-check/document.pdf" - | grep -q 'Randbedingungen' || fail "LibreOffice reads the ODT"
+fi
+# LaTeX: a preview of its own, because LaTeX writes the array with a column rule as code.
+"$bin" build "$input" --out "$out.latex" --target latex 2> "$out.latex.log"
+cat "$out.latex.log"
+test "$(grep -c 'fallback:math-as-source' "$out.latex.log")" -eq 1 || fail "LaTeX keeps every other formula as TeX"
+grep -q '^\\documentclass\[11pt,a4paper\]{article}' "$out.latex/document.tex" || fail "LaTeX article"
+grep -qF '\title{Wärmeleitung in dünnen Platten}' "$out.latex/document.tex" || fail "LaTeX title"
+grep -qF '\frac{\partial u}{\partial t}' "$out.latex/document.tex" || fail "LaTeX formula"
 if [[ "$(uname)" == "Darwin" ]]; then
   # Real diagrams: SVG in HTML, PNG in Word, assets in Typst.
   test "$(grep -o '<figure class="diagram' "$out/index.html" | wc -l)" -eq 5 || fail "HTML diagrams"
   test "$(unzip -l "$out/document.docx" | grep -c 'word/media/.*\.png')" -ge 5 || fail "DOCX diagram pictures"
+  test "$(unzip -l "$out/document.odt" | grep -c 'Pictures/.*\.png')" -ge 5 || fail "ODT diagram pictures"
 fi
 echo "qualification passed: $out"

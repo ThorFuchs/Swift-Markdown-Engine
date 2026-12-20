@@ -47,6 +47,9 @@ public struct CompilationRequest: Sendable {
     /// example Swift-Typst via MarkdownEnginePDF. Without it the PDF target
     /// fails with ``PDFRenderingError/unavailable``.
     public var pdf: PDFRenderer?
+    /// Page setup of the office and LaTeX targets (DOCX, ODT, LaTeX). The
+    /// host owns it, for example from its export settings.
+    public var pageSetup: PageSetup
 
     /// Creates a request.
     public init(
@@ -56,7 +59,7 @@ public struct CompilationRequest: Sendable {
         mathContext: (any MathContextProvider)? = nil, typstMath: TypstWriter.MathRenderer? = nil,
         converters: [ArtifactConverter] = [], preferredFormats: [String] = ["application/mathml+xml", "image/svg+xml", "image/png"],
         policy: PublicationPolicy = .preview, budget: ResourceBudget = .unlimited, metadata: [String: String] = [:],
-        stylesheets: [String] = [], pdf: PDFRenderer? = nil
+        stylesheets: [String] = [], pdf: PDFRenderer? = nil, pageSetup: PageSetup = PageSetup()
     ) {
         self.source = source
         self.profile = profile
@@ -73,6 +76,32 @@ public struct CompilationRequest: Sendable {
         self.metadata = metadata
         self.stylesheets = stylesheets
         self.pdf = pdf
+        self.pageSetup = pageSetup
+    }
+}
+
+/// Page setup the office and LaTeX writers share.
+public struct PageSetup: Sendable, Hashable {
+    /// The paper size.
+    public enum Paper: String, Sendable, Hashable, CaseIterable {
+        /// ISO A4.
+        case a4
+        /// US Letter.
+        case letter
+    }
+
+    /// The paper size.
+    public var paper: Paper
+    /// Body text size in points (DOCX and ODT).
+    public var bodyFontSize: Int
+    /// Whether each top-level heading starts a new page (DOCX and ODT).
+    public var headingPageBreak: Bool
+
+    /// A page setup; A4, 11 pt, no heading page breaks by default.
+    public init(paper: Paper = .a4, bodyFontSize: Int = 11, headingPageBreak: Bool = false) {
+        self.paper = paper
+        self.bodyFontSize = bodyFontSize
+        self.headingPageBreak = headingPageBreak
     }
 }
 
@@ -99,6 +128,8 @@ public struct FrozenBuild: Sendable {
     public let pdf: PDFRenderer?
     /// Extra page CSS, frozen with the build.
     public let stylesheets: [String]
+    /// Page setup of the office and LaTeX targets, frozen with the build.
+    public let pageSetup: PageSetup
     /// Counter values when the build was frozen.
     public let counters: [EngineCounters.Event: Int]
     /// Why the snapshot does not match the request it was built for, or is
@@ -191,7 +222,7 @@ public enum Compiler {
             snapshot: snapshot, policy: request.policy, parameters: request.parameters,
             providers: request.providers.map(\.identity), mathContextProvider: request.mathContext?.identity,
             metadata: request.metadata, typstMath: request.typstMath, converters: request.converters,
-            pdf: request.pdf, stylesheets: request.stylesheets, counters: counters.snapshot,
+            pdf: request.pdf, stylesheets: request.stylesheets, pageSetup: request.pageSetup, counters: counters.snapshot,
             inputProblems: inputProblems, resolution: resolution)
     }
 
@@ -202,8 +233,11 @@ public enum Compiler {
     ///   normally vector SVG;
     /// - print (Typst, PDF) with vector PDF diagrams, because Typst cannot
     ///   draw SVG labels written as `foreignObject`;
-    /// - Word (DOCX) with PDF diagrams and `rasterConverters`, such as
+    /// - office (DOCX, ODT) with PDF diagrams and `rasterConverters`, such as
     ///   `PDFRasterConverter.pdfToPNG`, when there are any.
+    ///
+    /// LaTeX joins the pages: it writes formulas as TeX and diagrams as
+    /// source, so it needs no artwork of its own.
     ///
     /// Without diagrams every target shares one build. Later builds reuse
     /// every equal render key of earlier ones, so a formula renders once
@@ -216,7 +250,7 @@ public enum Compiler {
             if case .diagram = $0.kind { true } else { false }
         }
         let print = hasDiagrams ? targets.filter { $0 == .typst || $0 == .pdf } : []
-        let office = hasDiagrams && !rasterConverters.isEmpty ? targets.filter { $0 == .docx } : []
+        let office = hasDiagrams && !rasterConverters.isEmpty ? targets.filter { $0 == .docx || $0 == .odt } : []
         let pages = targets.filter { !print.contains($0) && !office.contains($0) }
         let vectorPDF = ["application/mathml+xml", "application/pdf", "image/svg+xml", "image/png"]
         var parts: [(build: FrozenBuild, targets: [OutputTarget])] = []
