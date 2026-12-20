@@ -1,13 +1,23 @@
 DiagramArtworkProvider | @MainActor final class DiagramArtworkProvider
 DiagramArtworkProvider.artworkIdentity | nonisolated var artworkIdentity: String? { get }
+DiagramArtworkProvider.documentStyle | @MainActor let documentStyle: DiagramDocumentStyle?
 DiagramArtworkProvider.identity(for:) | nonisolated static func identity(for descriptors: [DiagramEngineDescriptor]) -> String
-DiagramArtworkProvider.init(registry:) | @MainActor init(registry: DiagramRegistry = .standard())
+DiagramArtworkProvider.init(registry:documentStyle:) | @MainActor init(registry: DiagramRegistry = .standard(), documentStyle: DiagramDocumentStyle? = nil)
 DiagramArtworkProvider.kinds | @MainActor var kinds: Set<SpecialContentKind> { get }
 DiagramArtworkProvider.producerCalls | @MainActor var producerCalls: Int { get }
 DiagramArtworkProvider.registrations | nonisolated static var registrations: [DiagramRegistry.Registration] { get }
 DiagramArtworkProvider.render(_:) | @MainActor func render(_ request: RichArtifactRequest) async throws -> NativeRichPDF
 DiagramArtworkProvider.revision | nonisolated static let revision: String
+DiagramDocumentStyle | struct DiagramDocumentStyle
+DiagramDocumentStyle.dark | let dark: DiagramStyle
+DiagramDocumentStyle.identity | let identity: String
+DiagramDocumentStyle.init(_:) | init(_ theme: ResolvedTheme)
+DiagramDocumentStyle.init(light:dark:) | init(light: DiagramStyle, dark: DiagramStyle)
+DiagramDocumentStyle.light | let light: DiagramStyle
+DiagramDocumentStyle.style(_:) | static func style(_ content: RichContentStyle) -> DiagramStyle
+DiagramDocumentStyle.style(for:) | func style(for appearance: RichArtifactAppearance) -> DiagramStyle
 MarkdownArtworkEngineRegistration.diagrams | static let diagrams: MarkdownArtworkEngineRegistration
+MarkdownArtworkEngineRegistration.diagrams(style:) | static func diagrams(style: DiagramDocumentStyle) -> MarkdownArtworkEngineRegistration
 SpecialContentAdmission.addingDiagramFences(_:) | func addingDiagramFences(_ registrations: [DiagramRegistry.Registration] = DiagramArtworkProvider.registrations) throws(SpecialContentAdmissionError) -> SpecialContentAdmission
 SpecialContentAdmission.standardWithDiagrams | static let standardWithDiagrams: SpecialContentAdmission
 SpecialContentKind.diagram(_:) | static func diagram(_ language: DiagramLanguage) -> SpecialContentKind

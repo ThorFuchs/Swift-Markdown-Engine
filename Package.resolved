@@ -1,13 +1,13 @@
 {
-  "originHash" : "f080d251648f719c22f45bbacb2ab67e0d4c4b72d166d2aacfa4797b3b725a9b",
+  "originHash" : "4d320879e2e2b6b1dc39dd25f2d493c087496cbe2ff38c581329a8e28de52d75",
   "pins" : [
     {
       "identity" : "swift-antv",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-AntV.git",
       "state" : {
-        "revision" : "866c2281720f046607f686163c661bd36035e922",
-        "version" : "0.1.1"
+        "revision" : "7be758c5af6cbb81e64afcb11910cf4acaebec59",
+        "version" : "0.2.0"
       }
     },
     {
@@ -20,12 +20,30 @@
       }
     },
     {
+      "identity" : "swift-cartography",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ThorFuchs/Swift-Cartography.git",
+      "state" : {
+        "revision" : "eb84090b4a165387312c67894aae634249e6b9dd",
+        "version" : "0.2.0"
+      }
+    },
+    {
       "identity" : "swift-color",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-Color.git",
       "state" : {
         "revision" : "ecd39842dc2a859a720fcafe2ed3c910b4c0d585",
         "version" : "0.1.1"
+      }
+    },
+    {
+      "identity" : "swift-color-graphics",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ThorFuchs/Swift-Color-Graphics.git",
+      "state" : {
+        "revision" : "5e345697bea649b6c424c591378ff35a1ba29064",
+        "version" : "0.1.0"
       }
     },
     {
@@ -60,7 +78,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-Diagram-Engine.git",
       "state" : {
-        "revision" : "17cb8193712e9f28817de9b8fb0d2fb818e1295c"
+        "revision" : "e065483510a3d2a90db08dfe421dc5a8e91146fa"
       }
     },
     {
@@ -68,8 +86,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-DiagramKit.git",
       "state" : {
-        "revision" : "7ea94f9776be2a2f4d5bfcfc119bc9c83c0b0b75",
-        "version" : "0.3.0"
+        "revision" : "31e3d56558094a4079643c2fd839eb918867f8e9",
+        "version" : "0.3.1"
       }
     },
     {
@@ -86,8 +104,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-ECharts.git",
       "state" : {
-        "revision" : "8f13575ecfa7d4f54c26e6171ce9d1d39e1432cf",
-        "version" : "0.2.1"
+        "revision" : "b0afadbe092aca472ef09b98e941723773872594",
+        "version" : "0.3.0"
       }
     },
     {
@@ -158,8 +176,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-Mermaid.git",
       "state" : {
-        "revision" : "475e5ccf4c6f04a591cf424a55cd531a818be196",
-        "version" : "0.4.1"
+        "revision" : "a3ff30a5367e69f352b4fc24ce29379fa1bb6f3a",
+        "version" : "0.4.2"
       }
     },
     {
@@ -167,8 +185,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-PlantUML.git",
       "state" : {
-        "revision" : "d5514474bc9b5a80dd774fb30dd8f383963d1de3",
-        "version" : "0.1.0"
+        "revision" : "35f4b3257e6823a9963ebb876c3e8c617d7d9742",
+        "version" : "0.2.0"
       }
     },
     {
@@ -177,6 +195,15 @@
       "location" : "https://github.com/ThorFuchs/Swift-Plot.git",
       "state" : {
         "revision" : "5e8097baf025daabecde4acf9a44f3d825c36415",
+        "version" : "0.1.0"
+      }
+    },
+    {
+      "identity" : "swift-temporal-graphics",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ThorFuchs/Swift-Temporal-Graphics.git",
+      "state" : {
+        "revision" : "6d9bf3c3c4d003a42e4b3a4b4b78c5f89f9384e6",
         "version" : "0.1.0"
       }
     },
@@ -212,8 +239,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-Vega-Lite.git",
       "state" : {
-        "revision" : "0a521eb9443f3ddd66146a26c186aae47b2fb123",
-        "version" : "0.1.1"
+        "revision" : "6677913b22a19935cef3305dbb677d9176d584e4",
+        "version" : "0.2.0"
       }
     }
   ],

@@ -50,7 +50,7 @@ var dependencies: [Package.Dependency] = [
     // Trait `Diagrams`: SwiftUIMDDiagrams on Apple platforms, MarkdownEngineDiagrams everywhere.
     // Replaces Swift-Diagrams 0.3, whose products the Diagram Engine keeps, so `Diagrams` exists once.
     // Pinned to the reviewed Diagram Engine candidate until it is released.
-    .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", revision: "17cb8193712e9f28817de9b8fb0d2fb818e1295c"),
+    .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", revision: "e065483510a3d2a90db08dfe421dc5a8e91146fa"),
     // Trait `PDF`: MarkdownEnginePDF typesets the Typst target with the embedded Typst compiler.
     .package(url: "https://github.com/ThorFuchs/Swift-Typst.git", .upToNextMinor(from: "1.7.0")),
 ]
@@ -157,8 +157,10 @@ products += [
 ]
 targets += [
     .target(name: "SwiftUIMD", dependencies: ["SwiftUIMDCore", gfm]),
+    // SwiftUI-MD PR 61: diagrams take on the document style (DiagramDocumentStyle).
     .target(name: "SwiftUIMDDiagrams", dependencies: [
-        "SwiftUIMD", "SwiftUIMDCore",
+        "SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDDocumentStyles",
+        .product(name: "DocumentStyles", package: "Swift-DocStudio"),
         .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
         .product(name: "DiagramEngines", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
     ]),
@@ -169,6 +171,11 @@ targets += [
     .executableTarget(name: "SwiftUIMDSpecimen", dependencies: ["SwiftUIMD", "SwiftUIMDCore"]),
     .target(name: "SwiftUIMDEditor", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDEditorCore"]),
     .testTarget(name: "SwiftUIMDTests", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDEditor"]),
+    .testTarget(name: "SwiftUIMDDiagramsTests", dependencies: [
+        "SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDDiagrams", "SwiftUIMDDocumentStyles",
+        .product(name: "DocumentStyles", package: "Swift-DocStudio"),
+        .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
+    ]),
 ]
 #endif
 

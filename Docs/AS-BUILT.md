@@ -110,7 +110,7 @@ ID and span. `swift-markdown build` writes `index.html` with `<msup><mi>x</mi><m
 | MediaCatalog | content digest | real; host-admitted bytes only, no IO | `MarkdownCompiler` |
 | DiagramDouble, MathDouble | 1 | **test doubles**, `isTestDouble: true` in every result and manifest | tests only |
 | Swift-Diagrams engines | 0.3 | not linked on Linux (WebKit, Java); `SwiftUIMDDiagrams` on macOS | — |
-| Swift-Diagram-Engine runtime (added later) | candidate `17cb819` | real; `DiagramRuntimeProvider`, backends Apple only | `MarkdownEngineDiagrams`, trait `Diagrams` |
+| Swift-Diagram-Engine runtime (added later) | main `e065483` (was `17cb819`) | real; `DiagramRuntimeProvider`, backends Apple only | `MarkdownEngineDiagrams`, trait `Diagrams` |
 
 ## Test evidence
 
@@ -264,11 +264,19 @@ source); macOS CI runs it strict, so every diagram must render in every target.
 
 ### Diagrams through Swift-Diagram-Engine
 
-Swift-Diagrams 0.3 is replaced by the Swift-Diagram-Engine candidate, pinned to the reviewed revision
-`17cb819` of its PR 1 until it is released. Its `Diagrams` and `DiagramEngines` products keep their names, so
+Swift-Diagrams 0.3 is replaced by the Swift-Diagram-Engine candidate, pinned to a reviewed main revision
+until it is released: first `17cb819` (its PR 1), since 2026-12-20 `e065483`, which converts diagram font sizes
+between CSS pixels and typographic points (Diagram Engine PR 7) and requires Mermaid 0.4.2, ECharts 0.3.0,
+Vega-Lite 0.2.0, AntV 0.2.0, PlantUML 0.2.0 and DiagramKit 0.3.1. Its new temporal, colour and map engines are
+linked on macOS and iOS only. Its `Diagrams` and `DiagramEngines` products keep their names, so
 the package graph has one `Diagrams` module. `MarkdownEngineDiagrams` adds `DiagramRuntimeProvider`, a real
 `ArtifactProvider` over an injected `DiagramRuntime`. The CLI injects `DiagramRuntime.standard()`.
 
+- Document style (SwiftUI-MD PR 61, imported 2026-12-20): `DiagramDocumentStyle` builds light and dark
+  `DiagramStyle` values from the DocumentStyles theme (font, size in points, ink, background, rule, accent,
+  palette). `DiagramArtworkProvider(documentStyle:)` passes them as `DiagramRequest.style`, and the style is
+  part of the artwork identity. SwiftUI-MD built this on Swift-Diagrams 0.4; here it runs on Swift-Diagram-Engine,
+  whose DiagramKit 0.3.1 has the same `DiagramStyle`. Its two tests run on macOS (`SwiftUIMDDiagramsTests`).
 - On Linux no backend is linked. Both pilot diagrams are reported as missing capabilities with the runtime's
   reason ("not available on linux; it is linked on macOS, iOS, visionOS"). The source stays, and strict refuses.
 - `DiagramProviderTests` drive the real runtime with a labelled Mermaid test backend: SVG artwork, dark
