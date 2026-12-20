@@ -22,6 +22,26 @@ public struct SwiftMathMLProvider: ArtifactProvider, MathContextProvider {
     /// Creates a provider.
     public init(globalGroup: Bool = false) { self.globalGroup = globalGroup }
 
+    /// The CSS that Swift Math Engine's MathML expects (array rules, row
+    /// gaps, overline and underline segments): include it once in every page
+    /// that shows this provider's formulas (``CompilationRequest/stylesheets``).
+    /// Without it, `\hline` and `|` column rules in arrays are not drawn.
+    ///
+    /// The engine adds the row-gap and double-rule parts only to formulas
+    /// that use them; this is their union, read from one formula that uses
+    /// both. Every selector is scoped to `math.swiftmath`.
+    public static let pageStylesheet: String = {
+        let sample = #"\begin{array}{c||c} a & b \\[2pt] \hline c & d \end{array}"#
+        for tex in [sample, "x"] {
+            if let css = try? MathMLEngine().render(tex, mode: .display, options: RenderOptions()).stylesheet,
+                !css.isEmpty
+            {
+                return css
+            }
+        }
+        return ""
+    }()
+
     public var identity: ProviderIdentity {
         ProviderIdentity(name: "SwiftMathML", version: swiftMathEngineVersion + (globalGroup ? "+global" : ""))
     }

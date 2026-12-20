@@ -175,6 +175,10 @@ public struct SemanticOptions: Sendable, Hashable {
     public var diagramLanguages: Set<String>
     /// Deepest nesting accepted.
     public var maximumDepth: Int
+    /// Whether a leading YAML block (``FrontMatter``) is read as metadata
+    /// instead of Markdown. Off in ``standard`` so interactive paths keep
+    /// every byte in a block; on in ``publication``.
+    public var frontMatter: Bool
 
     /// The diagram languages of Swift-Diagrams 0.3 and GitHub's math fence.
     public static let standard = SemanticOptions(
@@ -184,11 +188,22 @@ public struct SemanticOptions: Sendable, Hashable {
         ],
         maximumDepth: 64)
 
+    /// ``standard`` with YAML front matter read as metadata: the compiler's
+    /// default for publishing documents.
+    public static let publication: SemanticOptions = {
+        var options = SemanticOptions.standard
+        options.frontMatter = true
+        return options
+    }()
+
     /// Creates options.
-    public init(mathLanguages: Set<String>, diagramLanguages: Set<String>, maximumDepth: Int = 64) {
+    public init(
+        mathLanguages: Set<String>, diagramLanguages: Set<String>, maximumDepth: Int = 64, frontMatter: Bool = false
+    ) {
         self.mathLanguages = Set(mathLanguages.map { $0.lowercased() })
         self.diagramLanguages = Set(diagramLanguages.map { $0.lowercased() })
         self.maximumDepth = maximumDepth
+        self.frontMatter = frontMatter
     }
 
     /// The equivalent Swift-MD projection settings.
@@ -201,6 +216,7 @@ public struct SemanticOptions: Sendable, Hashable {
     public var identity: String {
         "math[\(mathLanguages.sorted().joined(separator: ","))]"
             + "-diagram[\(diagramLanguages.sorted().joined(separator: ","))]-depth\(maximumDepth)"
+            + (frontMatter ? "-frontmatter" : "")
     }
 
     /// The fence classification every path uses.
@@ -249,6 +265,10 @@ public struct DocumentSnapshot: Sendable {
     public let diagnostics: [EngineDiagnostic]
     /// The next unused block identity of this document history.
     public let nextBlockID: UInt64
+    /// Leading YAML metadata, read only when
+    /// ``SemanticOptions/frontMatter`` is on. Its bytes belong to no block
+    /// and no occurrence.
+    public let frontMatter: FrontMatter?
 
     /// Identity of everything that decides the parse: profile, semantic
     /// options and the original source digest.
@@ -284,11 +304,22 @@ public struct DocumentSnapshot: Sendable {
         options: SemanticOptions = .standard, previous: DocumentSnapshot? = nil, counters: EngineCounters? = nil,
         expectedOrder: [BlockID?]? = nil
     ) throws(SnapshotError) -> DocumentSnapshot {
+        // Front matter is blanked byte for byte (line endings kept), so the
+        // parser sees blank lines and every later offset is unchanged.
+        var parserText = source.parserText
+        var frontMatter: FrontMatter?
+        if options.frontMatter, let found = FrontMatter.detect(parserText: parserText) {
+            frontMatter = FrontMatter(
+                span: source.originalRange(ofParserRange: found.parserRange), raw: found.raw, fields: found.fields)
+            var bytes = Array(parserText.utf8)
+            for index in found.parserRange where bytes[index] != 0x0A { bytes[index] = 0x20 }
+            parserText = String(decoding: bytes, as: UTF8.self)
+        }
         let parsed: MarkdownDocument
         do {
             var profile = profile
             profile.configuration.options.insert(.sourcePositions)
-            parsed = try profile.parse(source.parserText)
+            parsed = try profile.parse(parserText)
         } catch {
             throw .parser(String(describing: error))
         }
@@ -301,7 +332,9 @@ public struct DocumentSnapshot: Sendable {
         }
         counters?.record(.projection)
         var reader = Reader(source: source, parsed: parsed, semantic: semantic, options: options, revision: revision)
-        return reader.snapshot(profileIdentity: profile.identity, previous: previous, expectedOrder: expectedOrder)
+        return reader.snapshot(
+            profileIdentity: profile.identity, previous: previous, expectedOrder: expectedOrder,
+            frontMatter: frontMatter)
     }
 }
 
@@ -339,7 +372,7 @@ private struct Reader {
     }
 
     mutating func snapshot(
-        profileIdentity: String, previous: DocumentSnapshot?, expectedOrder: [BlockID?]?
+        profileIdentity: String, previous: DocumentSnapshot?, expectedOrder: [BlockID?]?, frontMatter: FrontMatter?
     ) -> DocumentSnapshot {
         // Top-level blocks; cmark moves referenced footnote definitions to the end.
         var semanticByRange: [MarkdownByteRange: Int] = [:]
@@ -416,7 +449,8 @@ private struct Reader {
         }
         return DocumentSnapshot(
             source: source, revision: revision, profileIdentity: profileIdentity, options: options,
-            parse: parsed, semantic: semantic, blocks: blocks, occurrences: occurrences, diagnostics: diagnostics, nextBlockID: next)
+            parse: parsed, semantic: semantic, blocks: blocks, occurrences: occurrences, diagnostics: diagnostics, nextBlockID: next,
+            frontMatter: frontMatter)
     }
 
     private func headingLevel(of node: MarkdownNode) -> Int? {

@@ -19,7 +19,7 @@ public enum SwiftMathTypstRenderer {
                 request.tex, mode: request.display ? .display : .inline, options: options, policy: .approximate)
             return TypstMath(
                 body: document.body, tag: document.tag, isExact: document.fidelity == .exact,
-                notes: document.diagnostics.map { String(describing: $0) }, macros: document.macros)
+                notes: document.diagnostics.map(\.message), macros: document.macros)
         }
     }
 }

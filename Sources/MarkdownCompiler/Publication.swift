@@ -34,24 +34,41 @@ public enum Publisher {
     public static func publish(_ build: FrozenBuild, targets: [OutputTarget], to directory: URL) throws
         -> [EngineDiagnostic]
     {
+        try publish([(build, targets)], to: directory)
+    }
+
+    /// Writes the targets of several builds of one source into `directory`
+    /// as one publication, for targets that need artwork in different
+    /// formats (vector pictures for HTML, raster pictures for DOCX). Builds
+    /// made with ``Compiler/build(_:request:counters:)`` from one snapshot
+    /// share its single parse.
+    ///
+    /// - Returns: Every diagnostic of the published outputs.
+    /// - Throws: ``PublicationError``; then `directory` is unchanged. Strict
+    ///   builds refuse when any of their outputs has an error.
+    @discardableResult
+    public static func publish(_ parts: [(build: FrozenBuild, targets: [OutputTarget])], to directory: URL) throws
+        -> [EngineDiagnostic]
+    {
         var files: [OutputFile] = []
         var diagnostics: [EngineDiagnostic] = []
-        for target in targets {
-            let output: BuildOutput
-            do {
-                output = try build.write(target)
-            } catch {
-                throw PublicationError.fileSystem("writer \(target.rawValue) failed: \(error)")
-            }
-            files += output.files
-            for diagnostic in output.diagnostics where !diagnostics.contains(diagnostic) {
-                diagnostics.append(diagnostic)
+        var blocking: [EngineDiagnostic] = []
+        for (build, targets) in parts {
+            for target in targets {
+                let output: BuildOutput
+                do {
+                    output = try build.write(target)
+                } catch {
+                    throw PublicationError.fileSystem("writer \(target.rawValue) failed: \(error)")
+                }
+                files += output.files
+                for diagnostic in output.diagnostics where !diagnostics.contains(diagnostic) {
+                    diagnostics.append(diagnostic)
+                    if build.policy == .strict, diagnostic.severity == .error { blocking.append(diagnostic) }
+                }
             }
         }
-        if build.policy == .strict {
-            let blocking = diagnostics.filter { $0.severity == .error }
-            if !blocking.isEmpty { throw PublicationError.incomplete(blocking) }
-        }
+        if !blocking.isEmpty { throw PublicationError.incomplete(blocking) }
         try commit(files, to: directory)
         return diagnostics
     }

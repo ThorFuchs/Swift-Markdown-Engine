@@ -28,6 +28,12 @@ public enum SemanticTrace {
                     + "endings=\(source.lineEndings.rawValue)")
         }
         if detail.contains(.identities) { lines.append("revision \(snapshot.revision.number)") }
+        if let frontMatter = snapshot.frontMatter {
+            var line = "front-matter"
+            if detail.contains(.spans) { line += " span=\(frontMatter.span.lowerBound)..\(frontMatter.span.upperBound)" }
+            line += " fields=" + frontMatter.fields.map(\.key).joined(separator: ",")
+            lines.append(line)
+        }
         for block in snapshot.blocks {
             var line = "block \(block.index) \(block.kind.rawValue)"
             if detail.contains(.identities) { line += " id=\(block.id)" }
