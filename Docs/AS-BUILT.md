@@ -171,6 +171,9 @@ External clients, built as separate packages:
    edits. Content keys include resolved references, so a block whose link target changed is prepared anew.
    Still open: a windowed parse (SwiftUIMDCore P1-3) as the session's parse step, once its equivalence
    proof covers the engine snapshot.
+   Measured later (`SessionScaleTests`, 2 MB book, 4,650 blocks, release): an edit takes 129 ms, of which the
+   SwiftGFM parse is 47 ms; the windowed editor path takes 22 to 36 ms. See
+   [BlockEditorSession.md](BlockEditorSession.md), gap 4.
 5. **Dependency resolution.** The merged package resolves Swift-Highlight 1.12.0 within SwiftUI-MD's
    `from: "1.1.0"` range, where SwiftUI-MD's lock held 1.1.0. All 159 SwiftUI-MD tests pass with it.
 6. **Package identity.** Consumers that switch from the Swift-MD or SwiftUI-MD URLs to this repository get a

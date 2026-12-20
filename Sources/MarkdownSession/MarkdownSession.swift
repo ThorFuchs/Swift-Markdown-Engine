@@ -31,6 +31,25 @@ public enum SessionError: Error, Sendable, Hashable {
     case invalidUTF8(offset: Int)
     /// The source could not be read.
     case snapshot(SnapshotError)
+    /// A structural edit named blocks that are not a contiguous run of the
+    /// current revision, or a target inside the moved run.
+    case invalidBlocks
+}
+
+/// A structural edit on whole top-level blocks, by identity. The session
+/// writes the bytes itself, keeps every byte outside the affected blocks
+/// and gives every block its identity from the intent: moved blocks keep
+/// theirs, copies are new (Docs/BlockEditorSession.md, gap 1a).
+public enum StructuralEdit: Sendable, Hashable {
+    /// Moves a contiguous run of blocks before `before`, or to the end when
+    /// nil. Separators stay where they are; the bodies change places.
+    case move([BlockID], before: BlockID?)
+    /// Inserts a copy of a contiguous run right after it.
+    case duplicate([BlockID])
+    /// Removes a contiguous run with one separator.
+    case delete([BlockID])
+    /// Inserts Markdown as new blocks after `after`, or at the start when nil.
+    case insert(String, after: BlockID?)
 }
 
 /// How blocks changed between two revisions.
@@ -219,6 +238,18 @@ public actor MarkdownSession {
         return try commit(SourceText(validated: updated), provisionalTail: false)
     }
 
+    /// Applies a structural edit made against the current revision.
+    @discardableResult
+    public func apply(_ edit: StructuralEdit, base: DocumentRevision) throws(SessionError) -> BlockDelta {
+        guard !isStreaming else { throw .streamState("edit while streaming") }
+        guard let snapshot else { throw .streamState("edit before open") }
+        guard base == snapshot.revision else { throw .staleBase(expected: snapshot.revision, actual: base) }
+        let layout = BlockLayout(snapshot)
+        guard let (updated, expected) = layout.apply(edit) else { throw .invalidBlocks }
+        bytes = updated
+        return try commit(SourceText(validated: updated), provisionalTail: false, expectedOrder: expected)
+    }
+
     /// Shows a block as editable source, or none.
     public func activate(_ block: BlockID?) { activeBlock = block }
 
@@ -345,14 +376,16 @@ public actor MarkdownSession {
         ArtifactPlan.make(snapshot, providers: providers, parameters: parameters, mathContext: mathContext)
     }
 
-    private func commit(_ source: SourceText, provisionalTail: Bool) throws(SessionError) -> BlockDelta {
+    private func commit(
+        _ source: SourceText, provisionalTail: Bool, expectedOrder: [BlockID?]? = nil
+    ) throws(SessionError) -> BlockDelta {
         revisionNumber += 1
         let previous = snapshot
         let next: DocumentSnapshot
         do {
             next = try DocumentSnapshot.read(
                 source, revision: DocumentRevision(revisionNumber), profile: profile, options: options,
-                previous: previous, counters: counters)
+                previous: previous, counters: counters, expectedOrder: expectedOrder)
         } catch {
             revisionNumber -= 1
             throw .snapshot(error)

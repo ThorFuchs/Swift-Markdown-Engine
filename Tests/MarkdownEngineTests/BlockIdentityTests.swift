@@ -136,4 +136,96 @@ import Testing
         #expect(BlockOrder.moved(from: ids, to: ids.reversed()).count == 5)
         #expect(BlockOrder.moved(from: ids, to: [ids[1], ids[0], BlockID(9)]).count == 1, "inserted blocks are not moves")
     }
+
+    // MARK: Structural edits with intent
+
+    func ids(_ session: MarkdownSession) async throws -> [BlockID] {
+        try #require(await session.snapshot).blocks.map(\.id)
+    }
+
+    func text(_ session: MarkdownSession) async throws -> String {
+        String(decoding: try #require(await session.snapshot).source.bytes, as: UTF8.self)
+    }
+
+    @Test func aStructuralSectionMoveKeepsIdentitiesOfEqualBlocks() async throws {
+        let session = MarkdownSession()
+        try await session.open(SourceText("# A\n\nTODO.\n\n# B\n\nTODO.\n"))
+        let order = try await ids(session)
+        // Bytes alone are ambiguous here: both sections hold "TODO.".
+        let delta = try await session.apply(.move([order[2], order[3]], before: order[0]), base: DocumentRevision(1))
+        #expect(try await text(session) == "# B\n\nTODO.\n\n# A\n\nTODO.\n")
+        #expect(try await ids(session) == [order[2], order[3], order[0], order[1]])
+        #expect(delta.changed.isEmpty && delta.inserted.isEmpty && delta.removed.isEmpty)
+        #expect(delta.moved.count == 2)
+        try await expectFreshParseAgrees(session)
+    }
+
+    @Test func aStructuralMoveKeepsBOMCRLFAndTheTrailingBytes() async throws {
+        let session = MarkdownSession()
+        let source = [0xEF, 0xBB, 0xBF] + Array("One.\r\n\r\nTwo.\r\n\r\nThree.".utf8)
+        try await session.open(SourceText(bytes: source))
+        let order = try await ids(session)
+        try await session.apply(.move([order[0]], before: nil), base: DocumentRevision(1))
+        let bytes = try #require(await session.snapshot).source.bytes
+        #expect(bytes == [0xEF, 0xBB, 0xBF] + Array("Two.\r\n\r\nThree.\r\n\r\nOne.".utf8))
+        #expect(try await ids(session) == [order[1], order[2], order[0]])
+        try await expectFreshParseAgrees(session)
+    }
+
+    @Test func structuralDuplicateDeleteAndInsertKeepUntouchedIdentities() async throws {
+        let session = MarkdownSession()
+        try await session.open(SourceText("A.\n\nB.\n\nC.\n"))
+        let order = try await ids(session)
+
+        let duplicate = try await session.apply(.duplicate([order[0], order[1]]), base: DocumentRevision(1))
+        #expect(try await text(session) == "A.\n\nB.\n\nA.\n\nB.\n\nC.\n")
+        #expect(duplicate.inserted.count == 2 && duplicate.moved.isEmpty)
+        #expect(try await ids(session) == [order[0], order[1]] + duplicate.inserted + [order[2]])
+
+        let delete = try await session.apply(.delete(duplicate.inserted), base: DocumentRevision(2))
+        #expect(try await text(session) == "A.\n\nB.\n\nC.\n")
+        #expect(Set(delete.removed) == Set(duplicate.inserted))
+        #expect(try await ids(session) == order)
+
+        let last = try await session.apply(.delete([order[2]]), base: DocumentRevision(3))
+        #expect(try await text(session) == "A.\n\nB.\n")
+        #expect(last.removed == [order[2]])
+
+        let insert = try await session.apply(.insert("# New\n\nText.", after: order[0]), base: DocumentRevision(4))
+        #expect(try await text(session) == "A.\n\n# New\n\nText.\n\nB.\n")
+        #expect(insert.inserted.count == 2)
+        #expect(try await ids(session) == [order[0]] + insert.inserted + [order[1]])
+
+        let first = try await session.apply(.insert("Zero.", after: nil), base: DocumentRevision(5))
+        #expect(try await text(session) == "Zero.\n\nA.\n\n# New\n\nText.\n\nB.\n")
+        #expect(first.inserted.count == 1)
+        try await expectFreshParseAgrees(session)
+    }
+
+    @Test func structuralEditsRefuseUnknownRunsAndStaleBases() async throws {
+        let session = MarkdownSession()
+        try await session.open(SourceText("A.\n\nB.\n\nC.\n"))
+        let order = try await ids(session)
+        await #expect(throws: SessionError.invalidBlocks) {
+            try await session.apply(.move([order[0], order[2]], before: nil), base: DocumentRevision(1))
+        }
+        await #expect(throws: SessionError.invalidBlocks) {
+            try await session.apply(.move([order[0], order[1]], before: order[1]), base: DocumentRevision(1))
+        }
+        await #expect(throws: SessionError.invalidBlocks) {
+            try await session.apply(.delete([BlockID(99)]), base: DocumentRevision(1))
+        }
+        await #expect(throws: SessionError.staleBase(expected: DocumentRevision(1), actual: DocumentRevision(7))) {
+            try await session.apply(.delete([order[0]]), base: DocumentRevision(7))
+        }
+        #expect(try await ids(session) == order)
+    }
+
+    @Test func insertingIntoAnEmptyDocumentWritesOneBlock() async throws {
+        let session = MarkdownSession()
+        try await session.open(SourceText(""))
+        let delta = try await session.apply(.insert("Hello.", after: nil), base: DocumentRevision(1))
+        #expect(try await text(session) == "Hello.\n")
+        #expect(delta.inserted.count == 1)
+    }
 }
