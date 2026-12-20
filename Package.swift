@@ -50,7 +50,7 @@ var dependencies: [Package.Dependency] = [
     // Trait `Diagrams`: SwiftUIMDDiagrams on Apple platforms, MarkdownEngineDiagrams everywhere.
     // Replaces Swift-Diagrams 0.3, whose products the Diagram Engine keeps, so `Diagrams` exists once.
     // Pinned to the reviewed Diagram Engine candidate until it is released.
-    .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", revision: "17cb8193712e9f28817de9b8fb0d2fb818e1295c"),
+    .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", revision: "e065483510a3d2a90db08dfe421dc5a8e91146fa"),
     // Trait `PDF`: MarkdownEnginePDF typesets the Typst target with the embedded Typst compiler.
     .package(url: "https://github.com/ThorFuchs/Swift-Typst.git", .upToNextMinor(from: "1.7.0")),
 ]

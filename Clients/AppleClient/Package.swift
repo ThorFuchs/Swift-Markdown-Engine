@@ -11,7 +11,7 @@ let package = Package(
     dependencies: [
         .package(name: "Swift-Markdown-Engine", path: "../.."),
         // The same Diagram Engine revision the engine pins, for `DiagramRuntime.standard()`.
-        .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", revision: "17cb8193712e9f28817de9b8fb0d2fb818e1295c"),
+        .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", revision: "e065483510a3d2a90db08dfe421dc5a8e91146fa"),
     ],
     targets: [
         .target(name: "AppleClient", dependencies: [
