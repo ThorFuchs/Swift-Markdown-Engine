@@ -597,6 +597,39 @@ public final class MarkdownBlockEditorModel {
         return up ? BlockSourceEdits.swap(other, moved, in: base) : BlockSourceEdits.swap(moved, other, in: base)
     }
 
+    /// A move, duplicate or delete by intent over the backend's identities;
+    /// nil when a block involved has none (the byte edit is used then).
+    private func structuralEdit(_ operation: Operation) -> MarkdownBlockStructuralEdit? {
+        func identities(_ positions: ClosedRange<Int>) -> [UInt64]? {
+            var result: [UInt64] = []
+            for position in positions {
+                guard let identity = model.hostIdentity(of: model.rows[position].id) else { return nil }
+                result.append(identity)
+            }
+            return result
+        }
+        switch operation {
+        case .delete(let ids, let whole):
+            return documentPositions(of: ids, sections: whole).flatMap(identities).map { .delete($0) }
+        case .duplicate(let ids, let whole):
+            return documentPositions(of: ids, sections: whole).flatMap(identities).map { .duplicate($0) }
+        case .move(let ids, let up, let whole):
+            guard let moved = documentPositions(of: ids, sections: whole), let run = identities(moved) else {
+                return nil
+            }
+            let other: ClosedRange<Int>? = whole ? sibling(of: moved, up: up)
+                : (up ? (moved.lowerBound > 0 ? moved.lowerBound - 1...moved.lowerBound - 1 : nil)
+                      : (moved.upperBound + 1 < model.rows.count ? moved.upperBound + 1...moved.upperBound + 1 : nil))
+            guard let other else { return nil }
+            let target = up ? other.lowerBound : other.upperBound + 1
+            if target == model.rows.count { return .move(run, before: nil) }
+            guard let before = model.hostIdentity(of: model.rows[target].id) else { return nil }
+            return .move(run, before: before)
+        case .replace, .insert:
+            return nil
+        }
+    }
+
     private func sibling(of moved: ClosedRange<Int>, up: Bool) -> ClosedRange<Int>? {
         up ? sections.sibling(of: moved.lowerBound, before: true) : nextSection(after: moved)
     }
@@ -657,6 +690,9 @@ public final class MarkdownBlockEditorModel {
     private func run(_ operation: Operation, epoch: Int) async {
         guard epoch == self.epoch else { return }
         let base = model.document
+        let structural = (backend as? any MarkdownStructuralEditorBackend).flatMap { backend in
+            structuralEdit(operation).map { (backend, $0) }
+        }
         let edit: MarkdownSourceEdit?
         switch operation {
         case .replace(let id, let text, let token):
@@ -674,7 +710,7 @@ public final class MarkdownBlockEditorModel {
         case .duplicate(let ids, let whole):
             edit = documentPositions(of: ids, sections: whole).flatMap { BlockSourceEdits.duplicate($0, in: base) }
         }
-        guard let edit else {
+        guard edit != nil || structural != nil else {
             finish(operation, failure: "The blocks are no longer part of the document.")
             return
         }
@@ -687,7 +723,13 @@ public final class MarkdownBlockEditorModel {
         let backend = self.backend
         let result: Result<MarkdownBlockEditorRevision, any Error>
         do {
-            result = .success(try await backend.apply(edit, to: base))
+            if let (structuralBackend, structuralEdit) = structural {
+                result = .success(try await structuralBackend.apply(structuralEdit, to: base))
+            } else if let edit {
+                result = .success(try await backend.apply(edit, to: base))
+            } else {
+                throw MarkdownBlockEditorError.structureFailed(reason: "No edit")
+            }
         } catch {
             result = .failure(error)
         }

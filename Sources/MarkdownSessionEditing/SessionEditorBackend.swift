@@ -22,7 +22,7 @@ public enum SessionEditorBackendError: Error, Sendable, Hashable {
 /// their rows. The editor's offsets are offsets into the prepared parser
 /// text; the backend maps them to original bytes and writes inserted line
 /// endings in the document's style, so a BOM and CRLF stay intact.
-public actor SessionEditorBackend: MarkdownBlockEditorBackend {
+public actor SessionEditorBackend: MarkdownStructuralEditorBackend {
     public let session: MarkdownSession
     private let preparer: MarkdownPreparer
     private var handedOut: (document: UUID, revision: DocumentRevision)?
@@ -55,6 +55,22 @@ public actor SessionEditorBackend: MarkdownBlockEditorBackend {
         let range = source.originalRange(ofParserRange: edit.utf8Range)
         try await session.apply(
             SourceEdit(base: handedOut.revision, range: range, replacement: Self.lineEndings(edit.replacement, source)))
+        return try await currentRevision()
+    }
+
+    /// Moves, duplicates and deletes by intent (`StructuralEdit`): the
+    /// session writes the bytes from its own spans and every block keeps its
+    /// identity with its content, also where blocks have the same content.
+    public func apply(_ edit: MarkdownBlockStructuralEdit, to base: PreparedMarkdownDocument) async throws
+        -> MarkdownBlockEditorRevision
+    {
+        guard let handedOut, handedOut.document == base.revision else { throw SessionEditorBackendError.unknownBase }
+        let structural: StructuralEdit = switch edit {
+        case .move(let run, let before): .move(run.map(BlockID.init), before: before.map(BlockID.init))
+        case .duplicate(let run): .duplicate(run.map(BlockID.init))
+        case .delete(let run): .delete(run.map(BlockID.init))
+        }
+        try await session.apply(structural, base: handedOut.revision)
         return try await currentRevision()
     }
 

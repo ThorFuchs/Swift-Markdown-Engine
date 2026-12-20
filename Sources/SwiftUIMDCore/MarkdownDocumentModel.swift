@@ -69,6 +69,8 @@ public struct MarkdownDocumentModel: Sendable {
     public private(set) var rows: [MarkdownBlockRow]
     private var indexByID: [MarkdownBlockID: Int]
     private var nextValue: UInt64
+    /// Whether identities below ``hostNamespace`` were given by the host.
+    private var hostIdentities = false
 
     public init(_ document: PreparedMarkdownDocument) {
         self.document = document
@@ -92,7 +94,14 @@ public struct MarkdownDocumentModel: Sendable {
         self.rows = []
         self.indexByID = [:]
         self.nextValue = Self.hostNamespace
+        self.hostIdentities = true
         assign(document, identities: identities)
+    }
+
+    /// The host's identity of a row (see ``init(_:identities:)``), nil for
+    /// a row the host does not track or a model without host identities.
+    package func hostIdentity(of id: MarkdownBlockID) -> UInt64? {
+        hostIdentities && !id.isProvisional && id.value < Self.hostNamespace ? id.value : nil
     }
 
     /// Identities the model invents next to host identities start here.
