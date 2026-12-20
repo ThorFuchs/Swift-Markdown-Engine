@@ -241,6 +241,14 @@ source); macOS CI runs it strict, so every diagram must render in every target.
   as `FrozenBuild.inputProblems` (`snapshot-mismatch`): an error under strict publication, a warning in a
   preview. A snapshot from an unfinished stream is `isProvisional` (`provisional-source`), so a provisional tail
   never becomes a final publication. Building a frozen session revision adds no parse.
+- Switching input (`StreamTransitionTests`): a stream is a transaction. `beginStream()` returns the cancelled
+  render requests of the confirmed revision N, which stays in `MarkdownSession.confirmed`; `snapshot`, `freeze()`
+  and `blockPlan` are nil until the first complete scalar, then a provisional preview at a new revision. Only a
+  successful `finish()` confirms. A malformed byte, an incomplete scalar at `finish()`, a failed read,
+  `cancelStream()` or a cancelled calling task (`SessionError.cancelled`, checked before and after the read, no
+  parse when cancelled before) closes the stream and restores N under N's revision. `beginStream()` during a
+  stream restarts it. A build of N frozen before the switch stays N. On `d9b4c6b` `freeze()` returned N
+  (`isProvisional == false`) after `beginStream()` and an old ticket was still issued.
 - One render per key and publication: `Compiler.buildTargets(_:request:targets:rasterConverters:)` builds pages
   (SVG), print (Typst and PDF with PDF diagrams) and Word (PDF rasterized) from one snapshot, and each later build
   reuses the successful results of earlier ones by render key (`ArtifactResolver.resolve(reusing:)`, counted as

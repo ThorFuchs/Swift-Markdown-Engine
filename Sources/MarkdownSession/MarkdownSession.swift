@@ -34,6 +34,9 @@ public enum SessionError: Error, Sendable, Hashable {
     /// A structural edit named blocks that are not a contiguous run of the
     /// current revision, or a target inside the moved run.
     case invalidBlocks
+    /// The calling task was cancelled before a stream step took effect.
+    /// The stream is closed and the session is back at ``MarkdownSession/confirmed``.
+    case cancelled
 }
 
 /// A structural edit on whole top-level blocks, by identity. The session
@@ -128,6 +131,23 @@ public struct LazyBlockPlan: Sendable {
 /// The session owns revisions, block identities, stream buffering and the
 /// validity of render results. It never parses in a view: hosts call it from
 /// their own tasks and render jobs themselves or through providers.
+///
+/// ## Switching to a new streamed input
+///
+/// A stream is a transaction over the session's input. ``beginStream()``
+/// leaves the confirmed revision N in ``confirmed`` and starts a new input
+/// that has no preview yet: ``snapshot``, ``freeze()`` and ``blockPlan(visible:prefetch:)``
+/// return nil, and every outstanding render request of N is cancelled. The
+/// first complete UTF-8 scalar gives a provisional preview at a new revision
+/// (``DocumentSnapshot/isProvisional``); strict publication refuses it. Only
+/// a successful ``finish()`` confirms the new input. A malformed byte, an
+/// incomplete scalar at the end, a failed read, ``cancelStream()`` or a
+/// cancelled calling task closes the stream and restores N, still labelled
+/// with N's revision; ``beginStream()`` during a stream restarts it.
+///
+/// The session never hands out N as the new input. A build of N that the
+/// host froze before ``beginStream()`` stays valid: a ``DocumentSnapshot``
+/// is an immutable value.
 public actor MarkdownSession {
     public nonisolated let profile: MarkdownParseProfile
     public nonisolated let options: SemanticOptions
@@ -136,8 +156,13 @@ public actor MarkdownSession {
     private let providers: [any ArtifactProvider]
     private let mathContext: (any MathContextProvider)?
 
-    /// The current snapshot, nil before the first bytes.
+    /// The current snapshot: the confirmed revision, or while a stream is
+    /// open the provisional preview of the new input, nil until its first
+    /// complete scalar.
     public private(set) var snapshot: DocumentSnapshot?
+    /// The last revision confirmed by ``open(_:)``, an edit or a successful
+    /// ``finish()``. An open stream does not change it.
+    public private(set) var confirmed: DocumentSnapshot?
     /// The current plan of rich occurrences.
     public private(set) var plan: ArtifactPlan?
     /// The block shown as editable source, if any.
@@ -179,45 +204,85 @@ public actor MarkdownSession {
         return try commit(SourceText(validated: bytes), provisionalTail: false)
     }
 
-    /// Starts an empty stream.
-    public func beginStream() {
+    /// Starts a new, empty input, or restarts an open stream. The confirmed
+    /// revision stays in ``confirmed``; there is no preview until the first
+    /// complete scalar.
+    /// - Returns: The render requests cancelled because they belong to the
+    ///   previous input.
+    @discardableResult
+    public func beginStream() -> [RenderTicket] {
+        let cancelled = outstanding.values.sorted { $0.request < $1.request }
+        outstanding = [:]
         bytes = []
         pending = []
+        snapshot = nil
+        plan = nil
+        activeBlock = nil
         isStreaming = true
+        return cancelled
     }
 
-    /// Appends stream bytes. Complete UTF-8 scalars are committed; an
-    /// incomplete trailing sequence waits for the next chunk.
+    /// Appends stream bytes. Complete UTF-8 scalars are committed as a
+    /// provisional preview; an incomplete trailing sequence waits for the
+    /// next chunk. A malformed byte or a cancelled task closes the stream
+    /// and restores ``confirmed``.
     @discardableResult
     public func append(_ chunk: [UInt8]) throws(SessionError) -> BlockDelta? {
         guard isStreaming else { throw .streamState("append outside a stream") }
-        pending += chunk
+        guard !Task.isCancelled else {
+            abortStream()
+            throw .cancelled
+        }
+        let buffered = pending + chunk
         var complete = 0
         var index = 0
-        while index < pending.count {
-            switch UTF8Prefix.sequenceLength(pending, at: index) {
+        while index < buffered.count {
+            switch UTF8Prefix.sequenceLength(buffered, at: index) {
             case .complete(let length):
                 index += length
                 complete = index
             case .incomplete:
-                index = pending.count
+                index = buffered.count
             case .invalid:
-                throw .invalidUTF8(offset: bytes.count + index)
+                let offset = bytes.count + index
+                abortStream()
+                throw .invalidUTF8(offset: offset)
             }
         }
+        pending = Array(buffered[complete...])
         guard complete > 0 else { return nil }
-        bytes += pending[..<complete]
-        pending.removeFirst(complete)
-        return try commit(SourceText(validated: bytes), provisionalTail: true)
+        bytes += buffered[..<complete]
+        return try streamCommit(provisionalTail: true)
     }
 
-    /// Ends the stream; the last block is no longer provisional.
+    /// Ends the stream and confirms the new input; the last block is no
+    /// longer provisional. On failure the stream is closed and
+    /// ``confirmed`` is restored.
     @discardableResult
     public func finish() throws(SessionError) -> BlockDelta {
         guard isStreaming else { throw .streamState("finish outside a stream") }
-        guard pending.isEmpty else { throw .invalidUTF8(offset: bytes.count) }
+        guard !Task.isCancelled else {
+            abortStream()
+            throw .cancelled
+        }
+        guard pending.isEmpty else {
+            let offset = bytes.count
+            abortStream()
+            throw .invalidUTF8(offset: offset)
+        }
+        let delta = try streamCommit(provisionalTail: false)
         isStreaming = false
-        return try commit(SourceText(validated: bytes), provisionalTail: false)
+        return delta
+    }
+
+    /// Closes an open stream without confirming it and restores
+    /// ``confirmed``.
+    /// - Returns: The change from the preview back to the confirmed
+    ///   revision, or nil when no stream was open or nothing was confirmed.
+    @discardableResult
+    public func cancelStream() -> BlockDelta? {
+        guard isStreaming else { return nil }
+        return abortStream()
     }
 
     // MARK: Editing
@@ -354,7 +419,10 @@ public actor MarkdownSession {
             counters.record(.staleResultRejected)
             return .rejectedStale("request \(ticket.request) for \(ticket.occurrence) was superseded")
         }
-        guard let snapshot, let plan else { return .rejectedStale("no document") }
+        guard let snapshot, let plan else {
+            counters.record(.staleResultRejected)
+            return .rejectedStale("no document")
+        }
         let bound = snapshot.occurrences.filter { plan.keys[$0.id] == current.job.key }.map(\.id)
         guard !bound.isEmpty else {
             counters.record(.staleResultRejected)
@@ -370,8 +438,11 @@ public actor MarkdownSession {
     }
 
     /// The current snapshot as an immutable value for a frozen build.
-    /// While a stream is open it is ``DocumentSnapshot/isProvisional``:
-    /// a preview may use it, strict publication refuses it.
+    /// While a stream is open it is the preview of the new input, nil before
+    /// its first complete scalar and otherwise ``DocumentSnapshot/isProvisional``:
+    /// a preview may use it, strict publication refuses it. It is never the
+    /// earlier revision while a stream is open; freeze before
+    /// ``beginStream()`` to keep exporting that revision.
     public func freeze() -> DocumentSnapshot? { snapshot }
 
     // MARK: Internals
@@ -380,22 +451,71 @@ public actor MarkdownSession {
         ArtifactPlan.make(snapshot, providers: providers, parameters: parameters, mathContext: mathContext)
     }
 
+    /// Commits the stream's bytes. The calling task is checked once more
+    /// after the read: a cancelled step leaves no trace.
+    private func streamCommit(provisionalTail: Bool) throws(SessionError) -> BlockDelta {
+        let next: DocumentSnapshot
+        do throws(SessionError) {
+            next = try read(SourceText(validated: bytes), provisionalTail: provisionalTail, expectedOrder: nil)
+        } catch {
+            abortStream()
+            throw error
+        }
+        guard !Task.isCancelled else {
+            abortStream()
+            throw .cancelled
+        }
+        return install(next, provisionalTail: provisionalTail)
+    }
+
+    /// Closes the stream and shows the confirmed revision again.
+    @discardableResult
+    private func abortStream() -> BlockDelta? {
+        isStreaming = false
+        pending = []
+        guard let confirmed else {
+            bytes = []
+            snapshot = nil
+            plan = nil
+            outstanding = [:]
+            activeBlock = nil
+            return nil
+        }
+        bytes = confirmed.source.bytes
+        return install(confirmed, provisionalTail: false)
+    }
+
     private func commit(
         _ source: SourceText, provisionalTail: Bool, expectedOrder: [BlockID?]? = nil
     ) throws(SessionError) -> BlockDelta {
+        install(try read(source, provisionalTail: provisionalTail, expectedOrder: expectedOrder), provisionalTail: provisionalTail)
+    }
+
+    /// Reads a new revision. Identities are reconciled with the current
+    /// snapshot, or with the confirmed one while a stream has no preview.
+    private func read(_ source: SourceText, provisionalTail: Bool, expectedOrder: [BlockID?]?) throws(SessionError)
+        -> DocumentSnapshot
+    {
         revisionNumber += 1
-        let previous = snapshot
-        let previousPlan = plan
-        let next: DocumentSnapshot
         do {
-            next = try DocumentSnapshot.read(
+            return try DocumentSnapshot.read(
                 source, revision: DocumentRevision(revisionNumber), profile: profile, options: options,
-                previous: previous, counters: counters, expectedOrder: expectedOrder, provisional: provisionalTail)
+                previous: snapshot ?? confirmed, counters: counters, expectedOrder: expectedOrder,
+                provisional: provisionalTail)
         } catch {
             revisionNumber -= 1
             throw .snapshot(error)
         }
+    }
+
+    /// Makes `next` current and reports the change from the snapshot shown
+    /// before, or from the confirmed one while a stream had no preview.
+    private func install(_ next: DocumentSnapshot, provisionalTail: Bool) -> BlockDelta {
+        let shown = snapshot ?? confirmed
+        let previous = shown
+        let previousPlan = snapshot != nil ? plan : shown.map(makePlan)
         let newPlan = makePlan(next)
+        if !next.isProvisional { confirmed = next }
 
         // Carry outstanding requests whose occurrence slot keeps its key;
         // cancel the rest.
