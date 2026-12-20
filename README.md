@@ -1,4 +1,16 @@
-# Swift Markdown Engine
+<!-- swift-banner:start -->
+<h1 align="center" id="swift-markdown-engine">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Identity/compact/dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="Docs/Identity/compact/light.svg">
+    <img alt="Swift Markdown Engine" src="Docs/Identity/compact/light.png" width="100%">
+  </picture>
+</h1>
+<!-- swift-banner:end -->
+
+[![CI](https://github.com/ThorFuchs/Swift-Markdown-Engine/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ThorFuchs/Swift-Markdown-Engine/actions/workflows/ci.yml)
+[![Swift 6.4](https://img.shields.io/badge/Swift-6.4-orange.svg)](https://www.swift.org)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 A shared Markdown compiler for command-line builds, native readers and block editors. The first implementation will bring the semantic writers and the native presentation layer into one Swift package.
 
