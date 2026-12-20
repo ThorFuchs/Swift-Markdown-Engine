@@ -114,6 +114,9 @@ ID and span. `swift-markdown build` writes `index.html` with `<msup><mi>x</mi><m
 
 ## Test evidence
 
+The 2026-12-20 evidence for input switching, equal-profile parity, N to N+1 under load, chunked input and
+consumer graphs is in [EVIDENCE-2026-12-20.md](EVIDENCE-2026-12-20.md).
+
 `Scripts/verify-engine.sh` reproduces everything below. `swift test`: **247 passed, 0 failed, 3 known issues**
 = Swift-MD 74 + SwiftUI-MD portable 159 (both equal to their baselines) + engine 14.
 
