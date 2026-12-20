@@ -41,6 +41,18 @@ grep -q '^front-matter span=0\.\.[0-9]* fields=title,author,lang$' "$out/trace.t
 grep -q '<title>Wärmeleitung in dünnen Platten</title>' "$out/index.html" || fail "HTML title"
 grep -q 'lang="de"' "$out/index.html" || fail "HTML language"
 if grep -q 'title: Wärmeleitung' "$out/index.html" "$out/document.txt"; then fail "YAML leaked into the body"; fi
+# Explicit semantic options: the same bytes under each option set, the
+# effective options on standard error. Front matter and diagram languages
+# are the only intended differences.
+for semantics in "publication:--semantics publication" "standard:--semantics standard" \
+  "math+mermaid:--math-languages math --diagram-languages mermaid --front-matter off"; do
+  name="${semantics%%:*}"
+  "$bin" trace "$input" ${semantics#*:} > "$out.trace-$name.txt" 2> "$out.trace-$name.log"
+  echo "trace $name: $(grep '^options ' "$out.trace-$name.log") blocks=$(grep -c '^block ' "$out.trace-$name.txt")"
+done
+cmp -s <(grep -v '^options\|^front-matter\|^block\|^  occ' "$out.trace-standard.txt") \
+  <(grep -v '^options\|^front-matter\|^block\|^  occ' "$out.trace-math+mermaid.txt") || fail "option sets differ beyond blocks"
+grep -q 'code.plantuml' "$out.trace-math+mermaid.txt" || fail "PlantUML must stay code with Mermaid-only options"
 # Formulas: MathML with the engine's page CSS; the code fence stays literal.
 test "$(grep -o '<math ' "$out/index.html" | wc -l)" -ge 14 || fail "HTML formulas"
 grep -q 'math.swiftmath .swiftmath-rule-table' "$out/index.html" || fail "Swift Math CSS"

@@ -19,6 +19,13 @@ let usage = """
                                 [--width <points>] [--no-math] [--no-diagrams] [--dark-variants] [--max-renders <n>]
            swift-markdown plan <file> [--visible <first>..<end>] [--prefetch <n>] [--width <points>]
 
+    Meaning, for every command:
+           [--semantics standard|publication] [--math-languages a,b] [--diagram-languages a,b]
+           [--front-matter on|off]
+    trace and build default to publication (YAML front matter is metadata),
+    plan to standard, as an interactive session does. The effective options
+    are written to standard error.
+
     Builds parse once, resolve every artifact, then publish atomically. With
     --strict nothing is written unless every formula, diagram and image has an
     exact artifact. Leading YAML front matter (title, author, lang) is read
@@ -76,13 +83,36 @@ if !flag("--no-diagrams") {
 }
 #endif
 let parameters = RenderParameters(width: option("--width").flatMap(Double.init))
+
+/// The semantic options for a command: its default preset, then explicit flags.
+func semanticOptions(default preset: SemanticOptions) -> SemanticOptions {
+    var options: SemanticOptions
+    switch option("--semantics") {
+    case nil: options = preset
+    case "standard": options = .standard
+    case "publication": options = .publication
+    case let other?: fail("unknown semantics \(other)")
+    }
+    func list(_ value: String) -> Set<String> { Set(value.split(separator: ",").map(String.init)) }
+    if let value = option("--math-languages") { options.mathLanguages = list(value) }
+    if let value = option("--diagram-languages") { options.diagramLanguages = list(value) }
+    switch option("--front-matter") {
+    case nil: break
+    case "on": options.frontMatter = true
+    case "off": options.frontMatter = false
+    case let other?: fail("--front-matter takes on or off, not \(other)")
+    }
+    FileHandle.standardError.write(Data("options \(options.identity)\n".utf8))
+    return options
+}
 let counters = EngineCounters()
 
 switch command {
 case "trace":
     do {
         let snapshot = try DocumentSnapshot.read(
-            source, revision: DocumentRevision(1), profile: .viewMarkdownV1, options: .publication, counters: counters)
+            source, revision: DocumentRevision(1), profile: .viewMarkdownV1,
+            options: semanticOptions(default: .publication), counters: counters)
         print(SemanticTrace.render(snapshot), terminator: "")
     } catch {
         fail("cannot read source: \(error)", code: 1)
@@ -95,7 +125,7 @@ case "build":
         return target
     }
     let request = CompilationRequest(
-        source: source, options: .publication, parameters: parameters, alternateAppearances: flag("--dark-variants") ? [.dark] : [],
+        source: source, options: semanticOptions(default: .publication), parameters: parameters, alternateAppearances: flag("--dark-variants") ? [.dark] : [],
         providers: providers, mathContext: mathContext,
         typstMath: typstMath, converters: converters, policy: flag("--strict") ? .strict : .preview,
         budget: ResourceBudget(maximumRenders: option("--max-renders").flatMap(Int.init)),
@@ -122,7 +152,9 @@ case "build":
     }
 
 case "plan":
-    let session = MarkdownSession(parameters: parameters, providers: providers, mathContext: mathContext, counters: counters)
+    let session = MarkdownSession(
+        options: semanticOptions(default: .standard), parameters: parameters, providers: providers,
+        mathContext: mathContext, counters: counters)
     do {
         try await session.open(source)
     } catch {
