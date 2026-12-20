@@ -7,6 +7,7 @@ import Diagrams
 import Foundation
 import SwiftUIMD
 import SwiftUIMDCore
+import SwiftUIMDDocumentStyles
 
 extension SpecialContentKind {
     /// The largest admitted diagram source, in UTF-8 bytes. Chart
@@ -58,8 +59,10 @@ extension SpecialContentAdmission {
 /// It renders the `diagram.<language>` kinds of its registrations and
 /// refuses every other kind, so formulas keep their source unless a math
 /// engine renders them. Engines are created when the first diagram of their
-/// language is drawn. Diagrams take the request's appearance but not its ink:
-/// the engines draw with their own light and dark themes.
+/// language is drawn. Without a document style, diagrams take the request's
+/// appearance but not its ink: the engines draw with their own light and dark
+/// themes. With a ``DiagramDocumentStyle`` they take the document's font, ink,
+/// lines, accent and palette for the request's appearance.
 @MainActor
 public final class DiagramArtworkProvider: NativeRichArtifactProvider {
     /// The registrations of every engine this build links.
@@ -83,12 +86,17 @@ public final class DiagramArtworkProvider: NativeRichArtifactProvider {
 
     private let registry: DiagramRegistry
     private nonisolated let identity: String
+    /// The document style diagrams take on, if any.
+    public let documentStyle: DiagramDocumentStyle?
     public private(set) var producerCalls = 0
 
-    /// A provider over `registry`, the standard engines by default.
-    public init(registry: DiagramRegistry = .standard()) {
+    /// A provider over `registry`, the standard engines by default, drawing
+    /// in `documentStyle` when given. The style is part of the provider's
+    /// ``artworkIdentity``.
+    public init(registry: DiagramRegistry = .standard(), documentStyle: DiagramDocumentStyle? = nil) {
         self.registry = registry
-        self.identity = Self.identity(for: registry.descriptors)
+        self.documentStyle = documentStyle
+        self.identity = Self.identity(for: registry.descriptors) + (documentStyle.map { "/" + $0.identity } ?? "")
     }
 
     /// Equal identities render equal requests identically.
@@ -104,7 +112,8 @@ public final class DiagramArtworkProvider: NativeRichArtifactProvider {
         guard let language = request.content.kind.diagramLanguage,
               registry.descriptor(for: language) != nil else { throw RichArtifactError.invalidRequest }
         let diagram = DiagramRequest(language: language, source: request.content.source,
-                                     appearance: request.appearance == .dark ? .dark : .light)
+                                     appearance: request.appearance == .dark ? .dark : .light,
+                                     style: documentStyle?.style(for: request.appearance))
         let artwork: DiagramArtwork
         if case .success(let cached)? = registry.cached(diagram) {
             artwork = cached
@@ -128,5 +137,15 @@ extension MarkdownArtworkEngineRegistration {
         identity: DiagramArtworkProvider.revision,
         kinds: Set(DiagramArtworkProvider.registrations.map { SpecialContentKind.diagram($0.descriptor.language) })
     ) { DiagramArtworkProvider() }!
+
+    /// Diagrams of every linked engine in a document's style. Register one
+    /// per style: its identity carries the style, so artwork of different
+    /// styles never mixes.
+    public static func diagrams(style: DiagramDocumentStyle) -> MarkdownArtworkEngineRegistration {
+        MarkdownArtworkEngineRegistration(
+            identity: DiagramArtworkProvider.revision + "/" + style.identity,
+            kinds: Set(DiagramArtworkProvider.registrations.map { SpecialContentKind.diagram($0.descriptor.language) })
+        ) { DiagramArtworkProvider(documentStyle: style) }!
+    }
 }
 #endif

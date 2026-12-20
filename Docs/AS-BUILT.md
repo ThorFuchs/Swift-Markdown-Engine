@@ -261,6 +261,11 @@ linked on macOS and iOS only. Its `Diagrams` and `DiagramEngines` products keep 
 the package graph has one `Diagrams` module. `MarkdownEngineDiagrams` adds `DiagramRuntimeProvider`, a real
 `ArtifactProvider` over an injected `DiagramRuntime`. The CLI injects `DiagramRuntime.standard()`.
 
+- Document style (SwiftUI-MD PR 61, imported 2026-12-20): `DiagramDocumentStyle` builds light and dark
+  `DiagramStyle` values from the DocumentStyles theme (font, size in points, ink, background, rule, accent,
+  palette). `DiagramArtworkProvider(documentStyle:)` passes them as `DiagramRequest.style`, and the style is
+  part of the artwork identity. SwiftUI-MD built this on Swift-Diagrams 0.4; here it runs on Swift-Diagram-Engine,
+  whose DiagramKit 0.3.1 has the same `DiagramStyle`. Its two tests run on macOS (`SwiftUIMDDiagramsTests`).
 - On Linux no backend is linked. Both pilot diagrams are reported as missing capabilities with the runtime's
   reason ("not available on linux; it is linked on macOS, iOS, visionOS"). The source stays, and strict refuses.
 - `DiagramProviderTests` drive the real runtime with a labelled Mermaid test backend: SVG artwork, dark

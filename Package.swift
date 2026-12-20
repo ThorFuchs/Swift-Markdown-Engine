@@ -157,8 +157,10 @@ products += [
 ]
 targets += [
     .target(name: "SwiftUIMD", dependencies: ["SwiftUIMDCore", gfm]),
+    // SwiftUI-MD PR 61: diagrams take on the document style (DiagramDocumentStyle).
     .target(name: "SwiftUIMDDiagrams", dependencies: [
-        "SwiftUIMD", "SwiftUIMDCore",
+        "SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDDocumentStyles",
+        .product(name: "DocumentStyles", package: "Swift-DocStudio"),
         .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
         .product(name: "DiagramEngines", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
     ]),
@@ -169,6 +171,11 @@ targets += [
     .executableTarget(name: "SwiftUIMDSpecimen", dependencies: ["SwiftUIMD", "SwiftUIMDCore"]),
     .target(name: "SwiftUIMDEditor", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDEditorCore"]),
     .testTarget(name: "SwiftUIMDTests", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDEditor"]),
+    .testTarget(name: "SwiftUIMDDiagramsTests", dependencies: [
+        "SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDDiagrams", "SwiftUIMDDocumentStyles",
+        .product(name: "DocumentStyles", package: "Swift-DocStudio"),
+        .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
+    ]),
 ]
 #endif
 
