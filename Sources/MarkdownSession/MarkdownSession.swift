@@ -126,6 +126,20 @@ public struct LazyBlockPlan: Sendable {
     public let jobs: [ArtifactJob]
 }
 
+/// How often an open stream reads a new preview. Every preview is a full
+/// parse of the bytes received so far (Swift-GFM parses one complete
+/// buffer per call); ``MarkdownSession/finish()`` always reads the whole
+/// input once more, so the confirmed revision does not depend on this.
+public enum StreamUpdates: Sendable, Hashable {
+    /// A preview after every chunk that completes a scalar.
+    case everyChunk
+    /// An early preview at the first complete scalar, then a new one only
+    /// when the bytes received since the last preview reach `growth` times
+    /// the bytes that preview read. With growth 1 the parsed bytes stay
+    /// below about three times the input, whatever the chunk size.
+    case batched(growth: Double)
+}
+
 /// The interactive path: one evolving document for a reader or block editor.
 ///
 /// The session owns revisions, block identities, stream buffering and the
@@ -152,6 +166,8 @@ public actor MarkdownSession {
     public nonisolated let profile: MarkdownParseProfile
     public nonisolated let options: SemanticOptions
     public nonisolated let counters: EngineCounters
+    /// How often an open stream reads a new preview.
+    public nonisolated let streamUpdates: StreamUpdates
     public private(set) var parameters: RenderParameters
     private let providers: [any ArtifactProvider]
     private let mathContext: (any MathContextProvider)?
@@ -183,8 +199,10 @@ public actor MarkdownSession {
     public init(
         profile: MarkdownParseProfile = .viewMarkdownV1, options: SemanticOptions = .standard,
         parameters: RenderParameters = RenderParameters(), providers: [any ArtifactProvider] = [],
-        mathContext: (any MathContextProvider)? = nil, counters: EngineCounters = EngineCounters()
+        mathContext: (any MathContextProvider)? = nil, counters: EngineCounters = EngineCounters(),
+        streamUpdates: StreamUpdates = .everyChunk
     ) {
+        self.streamUpdates = streamUpdates
         self.profile = profile
         self.options = options
         self.parameters = parameters
@@ -223,8 +241,9 @@ public actor MarkdownSession {
     }
 
     /// Appends stream bytes. Complete UTF-8 scalars are committed as a
-    /// provisional preview; an incomplete trailing sequence waits for the
-    /// next chunk. A malformed byte or a cancelled task closes the stream
+    /// provisional preview, as often as ``streamUpdates`` allows (nil when
+    /// no new preview was read); an incomplete trailing sequence waits for
+    /// the next chunk. A malformed byte or a cancelled task closes the stream
     /// and restores ``confirmed``.
     @discardableResult
     public func append(_ chunk: [UInt8]) throws(SessionError) -> BlockDelta? {
@@ -252,6 +271,10 @@ public actor MarkdownSession {
         pending = Array(buffered[complete...])
         guard complete > 0 else { return nil }
         bytes += buffered[..<complete]
+        if case .batched(let growth) = streamUpdates, let preview = snapshot {
+            let read = preview.source.bytes.count
+            guard Double(bytes.count - read) >= growth * Double(max(read, 1)) else { return nil }
+        }
         return try streamCommit(provisionalTail: true)
     }
 

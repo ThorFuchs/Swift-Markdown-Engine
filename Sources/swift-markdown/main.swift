@@ -18,6 +18,7 @@ let usage = """
            swift-markdown build <file> --out <dir> [--target html,pdf,epub,typst,docx,text,trace,manifest] [--strict]
                                 [--width <points>] [--no-math] [--no-diagrams] [--dark-variants] [--max-renders <n>]
            swift-markdown plan <file> [--visible <first>..<end>] [--prefetch <n>] [--width <points>]
+           swift-markdown stream <file> [--chunk <bytes>] [--updates every|batched]
 
     Meaning, for every command:
            [--semantics standard|publication] [--math-languages a,b] [--diagram-languages a,b]
@@ -176,6 +177,58 @@ case "plan":
         print("  \(descriptor.index) \(descriptor.id) \(descriptor.kind.rawValue) lines=\(descriptor.lineCount) \(name)")
     }
     for job in plan.jobs { print("  job \(job.key)") }
+
+case "stream":
+    // Feeds the file to a session in chunks and reports what it cost.
+    let chunk = option("--chunk").flatMap(Int.init) ?? 8192
+    guard chunk > 0 else { fail("--chunk must be positive") }
+    let updates: StreamUpdates
+    switch option("--updates") ?? "every" {
+    case "every": updates = .everyChunk
+    case "batched": updates = .batched(growth: 1)
+    case let other: fail("unknown updates \(other)")
+    }
+    let session = MarkdownSession(
+        options: semanticOptions(default: .standard), parameters: parameters, counters: counters,
+        streamUpdates: updates)
+    let clock = ContinuousClock()
+    let start = clock.now
+    var firstPlan: Duration?
+    var parsedBytes = 0
+    var previews = 0
+    do {
+        await session.beginStream()
+        let bytes = source.bytes
+        for offset in stride(from: 0, to: bytes.count, by: chunk) {
+            guard try await session.append(Array(bytes[offset..<min(offset + chunk, bytes.count)])) != nil
+            else { continue }
+            previews += 1
+            parsedBytes += await session.snapshot?.source.bytes.count ?? 0
+            if firstPlan == nil, await session.blockPlan(visible: 0..<3, prefetch: 2) != nil {
+                firstPlan = clock.now - start
+            }
+        }
+        try await session.finish()
+        parsedBytes += bytes.count
+    } catch {
+        fail("stream failed: \(error)", code: 1)
+    }
+    let total = clock.now - start
+    func milliseconds(_ duration: Duration?) -> String {
+        guard let duration else { return "none" }
+        let (seconds, attoseconds) = duration.components
+        return String(format: "%.1f", Double(seconds) * 1000 + Double(attoseconds) / 1e15)
+    }
+    var peak = "unknown"
+    if let status = try? String(contentsOfFile: "/proc/self/status", encoding: .utf8),
+        let line = status.split(separator: "\n").first(where: { $0.hasPrefix("VmHWM:") })
+    {
+        peak = line.split(separator: " ", omittingEmptySubsequences: true).dropFirst().first.map(String.init) ?? peak
+    }
+    print(
+        "stream bytes=\(source.bytes.count) chunk=\(chunk) updates=\(option("--updates") ?? "every") "
+            + "previews=\(previews) parsedBytes=\(parsedBytes) firstPlanMs=\(milliseconds(firstPlan)) "
+            + "totalMs=\(milliseconds(total)) peakKiB=\(peak)")
 
 default:
     fail(usage)
