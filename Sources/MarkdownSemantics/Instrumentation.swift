@@ -16,6 +16,9 @@ public final class EngineCounters: Sendable {
         case staleResultRejected
         /// A render request answered from the cache.
         case renderCacheHit
+        /// A block digest taken from the previous reading because the
+        /// block's bytes are provably unchanged (no parse is reused).
+        case blockDigestReused
 
         public static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
     }

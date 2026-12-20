@@ -10,6 +10,8 @@ public enum PublicationError: Error, Sendable, CustomStringConvertible {
     case invalidPath(String)
     /// The file system refused the operation.
     case fileSystem(String)
+    /// The publishing task was cancelled before the outputs moved into place.
+    case cancelled
 
     public var description: String {
         switch self {
@@ -18,6 +20,7 @@ public enum PublicationError: Error, Sendable, CustomStringConvertible {
                 + problems.map { "  \($0)" }.joined(separator: "\n")
         case .invalidPath(let path): "Invalid output path \(path)."
         case .fileSystem(let detail): "File system error: \(detail)"
+        case .cancelled: "Publication cancelled."
         }
     }
 }
@@ -45,7 +48,9 @@ public enum Publisher {
     ///
     /// - Returns: Every diagnostic of the published outputs.
     /// - Throws: ``PublicationError``; then `directory` is unchanged. Strict
-    ///   builds refuse when any of their outputs has an error.
+    ///   builds refuse when any of their outputs has an error. A cancelled
+    ///   task publishes nothing (``PublicationError/cancelled``), in preview
+    ///   too, so no output carries the fallbacks of cancelled renders.
     @discardableResult
     public static func publish(_ parts: [(build: FrozenBuild, targets: [OutputTarget])], to directory: URL) throws
         -> [EngineDiagnostic]
@@ -55,6 +60,7 @@ public enum Publisher {
         var blocking: [EngineDiagnostic] = []
         for (build, targets) in parts {
             for target in targets {
+                if Task.isCancelled { throw PublicationError.cancelled }
                 let output: BuildOutput
                 do {
                     output = try build.write(target)
@@ -90,6 +96,8 @@ public enum Publisher {
                 try manager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try Data(file.data).write(to: url)
             }
+            // The last point of no return: after this the old outputs move.
+            if Task.isCancelled { throw PublicationError.cancelled }
             if manager.fileExists(atPath: directory.path) {
                 let retired = parent.appendingPathComponent(
                     ".\(directory.lastPathComponent).retired-\(UUID().uuidString)")

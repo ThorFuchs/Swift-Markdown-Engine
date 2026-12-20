@@ -101,6 +101,10 @@ public struct FrozenBuild: Sendable {
     public let stylesheets: [String]
     /// Counter values when the build was frozen.
     public let counters: [EngineCounters.Event: Int]
+    /// Why the snapshot does not match the request it was built for, or is
+    /// provisional: errors under strict publication, warnings in a preview.
+    /// The snapshot is authoritative; see ``Compiler/build(_:request:counters:reusing:)``.
+    public let inputProblems: [EngineDiagnostic]
 
     /// Resolved artifacts and their binding.
     public let resolution: ArtifactResolution
@@ -120,9 +124,9 @@ public struct FrozenBuild: Sendable {
     /// artifacts, each at its occurrence's location.
     public var blockingProblems: [EngineDiagnostic] { resolution.blockingProblems }
 
-    /// Diagnostics of the snapshot followed by artifact problems.
+    /// Diagnostics of the snapshot followed by input and artifact problems.
     public var diagnostics: [EngineDiagnostic] {
-        snapshot.diagnostics
+        snapshot.diagnostics + inputProblems
             + blockingProblems.map {
                 EngineDiagnostic(
                     code: $0.code, severity: policy == .strict ? .error : .warning, message: $0.message,
@@ -151,18 +155,85 @@ public enum Compiler {
 
     /// Builds an existing snapshot, for example one frozen by an
     /// interactive session. The snapshot is not parsed again.
+    ///
+    /// The snapshot is authoritative. When its source digest, parse profile
+    /// or semantic options differ from the request's, or it is provisional
+    /// (an unfinished stream), ``FrozenBuild/inputProblems`` says so:
+    /// strict publication refuses, a preview warns.
+    ///
+    /// - Parameter reusing: Earlier builds of the same publication whose
+    ///   successful results are reused where this build needs an equal render
+    ///   key, such as formulas shared by HTML, Typst and DOCX. No result
+    ///   outlives the call; there is no process-wide cache.
     public static func build(
-        _ snapshot: DocumentSnapshot, request: CompilationRequest, counters: EngineCounters = EngineCounters()
+        _ snapshot: DocumentSnapshot, request: CompilationRequest, counters: EngineCounters = EngineCounters(),
+        reusing: [FrozenBuild] = []
     ) async -> FrozenBuild {
+        var reusable: [RenderKey: Result<RenderedArtifact, ArtifactFailure>] = [:]
+        for earlier in reusing where earlier.snapshot.parseIdentity == snapshot.parseIdentity {
+            for (key, result) in earlier.results where reusable[key] == nil { reusable[key] = result }
+        }
         let resolution = await ArtifactResolver.resolve(
             snapshot, providers: request.providers, parameters: request.parameters,
             alternateAppearances: request.alternateAppearances, mathContext: request.mathContext,
             preferredFormats: request.preferredFormats, converters: request.converters, policy: request.policy,
-            budget: request.budget, counters: counters)
+            budget: request.budget, counters: counters, reusing: reusable)
+        let severity: EngineDiagnostic.Severity = request.policy == .strict ? .error : .warning
+        var inputProblems = snapshot.mismatches(source: request.source, profile: request.profile, options: request.options)
+            .map { EngineDiagnostic(code: "snapshot-mismatch", severity: severity, message: "The frozen snapshot does not match the request: \($0).") }
+        if snapshot.isProvisional {
+            inputProblems.append(
+                EngineDiagnostic(
+                    code: "provisional-source", severity: severity,
+                    message: "The snapshot comes from an unfinished stream; its last block may still change."))
+        }
         return FrozenBuild(
             snapshot: snapshot, policy: request.policy, parameters: request.parameters,
             providers: request.providers.map(\.identity), mathContextProvider: request.mathContext?.identity,
             metadata: request.metadata, typstMath: request.typstMath, converters: request.converters,
-            pdf: request.pdf, stylesheets: request.stylesheets, counters: counters.snapshot, resolution: resolution)
+            pdf: request.pdf, stylesheets: request.stylesheets, counters: counters.snapshot,
+            inputProblems: inputProblems, resolution: resolution)
+    }
+
+    /// Builds a snapshot once per family of targets that needs different
+    /// diagram artwork, for ``Publisher/publish(_:to:)``:
+    ///
+    /// - pages (HTML, EPUB, text, trace, manifest) with the request's formats,
+    ///   normally vector SVG;
+    /// - print (Typst, PDF) with vector PDF diagrams, because Typst cannot
+    ///   draw SVG labels written as `foreignObject`;
+    /// - Word (DOCX) with PDF diagrams and `rasterConverters`, such as
+    ///   `PDFRasterConverter.pdfToPNG`, when there are any.
+    ///
+    /// Without diagrams every target shares one build. Later builds reuse
+    /// every equal render key of earlier ones, so a formula renders once
+    /// per publication. The snapshot is never parsed again.
+    public static func buildTargets(
+        _ snapshot: DocumentSnapshot, request: CompilationRequest, targets: [OutputTarget],
+        rasterConverters: [ArtifactConverter] = [], counters: EngineCounters = EngineCounters()
+    ) async -> [(build: FrozenBuild, targets: [OutputTarget])] {
+        let hasDiagrams = snapshot.occurrences.contains {
+            if case .diagram = $0.kind { true } else { false }
+        }
+        let print = hasDiagrams ? targets.filter { $0 == .typst || $0 == .pdf } : []
+        let office = hasDiagrams && !rasterConverters.isEmpty ? targets.filter { $0 == .docx } : []
+        let pages = targets.filter { !print.contains($0) && !office.contains($0) }
+        let vectorPDF = ["application/mathml+xml", "application/pdf", "image/svg+xml", "image/png"]
+        var parts: [(build: FrozenBuild, targets: [OutputTarget])] = []
+        if !pages.isEmpty {
+            parts.append((await build(snapshot, request: request, counters: counters), pages))
+        }
+        if !print.isEmpty {
+            var printing = request
+            printing.preferredFormats = vectorPDF
+            parts.append((await build(snapshot, request: printing, counters: counters, reusing: parts.map(\.build)), print))
+        }
+        if !office.isEmpty {
+            var word = request
+            word.preferredFormats = vectorPDF
+            word.converters = request.converters + rasterConverters
+            parts.append((await build(snapshot, request: word, counters: counters, reusing: parts.map(\.build)), office))
+        }
+        return parts
     }
 }

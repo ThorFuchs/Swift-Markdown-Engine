@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import Synchronization
 
 /// The original bytes of a Markdown document and the text the parser reads.
 ///
@@ -9,8 +10,10 @@
 public struct SourceText: Sendable, Hashable {
     /// The original bytes exactly as supplied.
     public let bytes: [UInt8]
-    /// Lowercase hexadecimal SHA-256 of ``bytes``.
-    public let sha256: String
+    /// Lowercase hexadecimal SHA-256 of ``bytes``, computed on first use:
+    /// an interactive edit does not need the document digest, a frozen
+    /// build and its manifest do.
+    public var sha256: String { digest.value(of: bytes) }
     /// Whether the original starts with a UTF-8 byte order mark.
     public let hasByteOrderMark: Bool
     /// The line endings found in the original.
@@ -22,6 +25,7 @@ public struct SourceText: Sendable, Hashable {
     /// followed them), ascending.
     private let removedCarriageReturns: [Int]
     private let prefixLength: Int
+    private let digest = LazyDigest()
 
     /// Line endings in the original bytes.
     public enum LineEndingStyle: String, Sendable, Hashable {
@@ -49,7 +53,6 @@ public struct SourceText: Sendable, Hashable {
         let original = Array(bytes)
         if let bad = Self.firstInvalidUTF8Offset(original) { throw .invalidUTF8(offset: bad) }
         self.bytes = original
-        sha256 = ContentDigest.sha256Hex(original)
         let bom = original.starts(with: [0xEF, 0xBB, 0xBF])
         hasByteOrderMark = bom
         prefixLength = bom ? 3 : 0
@@ -85,6 +88,10 @@ public struct SourceText: Sendable, Hashable {
         default: lineEndings = .mixed
         }
     }
+
+    // Every other stored value derives from the bytes.
+    public static func == (lhs: Self, rhs: Self) -> Bool { lhs.bytes == rhs.bytes }
+    public func hash(into hasher: inout Hasher) { hasher.combine(bytes) }
 
     /// Creates a source from a string's UTF-8 bytes.
     public init(_ text: String) {
@@ -171,5 +178,17 @@ public enum UTF8Prefix {
             guard byte >= lo, byte <= hi else { return .invalid }
         }
         return .complete(count)
+    }
+}
+
+/// The source digest, computed once and shared by copies of a source.
+private final class LazyDigest: Sendable {
+    private let storage = Mutex<String?>(nil)
+
+    func value(of bytes: [UInt8]) -> String {
+        if let known = storage.withLock({ $0 }) { return known }
+        let computed = ContentDigest.sha256Hex(bytes)
+        storage.withLock { $0 = computed }
+        return computed
     }
 }

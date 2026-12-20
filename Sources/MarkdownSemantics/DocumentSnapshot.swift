@@ -269,6 +269,13 @@ public struct DocumentSnapshot: Sendable {
     /// ``SemanticOptions/frontMatter`` is on. Its bytes belong to no block
     /// and no occurrence.
     public let frontMatter: FrontMatter?
+    /// Whether the last block may still grow: a stream that has not
+    /// finished. A provisional snapshot is fine for a preview; strict
+    /// publication refuses it.
+    public let isProvisional: Bool
+    /// Parser-text range of each block, parallel to ``blocks``. The next
+    /// reading reuses a block digest when its bytes are provably unchanged.
+    let parserSpans: [Range<Int>]
 
     /// Identity of everything that decides the parse: profile, semantic
     /// options and the original source digest.
@@ -302,7 +309,7 @@ public struct DocumentSnapshot: Sendable {
     public static func read(
         _ source: SourceText, revision: DocumentRevision, profile: MarkdownParseProfile,
         options: SemanticOptions = .standard, previous: DocumentSnapshot? = nil, counters: EngineCounters? = nil,
-        expectedOrder: [BlockID?]? = nil
+        expectedOrder: [BlockID?]? = nil, provisional: Bool = false
     ) throws(SnapshotError) -> DocumentSnapshot {
         // Front matter is blanked byte for byte (line endings kept), so the
         // parser sees blank lines and every later offset is unchanged.
@@ -334,11 +341,93 @@ public struct DocumentSnapshot: Sendable {
         var reader = Reader(source: source, parsed: parsed, semantic: semantic, options: options, revision: revision)
         return reader.snapshot(
             profileIdentity: profile.identity, previous: previous, expectedOrder: expectedOrder,
-            frontMatter: frontMatter)
+            frontMatter: frontMatter, provisional: provisional, counters: counters)
+    }
+
+    /// Why this snapshot does not answer a request for `source` read with
+    /// `profile` and `options`; empty when it does. The snapshot stays
+    /// authoritative: it is what was parsed and what its identities and
+    /// spans refer to.
+    public func mismatches(source: SourceText, profile: MarkdownParseProfile, options: SemanticOptions) -> [String] {
+        var result: [String] = []
+        if source.sha256 != self.source.sha256 {
+            result.append("source digest \(source.sha256.prefix(12)) differs from the snapshot's \(self.source.sha256.prefix(12))")
+        }
+        var profile = profile
+        profile.configuration.options.insert(.sourcePositions)
+        if profile.identity != profileIdentity {
+            result.append("parse profile \(profile.identity) differs from the snapshot's \(profileIdentity)")
+        }
+        if options != self.options {
+            result.append("semantic options \(options.identity) differ from the snapshot's \(self.options.identity)")
+        }
+        return result
     }
 }
 
 /// The single binding pass over one parse.
+/// Block digests of a previous reading whose bytes are provably unchanged.
+///
+/// The parser texts are compared once: a block that lies entirely inside
+/// the common prefix, or entirely inside the common suffix, has the same
+/// bytes as the previous block of the same kind at the same (or shifted)
+/// range, so its digest is the same. Everything else is hashed again. The
+/// parse itself is never reused.
+struct DigestReuse {
+    private let prefix: Int
+    private let suffixStart: Int
+    private let shift: Int
+    private let previous: [SpanKey: String]
+    private(set) var reused = 0
+
+    private struct SpanKey: Hashable {
+        let kind: BlockKind
+        let lower: Int
+        let upper: Int
+    }
+
+    init(previous snapshot: DocumentSnapshot, current: [UInt8]) {
+        var table: [SpanKey: String] = [:]
+        table.reserveCapacity(snapshot.blocks.count)
+        for (block, span) in zip(snapshot.blocks, snapshot.parserSpans) {
+            table[SpanKey(kind: block.kind, lower: span.lowerBound, upper: span.upperBound)] = block.contentDigest
+        }
+        previous = table
+        let old = Array(snapshot.source.parserText.utf8)
+        let limit = min(old.count, current.count)
+        var prefix = 0
+        old.withUnsafeBufferPointer { old in
+            current.withUnsafeBufferPointer { new in
+                while prefix < limit, old[prefix] == new[prefix] { prefix += 1 }
+            }
+        }
+        var suffix = 0
+        old.withUnsafeBufferPointer { old in
+            current.withUnsafeBufferPointer { new in
+                while suffix < limit - prefix, old[old.count - 1 - suffix] == new[new.count - 1 - suffix] { suffix += 1 }
+            }
+        }
+        self.prefix = prefix
+        suffixStart = current.count - suffix
+        shift = old.count - current.count
+    }
+
+    /// The previous digest of a block whose bytes are unchanged, or nil.
+    mutating func digest(kind: BlockKind, span: Range<Int>) -> String? {
+        let key: SpanKey
+        if span.upperBound <= prefix {
+            key = SpanKey(kind: kind, lower: span.lowerBound, upper: span.upperBound)
+        } else if span.lowerBound >= suffixStart {
+            key = SpanKey(kind: kind, lower: span.lowerBound + shift, upper: span.upperBound + shift)
+        } else {
+            return nil
+        }
+        guard let digest = previous[key] else { return nil }
+        reused += 1
+        return digest
+    }
+}
+
 private struct Reader {
     let source: SourceText
     let parsed: MarkdownDocument
@@ -372,7 +461,8 @@ private struct Reader {
     }
 
     mutating func snapshot(
-        profileIdentity: String, previous: DocumentSnapshot?, expectedOrder: [BlockID?]?, frontMatter: FrontMatter?
+        profileIdentity: String, previous: DocumentSnapshot?, expectedOrder: [BlockID?]?, frontMatter: FrontMatter?,
+        provisional: Bool, counters: EngineCounters?
     ) -> DocumentSnapshot {
         // Top-level blocks; cmark moves referenced footnote definitions to the end.
         var semanticByRange: [MarkdownByteRange: Int] = [:]
@@ -403,11 +493,14 @@ private struct Reader {
         // One copy of the parser text for every block: per-block copies and
         // String index walks made reading quadratic in the document size.
         let bytes = Array(source.parserText.utf8)
+        var reusable = previous.map { DigestReuse(previous: $0, current: bytes) }
         let digests = pending.map { block -> String in
             let lower = min(block.parserSpan.lowerBound, bytes.count)
             let upper = min(block.parserSpan.upperBound, bytes.count)
+            if let digest = reusable?.digest(kind: block.kind, span: lower..<upper) { return digest }
             return ContentDigest.sha256Hex(fields: [block.kind.rawValue, String(decoding: bytes[lower..<upper], as: UTF8.self)])
         }
+        if let reused = reusable?.reused, reused > 0 { counters?.record(.blockDigestReused, count: reused) }
         let (ids, next) = BlockIdentity.reconcile(
             previous: previous.map { ($0.blocks.map { ($0.id, $0.kind, $0.contentDigest) }, $0.nextBlockID) },
             current: zip(pending, digests).map { ($0.kind, $1) }, expectedOrder: expectedOrder)
@@ -450,7 +543,8 @@ private struct Reader {
         return DocumentSnapshot(
             source: source, revision: revision, profileIdentity: profileIdentity, options: options,
             parse: parsed, semantic: semantic, blocks: blocks, occurrences: occurrences, diagnostics: diagnostics, nextBlockID: next,
-            frontMatter: frontMatter)
+            frontMatter: frontMatter, isProvisional: provisional,
+            parserSpans: pending.map { $0.parserSpan.clamped(to: 0..<bytes.count) })
     }
 
     private func headingLevel(of node: MarkdownNode) -> Int? {

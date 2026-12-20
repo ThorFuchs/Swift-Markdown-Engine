@@ -28,6 +28,7 @@ public enum SemanticTrace {
                     + "endings=\(source.lineEndings.rawValue)")
         }
         if detail.contains(.identities) { lines.append("revision \(snapshot.revision.number)") }
+        if snapshot.isProvisional { lines.append("provisional") }
         if let frontMatter = snapshot.frontMatter {
             var line = "front-matter"
             if detail.contains(.spans) { line += " span=\(frontMatter.span.lowerBound)..\(frontMatter.span.upperBound)" }

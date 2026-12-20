@@ -108,31 +108,8 @@ case "build":
         // Images beside the document; the CLI is the host that admits them.
         request.providers.append(
             LocalMedia.catalog(for: snapshot, in: URL(fileURLWithPath: path).deletingLastPathComponent()))
-        let build = await Compiler.build(snapshot, request: request, counters: counters)
-        // Diagrams are resolved per family of targets from the same snapshot:
-        // vector SVG for pages (HTML, EPUB), vector PDF for print (Typst, PDF),
-        // because Typst cannot draw the SVG text labels some backends write
-        // as foreignObject, and PDF rasterized to PNG for Word (Apple platforms).
-        let hasDiagrams = build.snapshot.occurrences.contains {
-            if case .diagram = $0.kind { true } else { false }
-        }
-        let printTargets = hasDiagrams ? targets.filter { $0 == .typst || $0 == .pdf } : []
-        let officeTargets = hasDiagrams && !rasterConverters.isEmpty ? targets.filter { $0 == .docx } : []
-        var parts: [(build: FrozenBuild, targets: [OutputTarget])] = [
-            (build, targets.filter { !printTargets.contains($0) && !officeTargets.contains($0) })
-        ]
-        let vectorPDF = ["application/mathml+xml", "application/pdf", "image/svg+xml", "image/png"]
-        if !printTargets.isEmpty {
-            var printing = request
-            printing.preferredFormats = vectorPDF
-            parts.append((await Compiler.build(build.snapshot, request: printing, counters: counters), printTargets))
-        }
-        if !officeTargets.isEmpty {
-            var office = request
-            office.preferredFormats = vectorPDF
-            office.converters = converters + rasterConverters
-            parts.append((await Compiler.build(build.snapshot, request: office, counters: counters), officeTargets))
-        }
+        let parts = await Compiler.buildTargets(
+            snapshot, request: request, targets: targets, rasterConverters: rasterConverters, counters: counters)
         let diagnostics = try Publisher.publish(parts, to: URL(fileURLWithPath: out))
         for diagnostic in diagnostics { FileHandle.standardError.write(Data("\(diagnostic)\n".utf8)) }
         print("published \(targets.map(\.rawValue).joined(separator: ",")) to \(out)")

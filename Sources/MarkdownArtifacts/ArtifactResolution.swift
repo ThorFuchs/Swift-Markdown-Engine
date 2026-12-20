@@ -281,12 +281,19 @@ public enum ArtifactResolver {
     ///   - policy: Publication policy.
     ///   - budget: Work bounds.
     ///   - counters: Receives render counts.
+    ///   - reusing: Results of an earlier resolution of the same publication,
+    ///     by render key. A successful result whose key this plan also needs
+    ///     is reused instead of rendered (counted as `renderCacheHit`); its
+    ///     bytes still count against the budget. Equal keys mean equal
+    ///     effective inputs: kind, input, context, format, provider version and
+    ///     the layout parameters the provider depends on.
     public static func resolve(
         _ snapshot: DocumentSnapshot, providers: [any ArtifactProvider], parameters: RenderParameters = RenderParameters(),
         alternateAppearances: [RenderAppearance] = [], mathContext: (any MathContextProvider)? = nil,
         preferredFormats: [String] = ["application/mathml+xml", "image/svg+xml", "image/png"],
         converters: [ArtifactConverter] = [], policy: PublicationPolicy = .preview, budget: ResourceBudget = .unlimited,
-        counters: EngineCounters = EngineCounters()
+        counters: EngineCounters = EngineCounters(),
+        reusing: [RenderKey: Result<RenderedArtifact, ArtifactFailure>] = [:]
     ) async -> ArtifactResolution {
         let plan = ArtifactPlan.make(
             snapshot, providers: providers, parameters: parameters, mathContext: mathContext,
@@ -307,6 +314,19 @@ public enum ArtifactResolver {
             let key = job.key
             if Task.isCancelled {
                 results[key] = .failure(.cancelled)
+                continue
+            }
+            if case .success(let artifact)? = reusing[key] {
+                counters.record(.renderCacheHit)
+                if let maximum = budget.maximumBytesPerArtifact, artifact.data.count > maximum {
+                    results[key] = .failure(
+                        .budgetExhausted("Artifact of \(artifact.data.count) bytes exceeds the limit of \(maximum) per artifact."))
+                } else if let maximum = budget.maximumArtifactBytes, bytes + artifact.data.count > maximum {
+                    results[key] = .failure(.budgetExhausted("Artifact budget of \(maximum) bytes reached."))
+                } else {
+                    bytes += artifact.data.count
+                    results[key] = .success(artifact)
+                }
                 continue
             }
             guard let provider = providers.first(where: { $0.accepts(job.kind) }) else {

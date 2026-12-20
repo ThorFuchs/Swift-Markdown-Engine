@@ -60,7 +60,9 @@ public struct BlockDelta: Sendable, Hashable {
     public let inserted: [BlockID]
     /// Blocks that no longer exist.
     public let removed: [BlockID]
-    /// Blocks whose content changed.
+    /// Blocks whose content changed: their bytes, or what their equal bytes
+    /// resolve to (a link reference, footnote number, heading anchor or
+    /// math macro defined elsewhere).
     public let changed: [BlockID]
     /// Blocks that kept identity and content.
     public let unchanged: [BlockID]
@@ -368,6 +370,8 @@ public actor MarkdownSession {
     }
 
     /// The current snapshot as an immutable value for a frozen build.
+    /// While a stream is open it is ``DocumentSnapshot/isProvisional``:
+    /// a preview may use it, strict publication refuses it.
     public func freeze() -> DocumentSnapshot? { snapshot }
 
     // MARK: Internals
@@ -381,11 +385,12 @@ public actor MarkdownSession {
     ) throws(SessionError) -> BlockDelta {
         revisionNumber += 1
         let previous = snapshot
+        let previousPlan = plan
         let next: DocumentSnapshot
         do {
             next = try DocumentSnapshot.read(
                 source, revision: DocumentRevision(revisionNumber), profile: profile, options: options,
-                previous: previous, counters: counters, expectedOrder: expectedOrder)
+                previous: previous, counters: counters, expectedOrder: expectedOrder, provisional: provisionalTail)
         } catch {
             revisionNumber -= 1
             throw .snapshot(error)
@@ -413,12 +418,32 @@ public actor MarkdownSession {
 
         let oldBlocks = Dictionary(uniqueKeysWithValues: (previous?.blocks ?? []).map { ($0.id, $0) })
         let newIDs = Set(next.blocks.map(\.id))
+        // Equal bytes can mean something else after a distant change: a link
+        // reference definition, footnote numbering, a heading anchor or a
+        // math macro. Such a block is changed too.
+        let oldStarts = Self.occurrenceStarts(previous?.blocks ?? [])
+        let newStarts = Self.occurrenceStarts(next.blocks)
+        func sameMeaning(_ old: BlockDescriptor, _ new: BlockDescriptor) -> Bool {
+            guard let previous, let previousPlan, old.occurrenceCount == new.occurrenceCount else { return false }
+            for offset in 0..<new.occurrenceCount {
+                let before = previous.occurrences[oldStarts[old.index] + offset]
+                let after = next.occurrences[newStarts[new.index] + offset]
+                guard before.kind == after.kind, before.payload == after.payload,
+                    previousPlan.keys[before.id] == newPlan.keys[after.id]
+                else { return false }
+            }
+            return true
+        }
         var inserted: [BlockID] = []
         var changed: [BlockID] = []
         var unchanged: [BlockID] = []
         for block in next.blocks {
             if let old = oldBlocks[block.id] {
-                if old.contentDigest == block.contentDigest { unchanged.append(block.id) } else { changed.append(block.id) }
+                if old.contentDigest == block.contentDigest, sameMeaning(old, block) {
+                    unchanged.append(block.id)
+                } else {
+                    changed.append(block.id)
+                }
             } else {
                 inserted.append(block.id)
             }
@@ -429,6 +454,21 @@ public actor MarkdownSession {
             revision: next.revision, inserted: inserted, removed: removed, changed: changed, unchanged: unchanged,
             moved: BlockOrder.moved(from: (previous?.blocks ?? []).map(\.id), to: next.blocks.map(\.id)),
             provisional: provisional, cancelledRequests: cancelled.sorted { $0.request < $1.request }, fullParse: true)
+    }
+}
+
+extension MarkdownSession {
+    /// Index of each block's first occurrence: a snapshot lists occurrences
+    /// block by block in block order.
+    static func occurrenceStarts(_ blocks: [BlockDescriptor]) -> [Int] {
+        var starts: [Int] = []
+        starts.reserveCapacity(blocks.count)
+        var next = 0
+        for block in blocks {
+            starts.append(next)
+            next += block.occurrenceCount
+        }
+        return starts
     }
 }
 
