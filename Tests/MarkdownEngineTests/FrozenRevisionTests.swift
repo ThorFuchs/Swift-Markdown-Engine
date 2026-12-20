@@ -381,6 +381,36 @@ import Testing
 
     // MARK: Strict multi-target publication
 
+    @Test func cancelledExportPublishesNothing() async throws {
+        let source = SourceText(Self.document)
+        let snapshot = try DocumentSnapshot.read(
+            source, revision: DocumentRevision(1), profile: .viewMarkdownV1, options: .publication)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("cancel-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let existing = directory.appendingPathComponent("index.html")
+        try Data("previous publication".utf8).write(to: existing)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        // The export task is cancelled while it runs: renders stop as
+        // `cancelled`, and even a preview publishes nothing.
+        let math = MathDouble()
+        let export = Task { () async -> (FrozenBuild, Result<[EngineDiagnostic], any Error>) in
+            withUnsafeCurrentTask { $0?.cancel() }
+            let build = await Compiler.build(
+                snapshot, request: CompilationRequest(source: source, options: .publication, providers: [math, DiagramDouble()]))
+            return (build, Result { try Publisher.publish(build, targets: [.html, .docx], to: directory) })
+        }
+        let (build, outcome) = await export.value
+        #expect(math.jobs.withLock { $0.isEmpty }, "no provider call after cancellation")
+        #expect(build.diagnostics.contains { $0.code == "cancelled" })
+        guard case .failure(let error) = outcome, case PublicationError.cancelled = error else {
+            Issue.record("a cancelled export published: \(outcome)")
+            return
+        }
+        #expect(try Data(contentsOf: existing) == Data("previous publication".utf8))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path) == ["index.html"])
+    }
+
     @Test(arguments: [false, true])
     func strictFailureLeavesTheDestinationByteIdentical(reversed: Bool) async throws {
         let source = SourceText(Self.document)
