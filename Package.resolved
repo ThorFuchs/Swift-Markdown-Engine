@@ -1,5 +1,5 @@
 {
-  "originHash" : "f578e0fe88c5139ab6f371f03590b4410c8d92cc5a0db76b32256b219b39f5b8",
+  "originHash" : "f080d251648f719c22f45bbacb2ab67e0d4c4b72d166d2aacfa4797b3b725a9b",
   "pins" : [
     {
       "identity" : "swift-antv",
@@ -187,6 +187,15 @@
       "state" : {
         "revision" : "cfbc18fd96823ea9fc1e5c36d4194dfa3b186d28",
         "version" : "0.1.1"
+      }
+    },
+    {
+      "identity" : "swift-typst",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ThorFuchs/Swift-Typst.git",
+      "state" : {
+        "revision" : "64c56610a990be0f405dd3da0b67c338a041a84f",
+        "version" : "1.7.0"
       }
     },
     {

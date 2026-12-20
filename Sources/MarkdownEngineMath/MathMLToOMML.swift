@@ -131,7 +131,10 @@ public enum MathMLToOMML {
             return try argument(parts.first)
         case "annotation", "annotation-xml", "mspace", "none", "mprescripts":
             return ""
-        case "mrow", "mstyle", "mpadded", "merror", "menclose", "math", "mtd", "mlabeledtr":
+        case "mrow":
+            if let delimited = try delimiter(node) { return delimited }
+            return try children(of: node)
+        case "mstyle", "mpadded", "merror", "menclose", "math", "mtd", "mlabeledtr":
             return try children(of: node)
         case "mphantom":
             return "<m:phant><m:e>\(try children(of: node))</m:e></m:phant>"
@@ -196,10 +199,54 @@ public enum MathMLToOMML {
                 for cell in row.children { cells += "<m:e>\(try element(cell))</m:e>" }
                 rows += "<m:mr>\(cells)</m:mr>"
             }
-            return "<m:m>\(rows)</m:m>"
+            return "<m:m>\(matrixProperties(parts))\(rows)</m:m>"
         default:
             throw .unsupported(node.name)
         }
+    }
+
+    /// A row bracketed by stretchy fences (`\left( … \right)`, `pmatrix`,
+    /// `cases`) as an Office Math delimiter, so Word grows the brackets with
+    /// their content. Plain runs would keep them at text size. A missing
+    /// closing fence (`cases`, `\right.`) becomes an empty end character.
+    static func delimiter(_ node: Node) throws(Failure) -> String? {
+        let parts = node.children.filter { !["annotation", "annotation-xml", "mspace"].contains($0.name) }
+        func isStretchyFence(_ node: Node?) -> Bool {
+            guard let node, node.name == "mo" else { return false }
+            return node.attributes["stretchy"] == "true" && node.attributes["fence"] == "true"
+        }
+        guard parts.count >= 2, isStretchyFence(parts.first) else { return nil }
+        let open = parts[0].text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasClose = isStretchyFence(parts.last)
+        let close = hasClose ? parts[parts.count - 1].text.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        let inner = Node(name: "mrow", attributes: [:])
+        inner.children = Array(parts[1..<(hasClose ? parts.count - 1 : parts.count)])
+        guard !inner.children.isEmpty else { return nil }
+        return "<m:d><m:dPr><m:begChr m:val=\"\(attribute(open))\"/><m:endChr m:val=\"\(attribute(close))\"/></m:dPr>"
+            + "<m:e>\(try children(of: inner))</m:e></m:d>"
+    }
+
+    /// Column alignment of a matrix from its first row's cell styles
+    /// (`text-align` as Swift Math Engine writes it), so `aligned` and
+    /// `cases` keep their left and right columns.
+    static func matrixProperties(_ rows: [Node]) -> String {
+        guard let first = rows.first else { return "" }
+        var columns: [String] = []
+        for cell in first.children where cell.name == "mtd" {
+            let style = (cell.attributes["style"] ?? "") + ";" + (cell.attributes["columnalign"].map { "text-align:\($0)" } ?? "")
+            if style.contains("text-align:left") {
+                columns.append("left")
+            } else if style.contains("text-align:right") {
+                columns.append("right")
+            } else {
+                columns.append("center")
+            }
+        }
+        guard columns.contains(where: { $0 != "center" }) else { return "" }
+        let entries = columns.map {
+            "<m:mc><m:mcPr><m:count m:val=\"1\"/><m:mcJc m:val=\"\($0)\"/></m:mcPr></m:mc>"
+        }
+        return "<m:mPr><m:mcs>\(entries.joined())</m:mcs></m:mPr>"
     }
 
     /// An n-ary operator such as `∑` with its limits, when `base` is one.

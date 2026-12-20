@@ -10,7 +10,9 @@ public struct CompilationRequest: Sendable {
     public var source: SourceText
     /// The parse profile, chosen explicitly.
     public var profile: MarkdownParseProfile
-    /// Semantic settings.
+    /// Semantic settings. ``SemanticOptions/publication`` reads leading
+    /// YAML front matter as metadata; the default, ``SemanticOptions/standard``,
+    /// matches `MarkdownSession`, so a session snapshot and a build agree.
     public var options: SemanticOptions
     /// Layout inputs for artwork.
     public var parameters: RenderParameters
@@ -35,8 +37,16 @@ public struct CompilationRequest: Sendable {
     public var policy: PublicationPolicy
     /// Work bounds.
     public var budget: ResourceBudget
-    /// Free-form build metadata, recorded in the manifest.
+    /// Free-form build metadata, recorded in the manifest. `title`,
+    /// `author` and `language` override the document's front matter.
     public var metadata: [String: String]
+    /// Trusted CSS added to HTML and EPUB pages, such as
+    /// `SwiftMathMLProvider.pageStylesheet` for the MathML it renders.
+    public var stylesheets: [String]
+    /// Typesets the Typst project as PDF for ``OutputTarget/pdf``, for
+    /// example Swift-Typst via MarkdownEnginePDF. Without it the PDF target
+    /// fails with ``PDFRenderingError/unavailable``.
+    public var pdf: PDFRenderer?
 
     /// Creates a request.
     public init(
@@ -45,7 +55,8 @@ public struct CompilationRequest: Sendable {
         providers: [any ArtifactProvider] = [],
         mathContext: (any MathContextProvider)? = nil, typstMath: TypstWriter.MathRenderer? = nil,
         converters: [ArtifactConverter] = [], preferredFormats: [String] = ["application/mathml+xml", "image/svg+xml", "image/png"],
-        policy: PublicationPolicy = .preview, budget: ResourceBudget = .unlimited, metadata: [String: String] = [:]
+        policy: PublicationPolicy = .preview, budget: ResourceBudget = .unlimited, metadata: [String: String] = [:],
+        stylesheets: [String] = [], pdf: PDFRenderer? = nil
     ) {
         self.source = source
         self.profile = profile
@@ -60,6 +71,8 @@ public struct CompilationRequest: Sendable {
         self.policy = policy
         self.budget = budget
         self.metadata = metadata
+        self.stylesheets = stylesheets
+        self.pdf = pdf
     }
 }
 
@@ -82,6 +95,10 @@ public struct FrozenBuild: Sendable {
     public let typstMath: TypstWriter.MathRenderer?
     /// Format conversions, frozen with the build.
     public let converters: [ArtifactConverter]
+    /// PDF typesetter, frozen with the build.
+    public let pdf: PDFRenderer?
+    /// Extra page CSS, frozen with the build.
+    public let stylesheets: [String]
     /// Counter values when the build was frozen.
     public let counters: [EngineCounters.Event: Int]
 
@@ -146,6 +163,6 @@ public enum Compiler {
             snapshot: snapshot, policy: request.policy, parameters: request.parameters,
             providers: request.providers.map(\.identity), mathContextProvider: request.mathContext?.identity,
             metadata: request.metadata, typstMath: request.typstMath, converters: request.converters,
-            counters: counters.snapshot, resolution: resolution)
+            pdf: request.pdf, stylesheets: request.stylesheets, counters: counters.snapshot, resolution: resolution)
     }
 }

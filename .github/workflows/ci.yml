@@ -35,7 +35,7 @@ jobs:
       - name: Install pinned validators
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q pandoc default-jre-headless
+          sudo apt-get install -y -q pandoc default-jre-headless poppler-utils
           curl -sSfL -o typst.tar.xz https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz
           echo "a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c  typst.tar.xz" | sha256sum -c -
           mkdir -p $RUNNER_TEMP/typst && tar xJf typst.tar.xz -C $RUNNER_TEMP/typst
@@ -51,6 +51,8 @@ jobs:
           swift --version | tee evidence-out/toolchain.txt
           cp Package.resolved evidence-out/Package.resolved
           bash Scripts/verify-engine.sh 2>&1 | tee evidence-out/verify-linux.log
+      - name: Qualify the document compiler (all targets, independent readers)
+        run: bash Scripts/qualify-compiler.sh evidence-out/qualification 2>&1 | tee evidence-out/qualification-linux.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -78,6 +80,8 @@ jobs:
         run: |
           swift build --product swift-markdown
           $(swift build --show-bin-path)/swift-markdown build Examples/Pilot.md --out evidence-out/pilot --target html,epub,typst --strict 2>&1 | tee evidence-out/pilot-macos.txt
+      - name: Qualify the document compiler (strict, real diagrams in every target)
+        run: bash Scripts/qualify-compiler.sh evidence-out/qualification 2>&1 | tee evidence-out/qualification-macos.log
       - name: Build iOS simulator
         run: >-
           xcodebuild build -scheme Swift-Markdown-Engine-Package

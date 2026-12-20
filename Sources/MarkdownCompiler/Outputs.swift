@@ -47,6 +47,8 @@ public enum OutputTarget: String, Sendable, Hashable, CaseIterable {
     case trace
     /// The build manifest.
     case manifest
+    /// A PDF typeset from the Typst project by the build's ``PDFRenderer``.
+    case pdf
 }
 
 extension FrozenBuild {
@@ -76,8 +78,24 @@ extension FrozenBuild {
         }
     }
 
-    /// The document title: the first heading's text, else `Document`.
-    public var title: String { snapshot.semantic.headings.first?.text ?? "Document" }
+    /// Document metadata: the front matter's `title`, `author`,
+    /// `language` and `date`, overridden by the request's metadata.
+    public var documentMetadata: [String: String] {
+        var result = snapshot.frontMatter?.metadata ?? [:]
+        for key in ["title", "author", "language", "date"] {
+            if let value = metadata[key], !value.isEmpty { result[key] = value }
+        }
+        return result
+    }
+
+    /// The document title: metadata `title`, else the first heading's text,
+    /// else `Document`.
+    public var title: String {
+        documentMetadata["title"] ?? snapshot.semantic.headings.first?.text ?? "Document"
+    }
+
+    /// The document language: metadata `language`, else `en`.
+    public var language: String { documentMetadata["language"] ?? "en" }
 
     /// Writes one target. Writing never parses or renders again.
     public func write(_ target: OutputTarget) throws -> BuildOutput {
@@ -87,27 +105,47 @@ extension FrozenBuild {
         case .html:
             let options = HTMLOptions(mathFormats: [.mathML, .svg, .png, .jpeg])
             let page = try HTMLWriter(options: options).page(
-                snapshot.semantic, title: title, language: metadata["language"] ?? "en", artifacts: store,
+                snapshot.semantic, title: title, language: language,
+                stylesheet: ([HTMLWriter.defaultStylesheet] + stylesheets).joined(separator: "\n"), artifacts: store,
                 container: .html, date: Date(timeIntervalSince1970: 0))
             return BuildOutput(
                 files: [OutputFile(path: "index.html", data: Array(page.value))],
                 diagnostics: base + engineDiagnostics(page.diagnostics))
         case .epub:
-            let options = EPUBOptions(html: HTMLOptions(mathFormats: [.mathML, .svg, .png, .jpeg]), includesSource: true)
+            let options = EPUBOptions(
+                html: HTMLOptions(mathFormats: [.mathML, .svg, .png, .jpeg]),
+                stylesheet: ([EPUBWriter.defaultStylesheet] + stylesheets).joined(separator: "\n"), includesSource: true)
             let metadata = EPUBMetadata(
-                title: title, language: metadata["language"] ?? "en",
+                title: title, language: language,
                 identifier: "urn:sha256:\(snapshot.source.sha256)",
-                modified: Date(timeIntervalSince1970: 0), author: metadata["author"])
+                modified: Date(timeIntervalSince1970: 0), author: documentMetadata["author"])
             let epub = try EPUBWriter(options: options).write(snapshot.semantic, metadata: metadata, artifacts: store)
             return BuildOutput(
                 files: [OutputFile(path: "document.epub", data: Array(epub.value))],
                 diagnostics: base + engineDiagnostics(epub.diagnostics))
         case .typst:
-            let writer = TypstWriter(math: typstMath)
-            let typst = try writer.write(snapshot.semantic, artifacts: store)
-            var files = [OutputFile(path: "main.typ", data: Array(typst.value.source.utf8))]
-            files += typst.value.files.map { OutputFile(path: $0.path, data: Array($0.data)) }
+            let typst = try typstProject(store)
+            var files = [OutputFile(path: "main.typ", data: Array(typst.main.utf8))]
+            files += typst.files.map { OutputFile(path: $0.path, data: $0.data) }
             return BuildOutput(files: files, diagnostics: base + engineDiagnostics(typst.diagnostics))
+        case .pdf:
+            guard let pdf else { throw PDFRenderingError.unavailable }
+            let typst = try typstProject(store)
+            let rendering: PDFRendering
+            do {
+                rendering = try pdf.render(
+                    typst.main, Dictionary(typst.files.map { ($0.path, $0.data) }, uniquingKeysWith: { first, _ in first }))
+            } catch let error as PDFRenderingError {
+                throw error
+            } catch {
+                throw PDFRenderingError.failed(String(describing: error))
+            }
+            let warnings = rendering.warnings.map {
+                EngineDiagnostic(code: "pdf-warning", severity: .warning, message: $0)
+            }
+            return BuildOutput(
+                files: [OutputFile(path: "document.pdf", data: rendering.pdf)],
+                diagnostics: base + engineDiagnostics(typst.diagnostics) + warnings)
         case .docx:
             let docx = try DOCXWriter().write(snapshot.semantic, title: title, artifacts: store)
             return BuildOutput(
@@ -127,6 +165,49 @@ extension FrozenBuild {
                 files: [OutputFile(path: "build-manifest.json", data: try manifestJSON(diagnostics: base))],
                 diagnostics: base)
         }
+    }
+
+    /// The Typst project: `main.typ` with document metadata set rules, and
+    /// its assets.
+    func typstProject(_ store: ArtifactStore) throws -> (
+        main: String, files: [(path: String, data: [UInt8])], diagnostics: [SemanticDiagnostic]
+    ) {
+        let typst = try TypstWriter(math: typstMath).write(snapshot.semantic, artifacts: store)
+        var preamble: [String] = []
+        let meta = documentMetadata
+        var documentFields = ["title: \(Self.typstString(title))"]
+        if let author = meta["author"] { documentFields.append("author: \(Self.typstString(author))") }
+        preamble.append("#set document(\(documentFields.joined(separator: ", ")))")
+        if let language = meta["language"] {
+            let parts = language.split(whereSeparator: { $0 == "-" || $0 == "_" })
+            if let primary = parts.first, (2...3).contains(primary.count), primary.allSatisfy(\.isLetter) {
+                var rule = "#set text(lang: \(Self.typstString(primary.lowercased()))"
+                if parts.count > 1, parts[1].count == 2, parts[1].allSatisfy(\.isLetter) {
+                    rule += ", region: \(Self.typstString(parts[1].lowercased()))"
+                }
+                preamble.append(rule + ")")
+            }
+        }
+        return (
+            preamble.joined(separator: "\n") + "\n\n" + typst.value.source,
+            typst.value.files.map { ($0.path, Array($0.data)) }, typst.diagnostics
+        )
+    }
+
+    /// A Typst string literal.
+    static func typstString(_ value: String) -> String {
+        var result = "\""
+        for character in value {
+            switch character {
+            case "\\": result += "\\\\"
+            case "\"": result += "\\\""
+            case "\n": result += "\\n"
+            case "\r": result += "\\r"
+            case "\t": result += "\\t"
+            default: result.append(character)
+            }
+        }
+        return result + "\""
     }
 
     /// The build manifest: source, profile, providers, bindings and counts.
@@ -161,6 +242,8 @@ extension FrozenBuild {
                     span: occurrence.span.map { [$0.lowerBound, $0.upperBound] }, key: key?.description ?? "none",
                     status: status)
             },
+            pdfRenderer: pdf.map { .init(name: $0.name, version: $0.version, testDouble: false) },
+            frontMatter: snapshot.frontMatter.map { [$0.span.lowerBound, $0.span.upperBound] },
             renderJobs: plan.entries.count,
             counters: Dictionary(uniqueKeysWithValues: counters.map { ($0.key.rawValue, $0.value) }),
             diagnostics: diagnostics.map(\.description), metadata: metadata)
@@ -195,6 +278,8 @@ struct BuildManifest: Codable {
     let providers: [Provider]
     let mathContextProvider: Provider?
     let occurrences: [Binding]
+    let pdfRenderer: Provider?
+    let frontMatter: [Int]?
     let renderJobs: Int
     let counters: [String: Int]
     let diagnostics: [String]

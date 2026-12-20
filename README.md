@@ -8,6 +8,8 @@ The package brings the Swift-MD writers and the SwiftUI-MD presentation layer to
 swift run swift-markdown build Examples/Pilot.md --out /tmp/pilot   # preview: missing artwork falls back to source
 swift run swift-markdown build Examples/Pilot.md --out /tmp/pilot --strict
 swift run swift-markdown trace Examples/Pilot.md
+swift run swift-markdown build Examples/Qualification.md --out /tmp/doc --target html,pdf,epub,typst,docx
+Scripts/qualify-compiler.sh /tmp/qualification   # every target, checked by independent readers
 ```
 
 - [Architecture and migration criteria](Docs/Architecture.md)

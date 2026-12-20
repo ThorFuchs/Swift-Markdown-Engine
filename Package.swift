@@ -37,6 +37,7 @@ var products: [Product] = [
     .library(name: "MarkdownSessionEditing", targets: ["MarkdownSessionEditing"]),
     .library(name: "MarkdownEngineMath", targets: ["MarkdownEngineMath"]),
     .library(name: "MarkdownEngineDiagrams", targets: ["MarkdownEngineDiagrams"]),
+    .library(name: "MarkdownEnginePDF", targets: ["MarkdownEnginePDF"]),
     .executable(name: "swift-markdown", targets: ["swift-markdown"]),
 ]
 
@@ -50,6 +51,8 @@ var dependencies: [Package.Dependency] = [
     // Replaces Swift-Diagrams 0.3, whose products the Diagram Engine keeps, so `Diagrams` exists once.
     // Pinned to the reviewed Diagram Engine candidate until it is released.
     .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", revision: "17cb8193712e9f28817de9b8fb0d2fb818e1295c"),
+    // Trait `PDF`: MarkdownEnginePDF typesets the Typst target with the embedded Typst compiler.
+    .package(url: "https://github.com/ThorFuchs/Swift-Typst.git", .upToNextMinor(from: "1.7.0")),
 ]
 
 let gfm = Target.Dependency.product(name: "SwiftGFM", package: "Swift-GFM")
@@ -118,14 +121,22 @@ var targets: [Target] = [
         .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
         .product(name: "DiagramRuntime", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
     ]),
+    // Real PDF typesetter: Swift-Typst's embedded Typst compiler over the Typst target.
+    .target(name: "MarkdownEnginePDF", dependencies: [
+        "MarkdownCompiler",
+        // Swift-Typst's prebuilt bridge has no iOS or visionOS simulator slice that
+        // Xcode resolves for this graph; the PDF target is a host feature (CLI, macOS app).
+        .product(
+            name: "SwiftTypst", package: "Swift-Typst", condition: .when(platforms: [.macOS, .linux], traits: ["PDF"])),
+    ]),
     .executableTarget(name: "swift-markdown", dependencies: [
         "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "MarkdownEngineDiagrams",
-        "SwiftMDTypst",
+        "MarkdownEnginePDF", "SwiftMDTypst",
         .product(name: "DiagramEngines", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
     ]),
     .testTarget(name: "MarkdownEngineTests", dependencies: [
         "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "MarkdownEngineDiagrams",
-        "MarkdownSessionEditing", "SwiftUIMDEditorCore",
+        "MarkdownEnginePDF", "MarkdownSessionEditing", "SwiftUIMDEditorCore",
         "SwiftMD", "SwiftUIMDCore", "SwiftMDTestSupport", gfm,
         .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
         .product(name: "DiagramRuntime", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
@@ -166,12 +177,15 @@ let package = Package(
     platforms: [.macOS(.v15), .iOS(.v18), .visionOS(.v2)],
     products: products,
     traits: [
-        .default(enabledTraits: ["Diagrams", "Math", "Highlighting"]),
+        .default(enabledTraits: ["Diagrams", "Math", "Highlighting", "PDF"]),
         .trait(
             name: "Diagrams",
             description: "Diagram artwork from Swift-Diagram-Engine (Mermaid, Vega-Lite, ECharts, AntV G2, Graphviz, PlantUML): SwiftUIMDDiagrams and MarkdownEngineDiagrams."),
         .trait(name: "Math", description: "SwiftUIMDMath: native math artwork with Swift Math Engine."),
         .trait(name: "Highlighting", description: "SwiftUIMDHighlight: code highlighting with Swift-Highlight."),
+        .trait(
+            name: "PDF",
+            description: "MarkdownEnginePDF: the PDF target, typeset with Swift-Typst's embedded Typst compiler (prebuilt Rust bridge)."),
     ],
     dependencies: dependencies,
     targets: targets,
