@@ -6,6 +6,7 @@ import FoundationXML
 import MarkdownCompiler
 import MarkdownEngineMath
 import MarkdownSemantics
+import SwiftMD
 import SwiftMDTestSupport
 import Testing
 
@@ -101,4 +102,22 @@ struct RasterDiagramDouble: ArtifactProvider {
         #expect(throws: MathMLToOMML.Failure.self) { try MathMLToOMML.convert("<math><mmultiscripts/></math>") }
         #expect(throws: MathMLToOMML.Failure.self) { try MathMLToOMML.convert("<math><mi>x</math>") }
     }
+}
+
+/// A conversion is the same picture in another format: it keeps the
+/// rendered frame, so a raster made at twice the size is placed at size.
+@Test func convertedArtifactsKeepTheRenderedFrame() async throws {
+    let doubled = ArtifactConverter(
+        from: "image/svg+xml", to: "image/png", identity: ProviderIdentity(name: "Doubled", version: "1")
+    ) { _ in [0x89, 0x50, 0x4E, 0x47] }
+    let build = try await Compiler.build(
+        CompilationRequest(
+            source: SourceText("~~~mermaid\nflowchart LR\n  A --> B\n~~~\n"),
+            parameters: RenderParameters(width: 320), providers: [DiagramDouble()], converters: [doubled]))
+    let request = try #require(build.snapshot.semantic.artifactRequests.first)
+    let artifacts = build.artifactStore().store.artifacts(for: request)
+    let svg = try #require(artifacts.first { $0.format == .svg })
+    let png = try #require(artifacts.first { $0.format == .png })
+    #expect(svg.size == ArtifactSize(width: 320, height: 40))
+    #expect(png.size == svg.size)
 }

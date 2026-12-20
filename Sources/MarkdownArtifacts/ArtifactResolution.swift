@@ -210,16 +210,21 @@ public struct ArtifactResolution: Sendable {
     private func artifacts(for key: RenderKey, appearance: ArtifactAppearance? = nil) -> [Artifact] {
         guard case .success(let artifact)? = results[key] else { return [] }
         if case .degraded = artifact.fidelity, policy == .strict { return [] }
+        let size = artifact.size.map { ArtifactSize(width: $0.width, height: $0.height) }
         var result = [
             Artifact(
                 data: Data(artifact.data), format: Artifact.Format(rawValue: artifact.format),
-                size: artifact.size.map { ArtifactSize(width: $0.width, height: $0.height) },
-                baseline: artifact.baseline, appearance: appearance)
+                size: size, baseline: artifact.baseline, appearance: appearance)
         ]
+        // A conversion is the same picture or formula in another format, so
+        // it keeps the frame and baseline: a raster made from a vector
+        // drawing at twice its size is still placed at the drawing's size.
         for converter in converters where converter.from == artifact.format {
             if let converted = converter.convert(artifact.data) {
                 result.append(
-                    Artifact(data: Data(converted), format: Artifact.Format(rawValue: converter.to), appearance: appearance))
+                    Artifact(
+                        data: Data(converted), format: Artifact.Format(rawValue: converter.to), size: size,
+                        baseline: artifact.baseline, appearance: appearance))
             }
         }
         return result
