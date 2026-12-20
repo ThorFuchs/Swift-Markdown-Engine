@@ -1,74 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+@_exported import MarkdownArtifacts
 import MarkdownSemantics
 import SwiftGFM
 import SwiftMDTypst
-
-/// Whether a build may publish with missing or degraded artifacts.
-public enum PublicationPolicy: String, Sendable, Hashable {
-    /// Every rich occurrence needs an exact artifact; otherwise nothing is published.
-    case strict
-    /// Missing artifacts fall back to source with diagnostics.
-    case preview
-}
-
-/// Bounds on the work of one build.
-public struct ResourceBudget: Sendable, Hashable {
-    /// Most provider calls, nil for no bound.
-    public var maximumRenders: Int?
-    /// Most artifact bytes in total, nil for no bound.
-    public var maximumArtifactBytes: Int?
-    /// Most bytes of any one artifact, nil for no bound. A larger artifact
-    /// fails on its own and does not count toward the total.
-    public var maximumBytesPerArtifact: Int?
-
-    /// Creates a budget.
-    public init(maximumRenders: Int? = nil, maximumArtifactBytes: Int? = nil, maximumBytesPerArtifact: Int? = nil) {
-        self.maximumRenders = maximumRenders
-        self.maximumArtifactBytes = maximumArtifactBytes
-        self.maximumBytesPerArtifact = maximumBytesPerArtifact
-    }
-
-    /// No bounds.
-    public static let unlimited = ResourceBudget()
-}
-
-/// Host-admitted image bytes by Markdown destination. The engine never
-/// fetches or reads files itself.
-public struct MediaCatalog: ArtifactProvider {
-    /// One admitted image.
-    public struct Item: Sendable, Hashable {
-        /// The bytes.
-        public let data: [UInt8]
-        /// Media type, such as `image/png`.
-        public let format: String
-        /// Creates an item.
-        public init(data: [UInt8], format: String) {
-            self.data = data
-            self.format = format
-        }
-    }
-
-    private let items: [String: Item]
-
-    /// Creates a catalog.
-    public init(_ items: [String: Item] = [:]) { self.items = items }
-
-    public var identity: ProviderIdentity {
-        let digest = ContentDigest.sha256Hex(
-            fields: items.keys.sorted().flatMap { [$0, ContentDigest.sha256Hex(items[$0]!.data)] })
-        return ProviderIdentity(name: "MediaCatalog", version: String(digest.prefix(16)))
-    }
-    public var formats: [String] { ["image/png", "image/jpeg", "image/svg+xml"] }
-    public var layoutDependencies: Set<LayoutDependency> { [] }
-    public func accepts(_ kind: Occurrence.Kind) -> Bool { kind == .image }
-
-    public func render(_ job: ArtifactJob) async throws(ArtifactFailure) -> RenderedArtifact {
-        guard let item = items[job.input] else {
-            throw .missingCapability("No admitted media for \(job.input).")
-        }
-        return RenderedArtifact(data: item.data, format: item.format, provider: identity)
-    }
-}
 
 /// Everything a build freezes before it starts.
 public struct CompilationRequest: Sendable {
@@ -134,13 +68,6 @@ public struct CompilationRequest: Sendable {
 public struct FrozenBuild: Sendable {
     /// The snapshot that was compiled.
     public let snapshot: DocumentSnapshot
-    /// The artifact plan.
-    public let plan: ArtifactPlan
-    /// Plans for the alternate appearances. Their keys equal the main
-    /// plan's wherever a provider does not depend on appearance.
-    public let variants: [RenderAppearance: ArtifactPlan]
-    /// Result of every plan entry.
-    public let results: [RenderKey: Result<RenderedArtifact, ArtifactFailure>]
     /// Publication policy.
     public let policy: PublicationPolicy
     /// Layout inputs.
@@ -158,52 +85,23 @@ public struct FrozenBuild: Sendable {
     /// Counter values when the build was frozen.
     public let counters: [EngineCounters.Event: Int]
 
+    /// Resolved artifacts and their binding.
+    public let resolution: ArtifactResolution
+    /// The artifact plan.
+    public var plan: ArtifactPlan { resolution.plan }
+    /// Plans for the alternate appearances.
+    public var variants: [RenderAppearance: ArtifactPlan] { resolution.variants }
+    /// Result of every plan entry.
+    public var results: [RenderKey: Result<RenderedArtifact, ArtifactFailure>] { resolution.results }
+
     /// The result bound to an occurrence.
     public func result(for occurrence: OccurrenceID) -> Result<RenderedArtifact, ArtifactFailure>? {
-        plan.keys[occurrence].flatMap { results[$0] }
+        resolution.result(for: occurrence)
     }
 
     /// Problems that block strict publication: missing, failed or degraded
     /// artifacts, each at its occurrence's location.
-    public var blockingProblems: [EngineDiagnostic] {
-        var problems: [EngineDiagnostic] = []
-        for occurrence in snapshot.occurrences where occurrence.kind.isRich {
-            let location = occurrence.span
-            switch result(for: occurrence.id) {
-            case .none:
-                problems.append(
-                    EngineDiagnostic(
-                        code: "missing-capability", severity: .error,
-                        message: "\(occurrence.kind.name) was not planned.", span: location,
-                        occurrence: occurrence.id))
-            case .failure(let failure)?:
-                problems.append(
-                    EngineDiagnostic(
-                        code: failure.category, severity: .error, message: failure.description, span: location,
-                        occurrence: occurrence.id))
-            case .success(let artifact)?:
-                if case .degraded(let reason) = artifact.fidelity {
-                    problems.append(
-                        EngineDiagnostic(
-                            code: "fidelity", severity: .error, message: reason, span: location,
-                            occurrence: occurrence.id))
-                }
-            }
-        }
-        for (appearance, variant) in variants.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
-            for occurrence in snapshot.occurrences where occurrence.kind.isRich {
-                guard let key = variant.keys[occurrence.id], key != plan.keys[occurrence.id],
-                    case .failure(let failure)? = results[key]
-                else { continue }
-                problems.append(
-                    EngineDiagnostic(
-                        code: failure.category, severity: .error,
-                        message: "\(appearance.rawValue) variant: \(failure.description)", span: occurrence.span,
-                        occurrence: occurrence.id))
-            }
-        }
-        return problems
-    }
+    public var blockingProblems: [EngineDiagnostic] { resolution.blockingProblems }
 
     /// Diagnostics of the snapshot followed by artifact problems.
     public var diagnostics: [EngineDiagnostic] {
@@ -239,55 +137,15 @@ public enum Compiler {
     public static func build(
         _ snapshot: DocumentSnapshot, request: CompilationRequest, counters: EngineCounters = EngineCounters()
     ) async -> FrozenBuild {
-        let plan = ArtifactPlan.make(
-            snapshot, providers: request.providers, parameters: request.parameters, mathContext: request.mathContext,
-            preferredFormats: request.preferredFormats)
-        var variants: [RenderAppearance: ArtifactPlan] = [:]
-        for appearance in request.alternateAppearances where appearance != request.parameters.appearance {
-            variants[appearance] = ArtifactPlan.make(
-                snapshot, providers: request.providers, parameters: request.parameters.with(appearance: appearance),
-                mathContext: request.mathContext, preferredFormats: request.preferredFormats)
-        }
-        let jobs =
-            plan.entries.map(\.job)
-            + request.alternateAppearances.compactMap { variants[$0] }.flatMap { $0.entries.map(\.job) }
-        var results: [RenderKey: Result<RenderedArtifact, ArtifactFailure>] = [:]
-        var renders = 0
-        var bytes = 0
-        for job in jobs where results[job.key] == nil {
-            let key = job.key
-            if Task.isCancelled {
-                results[key] = .failure(.cancelled)
-                continue
-            }
-            guard let provider = request.providers.first(where: { $0.accepts(job.kind) }) else {
-                results[key] = .failure(.missingCapability("No provider renders \(job.kind.name)."))
-                continue
-            }
-            if let maximum = request.budget.maximumRenders, renders >= maximum {
-                results[key] = .failure(.budgetExhausted("Render budget of \(maximum) reached."))
-                continue
-            }
-            renders += 1
-            counters.record(.render)
-            do throws(ArtifactFailure) {
-                let artifact = try await provider.render(job)
-                if let maximum = request.budget.maximumBytesPerArtifact, artifact.data.count > maximum {
-                    results[key] = .failure(
-                        .budgetExhausted("Artifact of \(artifact.data.count) bytes exceeds the limit of \(maximum) per artifact."))
-                } else if let maximum = request.budget.maximumArtifactBytes, bytes + artifact.data.count > maximum {
-                    results[key] = .failure(.budgetExhausted("Artifact budget of \(maximum) bytes reached."))
-                } else {
-                    bytes += artifact.data.count
-                    results[key] = .success(artifact)
-                }
-            } catch {
-                results[key] = .failure(error)
-            }
-        }
+        let resolution = await ArtifactResolver.resolve(
+            snapshot, providers: request.providers, parameters: request.parameters,
+            alternateAppearances: request.alternateAppearances, mathContext: request.mathContext,
+            preferredFormats: request.preferredFormats, converters: request.converters, policy: request.policy,
+            budget: request.budget, counters: counters)
         return FrozenBuild(
-            snapshot: snapshot, plan: plan, variants: variants, results: results, policy: request.policy, parameters: request.parameters,
+            snapshot: snapshot, policy: request.policy, parameters: request.parameters,
             providers: request.providers.map(\.identity), mathContextProvider: request.mathContext?.identity,
-            metadata: request.metadata, typstMath: request.typstMath, converters: request.converters, counters: counters.snapshot)
+            metadata: request.metadata, typstMath: request.typstMath, converters: request.converters,
+            counters: counters.snapshot, resolution: resolution)
     }
 }
