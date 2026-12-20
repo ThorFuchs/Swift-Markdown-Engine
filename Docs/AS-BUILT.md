@@ -174,6 +174,22 @@ External clients, built as separate packages:
    Measured later (`SessionScaleTests`, 2 MB book, 4,650 blocks, release): an edit takes 129 ms, of which the
    SwiftGFM parse is 47 ms; the windowed editor path takes 22 to 36 ms. See
    [BlockEditorSession.md](BlockEditorSession.md), gap 4.
+   Session edit work (#11): every revision is still one full SwiftGFM parse (`BlockDelta.fullParse` stays
+   true). The reader takes a block digest from the previous snapshot when the block lies wholly in the
+   common prefix or suffix of the two parser texts (same kind, same or shifted range, so the same bytes),
+   counted as `blockDigestReused`; `SourceText.sha256` is computed on first use, so an edit no longer hashes
+   the whole document. `BlockDelta.changed` also lists a byte-equal block whose occurrences resolve
+   differently (a link reference, footnote number, heading anchor or math macro defined elsewhere).
+   `IncrementalParityTests` compares the session with a clean reading after every change: 60 seeded random
+   edits for LF, CRLF, BOM+LF and BOM+CRLF with `.standard` and `.publication` (front matter), structural
+   moves, duplicates and undo with identities, a distant reference and macro change, width-only changes,
+   cancelled and carried render tickets, stale delivery and a frozen revision. Release benchmark
+   (`ENGINE_BENCHMARK=1 swift test -c release --filter SessionBenchmarkTests`, Linux x86_64, 4 vCPU Xeon
+   2.1 GHz, Swift 6.4.2, 30 edits, two paired runs): a text edit in the 2 MB book went from 88 and 85 ms to
+   64 and 67 ms median (parse 35 ms, projection 4 ms, reader 22 to 10 ms, source 15 to 5.5 ms); 20 KB
+   control 1.0 to 0.5 ms; peak RSS unchanged at about 100 MB. One digest per edit is hashed again.
+   A windowed parse was not adopted: the snapshot hands the whole SwiftGFM tree and semantic model to native
+   preparation and the compiler, and splicing trees would move grammar decisions out of Swift-GFM.
 5. **Dependency resolution.** The merged package resolves Swift-Highlight 1.12.0 within SwiftUI-MD's
    `from: "1.1.0"` range, where SwiftUI-MD's lock held 1.1.0. All 159 SwiftUI-MD tests pass with it.
 6. **Package identity.** Consumers that switch from the Swift-MD or SwiftUI-MD URLs to this repository get a
