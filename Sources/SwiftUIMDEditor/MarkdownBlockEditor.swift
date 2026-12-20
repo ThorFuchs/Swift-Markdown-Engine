@@ -109,6 +109,7 @@ public struct MarkdownBlockEditor<Editor: View, Placeholder: View>: View {
     private let editor: (MarkdownBlockEditorInput) -> Editor
     private let placeholder: (MarkdownBlockPlaceholderInput) -> Placeholder
     @FocusState private var structuralFocus: Bool
+    @Environment(\.markdownBlockEditorContentWidth) private var contentWidth
 
     public init(_ model: MarkdownBlockEditorModel,
                 @ViewBuilder editor: @escaping (MarkdownBlockEditorInput) -> Editor,
@@ -147,6 +148,8 @@ public struct MarkdownBlockEditor<Editor: View, Placeholder: View>: View {
                 }
                 .padding(.vertical, 12)
                 .padding(.horizontal, 16)
+                .frame(maxWidth: contentWidth ?? .infinity)
+                .frame(maxWidth: .infinity)
             }
             .focusable(model.mode != .content)
             .focused($structuralFocus)
@@ -431,7 +434,21 @@ extension EnvironmentValues {
     @Entry public var markdownBlockReadAlongTint: Color = .accentColor.opacity(0.14)
 }
 
+extension EnvironmentValues {
+    /// The widest the blocks of a block editor get, centred in its scroll
+    /// view; nil (the default) uses the whole width.
+    @Entry public var markdownBlockEditorContentWidth: CGFloat? = nil
+}
+
 extension View {
+    /// Limits the blocks of a block editor to a readable width, centred in
+    /// the editor's own scroll view, so the host doesn't need a second
+    /// scroll view around the editor for that. The scroll view still spans
+    /// the editor, so scrolling works over the margins too.
+    public func markdownBlockEditorContentWidth(_ width: CGFloat?) -> some View {
+        environment(\.markdownBlockEditorContentWidth, width)
+    }
+
     /// Sets the fill behind the block that
     /// ``MarkdownBlockEditorModel/highlightedSourceRange`` marks.
     public func markdownBlockReadAlongTint(_ tint: Color) -> some View {

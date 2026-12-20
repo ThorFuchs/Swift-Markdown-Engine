@@ -94,4 +94,57 @@ import Testing
         #expect(draft == "Alpha text. Mine.")
         #expect(await session.snapshot?.revision == DocumentRevision(2), "the session took only the host edit")
     }
+
+    // Gap 10: structural commands reach the session by intent.
+
+    static let twins = "# Alpha\n\nSame.\n\n# Beta\n\nSame.\n"
+
+    @Test func swappingSectionsWithTheSameParagraphMovesEveryRowWithItsContent() async throws {
+        let (session, _, model) = try await editor(Array(Self.twins.utf8))
+        let rows = model.rows.map(\.id)
+        model.perform(.focus(rows[2]))
+        model.perform(.zoomOut)
+        model.perform(.focusNext)
+        #expect(model.handle(.up, modifiers: .option))
+        await model.settle()
+        #expect(model.lastError == nil)
+        let text = String(decoding: try #require(await session.snapshot).source.bytes, as: UTF8.self)
+        #expect(text == "# Beta\n\nSame.\n\n# Alpha\n\nSame.\n")
+        // A byte edit leaves the two equal paragraphs at their positions;
+        // by intent, Beta's paragraph travels with Beta.
+        #expect(model.rows.map(\.id) == [rows[2], rows[3], rows[0], rows[1]])
+        #expect(rowValues(model) == (await sessionIDs(session)).map { "block-\($0)" })
+    }
+
+    @Test func movingABlockPastItsTwinKeepsBothRows() async throws {
+        let (session, _, model) = try await editor(Array("Same.\n\nSame.\n\nOther.\n".utf8))
+        let rows = model.rows.map(\.id)
+        model.perform(.focus(rows[0]))
+        #expect(model.handle(.down, modifiers: .option))
+        await model.settle()
+        #expect(model.lastError == nil)
+        #expect(model.rows.map(\.id) == [rows[1], rows[0], rows[2]])
+        #expect(model.focus == rows[0], "the moved block stays focused")
+        #expect(rowValues(model) == (await sessionIDs(session)).map { "block-\($0)" })
+    }
+
+    @Test func movingToTheEndAndDuplicatingAndDeletingKeepBOMAndCRLF() async throws {
+        let crlf = "One.\r\n\r\nTwo.\r\n\r\nThree.\r\n"
+        let (session, _, model) = try await editor([0xEF, 0xBB, 0xBF] + Array(crlf.utf8))
+        let rows = model.rows.map(\.id)
+        model.perform(.focus(rows[1]))
+        #expect(model.handle(.down, modifiers: .option))
+        await model.settle()
+        #expect(model.rows.map(\.id) == [rows[0], rows[2], rows[1]])
+        #expect(model.handle(.character("d"), modifiers: .command))
+        await model.settle()
+        #expect(model.rows.count == 4)
+        #expect(Array(model.rows.map(\.id).prefix(3)) == [rows[0], rows[2], rows[1]])
+        #expect(model.handle(.delete))
+        await model.settle()
+        #expect(model.lastError == nil)
+        let bytes = try #require(await session.snapshot).source.bytes
+        #expect(bytes == [0xEF, 0xBB, 0xBF] + Array("One.\r\n\r\nThree.\r\n\r\nTwo.\r\n".utf8))
+        #expect(rowValues(model) == (await sessionIDs(session)).map { "block-\($0)" })
+    }
 }

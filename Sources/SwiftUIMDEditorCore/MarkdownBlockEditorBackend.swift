@@ -50,3 +50,26 @@ public struct MarkdownPreparerBackend: MarkdownBlockEditorBackend {
         return MarkdownBlockEditorRevision(document: document)
     }
 }
+
+/// A structural command of a block editor by intent, over the backend's own
+/// block identities (``MarkdownBlockEditorRevision/identities``). Every run
+/// is contiguous and in document order.
+public enum MarkdownBlockStructuralEdit: Sendable, Hashable {
+    /// Moves the run before the block `before`, or to the end when nil.
+    case move([UInt64], before: UInt64?)
+    /// Inserts a copy of the run right after it.
+    case duplicate([UInt64])
+    /// Removes the run.
+    case delete([UInt64])
+}
+
+/// A backend that applies structural commands by intent, so every block
+/// keeps its identity with its content, also where blocks have the same
+/// content (Docs/BlockEditorSession.md, gap 10). The editor sends move,
+/// duplicate and delete here when every block involved has a backend
+/// identity, and the byte edit of ``MarkdownBlockEditorBackend`` otherwise.
+public protocol MarkdownStructuralEditorBackend: MarkdownBlockEditorBackend {
+    /// Applies `edit`, made against `base`, and returns the new revision.
+    func apply(_ edit: MarkdownBlockStructuralEdit, to base: PreparedMarkdownDocument) async throws
+        -> MarkdownBlockEditorRevision
+}

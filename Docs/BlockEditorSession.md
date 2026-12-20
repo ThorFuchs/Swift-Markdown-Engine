@@ -111,7 +111,7 @@ PR 60 zeigt inaktive Blöcke als Quelle. Für den gerenderten Modus liefert `blo
 7. **Koordinaten des Entwurfs.** Der Editor rechnet in UTF-8-Offsets eines `String`. Wenn der Host die Datei mit BOM oder CRLF anders dekodiert, weichen sie von Originalbytes ab. Der Adapter nimmt Bereiche deshalb nur aus `BlockDescriptor.span` und ersetzt immer ganze Blöcke.
 8. **Undo-Granularität.** ADR-001 legt Undo beim Host fest. Damit ein Undo die IDs zurückbringt, muss der Host den strukturellen Edit invertieren (Lücke 1a) und nicht nur Bytes zurückschreiben. Sonst greift nur der Digest-Abgleich (1b). Für das Zurückholen einer Revision gibt es `MarkdownBlockEditorModel.replace(with: MarkdownBlockEditorRevision)`.
 9. **Blöcke ohne Session-ID.** `nativePreparation()` kennt für vorbereitete Blöcke, die der Snapshot nicht listet, keine `BlockID`. Der Editor gibt ihnen eigene IDs aus einem getrennten Bereich, aber bei jeder Revision neue.
-10. **Strukturbefehle des Editors.** Der Editor-Adapter schickt Verschieben und Duplizieren noch als Byte-Edit, also mit Digest-Abgleich (1b). Die Session-Variante mit Absicht (1a) bekommt der Editor, sobald `MarkdownBlockEditorBackend` eine strukturelle Operation anbietet.
+10. **Strukturbefehle des Editors.** Geschlossen: `MarkdownStructuralEditorBackend` nimmt `MarkdownBlockStructuralEdit` (`move`, `duplicate`, `delete`) über die Identitäten des Backends. `SessionEditorBackend` setzt ihn auf `MarkdownSession.apply(_:base:)` mit `StructuralEdit` um. Der Editor schickt Verschieben, Duplizieren und Löschen dorthin, wenn jeder beteiligte Block eine Backend-Identität hat, sonst wie bisher als Byte-Edit. Damit wandern auch inhaltsgleiche Blöcke mit ihrem Inhalt, und der Fokus bleibt auf dem verschobenen Block (`SessionEditorTests`: Abschnittstausch mit gleichem Absatz, Verschieben am Zwilling vorbei, BOM und CRLF).
 
 ## Umsetzung
 
@@ -119,6 +119,7 @@ PR 60 zeigt inaktive Blöcke als Quelle. Für den gerenderten Modus liefert `blo
 2. Erledigt: `StructuralEdit` in der Session (`BlockLayout`), Tests für Abschnittstausch mit gleichen Blöcken, BOM und CRLF, Duplizieren, Löschen, Einfügen, ungültige Läufe und veraltete Basis.
 3. Erledigt: Skalentest der Session (`SessionScaleTests`) und Fix des quadratischen Snapshot-Aufbaus.
 4. Erledigt: Adapter. `SwiftUIMDEditorCore` hat `MarkdownBlockEditorBackend` mit `MarkdownPreparerBackend` als bisherigem Weg. Das neue Produkt `MarkdownSessionEditing` liefert `SessionEditorBackend` über eine Session. `MarkdownBlockEditorModel(revision:backend:)` übernimmt die Session-IDs als Zeilen-IDs. `MarkdownBlockEditorModel(document:)` bleibt unverändert (`SessionEditorTests`).
-5. Offen: `SectionOutline` aus `headingLevel` in `MarkdownSemantics`, Lücken 4, 6, 9 und 10.
+5. Erledigt: Lücke 10, Strukturbefehle mit Absicht.
+6. Offen: `SectionOutline` aus `headingLevel` in `MarkdownSemantics`, Lücken 4, 6 und 9.
 
 Quellrepos, App-Pins und Releases bleiben unverändert. Der Editor-Core liegt seit `5726f3a` in diesem Repository; Änderungen daran passieren hier, nicht in SwiftUI-MD.
