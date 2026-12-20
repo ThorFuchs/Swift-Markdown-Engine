@@ -87,9 +87,12 @@ jobs:
           xcodebuild build -scheme Swift-Markdown-Engine-Package
           -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet
       - name: Build visionOS simulator
+        # The visionOS simulator runs only on Apple silicon, and Swift-VectorKit's
+        # prebuilt bridge (linked through the diagram backends since
+        # Swift-Diagram-Engine e065483) ships no x86_64 slice for it.
         run: >-
           xcodebuild build -scheme Swift-Markdown-Engine-Package
-          -destination 'generic/platform=visionOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet
+          -destination 'generic/platform=visionOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -quiet
       - uses: actions/upload-artifact@v4
         if: always()
         with:
