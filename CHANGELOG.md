@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `ODTWriter` embeds MathML artifacts as ODF formula objects (`Object<n>/content.xml`, media type
+  `application/vnd.oasis.opendocument.formula`), which office suites lay out and keep editable. A formula
+  with only a picture is still written as a picture. The TeX stays as the MathML annotation and the frame
+  description.
+
 ## 3.1.0
 
 ### Added

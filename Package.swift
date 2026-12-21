@@ -104,6 +104,7 @@ var targets: [Target] = [
     .target(name: "MarkdownArtifacts", dependencies: ["MarkdownSemantics", "SwiftMD", gfm]),
     .target(name: "MarkdownCompiler", dependencies: [
         "MarkdownArtifacts", "MarkdownSemantics", "SwiftMD", "SwiftMDHTML", "SwiftMDText", "SwiftMDEPUB", "SwiftMDTypst", "SwiftMDDOCX",
+        "SwiftMDODT",
     ]),
     // Interactive path: streaming, revisions, edits, lazy block plans.
     .target(name: "MarkdownSession", dependencies: ["MarkdownSemantics", "SwiftUIMDCore"]),

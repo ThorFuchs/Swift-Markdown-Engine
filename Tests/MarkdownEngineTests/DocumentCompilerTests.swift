@@ -4,6 +4,7 @@ import MarkdownCompiler
 import MarkdownEngineMath
 import MarkdownEnginePDF
 import MarkdownSemantics
+import SwiftMDTestSupport
 import Testing
 #if canImport(SwiftMathML)
 import SwiftMathML
@@ -267,6 +268,70 @@ import SwiftMathML
         try Publisher.publish([(preview, [.html]), (preview, [.docx])], to: directory)
         let names = try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted()
         #expect(names == ["document.docx", "index.html"])
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    // MARK: ODT and LaTeX
+
+    @Test func officeAndLaTeXTargetsShareOneSnapshotAndTheHostsPageSetup() async throws {
+        let source = Self.qualification
+        let counters = EngineCounters()
+        let snapshot = try DocumentSnapshot.read(
+            source, revision: DocumentRevision(1), profile: .viewMarkdownV1, options: .publication, counters: counters)
+        let math = SwiftMathMLProvider()
+        let request = CompilationRequest(
+            source: source, options: .publication, providers: [math, DiagramDouble()], mathContext: math,
+            converters: [MathMLToOMML.converter],
+            pageSetup: PageSetup(paper: .letter, bodyFontSize: 12, headingPageBreak: true))
+        let parts = await Compiler.buildTargets(snapshot, request: request, targets: [.docx, .odt, .latex], counters: counters)
+        #expect(counters.count(.parse) == 1, "one parse for every target")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("office-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try Publisher.publish(parts, to: directory)
+
+        // ODT: every formula an editable MathML object, the host's page setup.
+        let odt = try Data(contentsOf: directory.appendingPathComponent("document.odt"))
+        let objects = TestSupport.entries(odt).filter { $0.name.hasPrefix("Object") }
+        #expect(objects.count >= 12, "\(objects.map(\.name))")
+        #expect(objects.allSatisfy { TestSupport.isWellFormedXML($0.data) })
+        #expect(TestSupport.text(odt, "styles.xml")?.contains("fo:page-width=\"8.5in\"") == true)
+        #expect(TestSupport.text(odt, "meta.xml")?.contains("<dc:title>Wärmeleitung in dünnen Platten</dc:title>") == true)
+
+        // DOCX: Letter, with native equations.
+        let docx = try Data(contentsOf: directory.appendingPathComponent("document.docx"))
+        let word = TestSupport.text(docx, "word/document.xml") ?? ""
+        #expect(word.contains("w:w=\"12240\"") && word.contains("<m:oMath"))
+
+        // LaTeX: a complete Letter article; the front matter title; TeX kept.
+        let latex = try String(contentsOf: directory.appendingPathComponent("document.tex"), encoding: .utf8)
+        #expect(latex.contains("\\documentclass[11pt,letterpaper]{article}"))
+        #expect(latex.contains("\\title{Wärmeleitung in dünnen Platten}"))
+        #expect(latex.contains("\\frac{\\partial u}{\\partial t}"))
+        #expect(latex.hasSuffix("\\end{document}\n"))
+    }
+
+    @Test func strictPublicationRefusesWhatLaTeXCanOnlyWriteAsSource() async throws {
+        let source = Self.qualification
+        let snapshot = try DocumentSnapshot.read(
+            source, revision: DocumentRevision(1), profile: .viewMarkdownV1, options: .publication)
+        let math = SwiftMathMLProvider()
+        let media = LocalMedia.catalog(for: snapshot, in: Self.qualificationURL.deletingLastPathComponent())
+        let build = await Compiler.build(
+            snapshot, request: CompilationRequest(
+                source: source, options: .publication, providers: [math, DiagramDouble(), media], mathContext: math,
+                policy: .strict))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("latex-\(UUID().uuidString)")
+        do {
+            try Publisher.publish(build, targets: [.html, .latex], to: directory)
+            Issue.record("strict LaTeX with a formula written as source was published")
+        } catch PublicationError.incomplete(let problems) {
+            // The array with a column rule is written as code in LaTeX: one located error.
+            #expect(problems.contains { $0.code == "math-as-source" || $0.code.hasSuffix(":math-as-source") })
+            #expect(problems.allSatisfy { $0.span != nil })
+        }
+        #expect(!FileManager.default.fileExists(atPath: directory.path))
+        // The same build publishes HTML alone.
+        try Publisher.publish(build, targets: [.html], to: directory)
         try? FileManager.default.removeItem(at: directory)
     }
 }

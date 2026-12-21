@@ -15,8 +15,9 @@ import DiagramRuntime
 
 let usage = """
     usage: swift-markdown trace <file>
-           swift-markdown build <file> --out <dir> [--target html,pdf,epub,typst,docx,text,trace,manifest] [--strict]
+           swift-markdown build <file> --out <dir> [--target html,pdf,epub,typst,docx,odt,latex,text,trace,manifest] [--strict]
                                 [--width <points>] [--no-math] [--no-diagrams] [--dark-variants] [--max-renders <n>]
+                                [--paper a4|letter]
            swift-markdown plan <file> [--visible <first>..<end>] [--prefetch <n>] [--width <points>]
            swift-markdown stream <file> [--chunk <bytes>] [--updates every|batched]
 
@@ -131,7 +132,11 @@ case "build":
         typstMath: typstMath, converters: converters, policy: flag("--strict") ? .strict : .preview,
         budget: ResourceBudget(maximumRenders: option("--max-renders").flatMap(Int.init)),
         metadata: ["input": URL(fileURLWithPath: path).lastPathComponent],
-        stylesheets: stylesheets, pdf: SwiftTypstPDFRenderer.renderer())
+        stylesheets: stylesheets, pdf: SwiftTypstPDFRenderer.renderer(),
+        pageSetup: PageSetup(paper: option("--paper").map {
+            guard let paper = PageSetup.Paper(rawValue: $0) else { fail("unknown paper \($0)") }
+            return paper
+        } ?? .a4))
     do {
         var request = request
         let snapshot = try DocumentSnapshot.read(

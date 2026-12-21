@@ -6,6 +6,7 @@ import SwiftMD
 import SwiftMDDOCX
 import SwiftMDEPUB
 import SwiftMDHTML
+import SwiftMDODT
 import SwiftMDText
 import SwiftMDTypst
 
@@ -49,6 +50,11 @@ public enum OutputTarget: String, Sendable, Hashable, CaseIterable {
     case manifest
     /// A PDF typeset from the Typst project by the build's ``PDFRenderer``.
     case pdf
+    /// An OpenDocument Text file (ODF 1.4) with MathML formula objects.
+    case odt
+    /// A complete LaTeX article; formulas stay TeX where every command is
+    /// standard LaTeX or amsmath, diagrams and images are written as source.
+    case latex
 }
 
 extension FrozenBuild {
@@ -147,10 +153,27 @@ extension FrozenBuild {
                 files: [OutputFile(path: "document.pdf", data: rendering.pdf)],
                 diagnostics: base + engineDiagnostics(typst.diagnostics) + warnings)
         case .docx:
-            let docx = try DOCXWriter().write(snapshot.semantic, title: title, artifacts: store)
+            let options = DOCXOptions(
+                paper: pageSetup.paper == .letter ? .letter : .a4, bodyFontSize: pageSetup.bodyFontSize,
+                headingPageBreak: pageSetup.headingPageBreak)
+            let docx = try DOCXWriter(options: options).write(snapshot.semantic, title: title, artifacts: store)
             return BuildOutput(
                 files: [OutputFile(path: "document.docx", data: Array(docx.value))],
                 diagnostics: base + engineDiagnostics(docx.diagnostics))
+        case .odt:
+            let options = ODTOptions(
+                paper: pageSetup.paper == .letter ? .letter : .a4, bodyFontSize: pageSetup.bodyFontSize,
+                headingPageBreak: pageSetup.headingPageBreak)
+            let odt = try ODTWriter(options: options).write(snapshot.semantic, title: title, artifacts: store)
+            return BuildOutput(
+                files: [OutputFile(path: "document.odt", data: Array(odt.value))],
+                diagnostics: base + engineDiagnostics(odt.diagnostics))
+        case .latex:
+            let latex = try LaTeXWriter().write(snapshot.semantic, artifacts: store)
+            let article = latex.value.article(title: title, paper: pageSetup.paper == .letter ? .letter : .a4)
+            return BuildOutput(
+                files: [OutputFile(path: "document.tex", data: Array(article.utf8))],
+                diagnostics: base + engineDiagnostics(latex.diagnostics))
         case .text:
             let text = try PlainTextWriter().write(snapshot.semantic)
             return BuildOutput(
