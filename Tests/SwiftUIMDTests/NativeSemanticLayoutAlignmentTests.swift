@@ -61,6 +61,49 @@ private func near(_ actual: Double, _ expected: Double) -> Bool {
     #expect(near(loose, 25.5 + 4 + 25.5), "loose list: \(loose)")
 }
 
+@Test @MainActor func mixedFontsKeepTheLineSpacing() throws {
+    let plain = try documentHeight("first and more  \nsecond")
+    for mixed in ["first **and** more  \nsecond", "first *and* more  \nsecond", "first and more  \n**second**"] {
+        let height = try documentHeight(mixed)
+        #expect(near(height, plain), "\(mixed): \(height), plain \(plain)")
+    }
+}
+
+@Test @MainActor func listNestedInATightItemFollowsWithoutAGap() throws {
+    let tight = try documentHeight("- a\n  - b")
+    #expect(near(tight, 25.5 + 25.5), "tight: \(tight)")
+    // The outer list is loose: its paragraph keeps the spacing of 16.
+    let loose = try documentHeight("- a\n\n  - b")
+    #expect(near(loose, 25.5 + 16 + 25.5), "loose: \(loose)")
+}
+
+/// A bullet is centred on the lowercase letters of the item's first line.
+@Test(arguments: ["- x", "- x\n- x", "- x  \n  x"]) @MainActor func bulletSitsOnTheFirstLine(source: String) throws {
+    _ = NSApplication.shared
+    let display = PreparedDisplayDocument(try MarkdownPreparer().prepare(source))
+    let plan = try #require(SemanticCompoundCompositionPlan.prepare(display,
+        selection: try .canonicalDefault(mode: .light)))
+    let preparation = try #require(try NativeSemanticSequenceRenderer.prepare(plan, availableWidth: 200))
+    let host = NSHostingView(rootView: NativeSemanticSequenceView(preparation: preparation).background(.white))
+    host.appearance = NSAppearance(named: .aqua)
+    host.frame = NSRect(origin: .zero, size: host.fittingSize)
+    host.layoutSubtreeIfNeeded()
+    let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+    host.cacheDisplay(in: host.bounds, to: rep)
+    let scale = Double(rep.pixelsHigh) / Double(host.bounds.height)
+    // The indent is 24 points: the marker is left of it, the text right of it.
+    func centre(_ columns: Range<Int>) throws -> Double {
+        var rows: [Int] = []
+        for y in 0..<Int(25.5 * scale) where columns.contains(where: { x in
+            (rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB)?.brightnessComponent ?? 1) < 0.8
+        }) { rows.append(y) }
+        return Double(try #require(rows.first) + #require(rows.last)) / 2 / scale
+    }
+    let split = Int(24 * scale)
+    let bullet = try centre(0..<split), letter = try centre(split..<Int(60 * scale))
+    #expect(abs(bullet - letter) <= 1.5, "bullet \(bullet), letter \(letter)")
+}
+
 @Test @MainActor func nr09eQuoteKeepsItsPaddedInteriorSpacing() throws {
     // padding 8 + line box + retained paragraph after 16 + padding 8.
     let quote = try documentHeight("> quoted")

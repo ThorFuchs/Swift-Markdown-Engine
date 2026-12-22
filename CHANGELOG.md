@@ -9,6 +9,13 @@
   with only a picture is still written as a picture. The TeX stays as the MathML annotation and the frame
   description.
 
+### Fixed
+
+- `SwiftUIMD`: a list bullet sits beside the first line of its item. It was drawn at the top of the line.
+- `SwiftUIMD`: text with bold, italic, code, links or formulas gets the theme's line spacing. It was laid out
+  with the font's own spacing, tighter than plain text beside it.
+- `SwiftUIMD`: a list nested in a tight list item follows the item's text without a paragraph gap, as in HTML.
+
 ## 3.1.0
 
 ### Added

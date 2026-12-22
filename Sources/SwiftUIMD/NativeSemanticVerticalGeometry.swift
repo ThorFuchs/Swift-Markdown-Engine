@@ -28,6 +28,10 @@ package struct NativeSemanticVerticalGeometry {
     package let requestedBaselinePoints: Double
     package let naturalBaselinePoints: Double?
     package let additionalLineSpacingPoints: Double?
+    /// The spacing drawn between lines: the reference line box's leading, also
+    /// for text with mixed fonts or attachments. A line taller than the
+    /// reference keeps its own height, so its baseline distance is larger.
+    package let appliedLineSpacingPoints: Double
     /// NR09E: half of the reference line box's leading, placed above the
     /// first and below the last line (CSS half-leading). Zero when the
     /// request is below the native natural interval.
@@ -123,9 +127,9 @@ package enum NativeSemanticVerticalRenderer {
         // heights of one and three identical lines. This does not
         // inspect arbitrary mixed glyph runs or fallback glyph faces.
         guard let interval = naturalInterval(font: reference.font) else { return nil }
-        // NR09E: edge half-leading follows the reference line box also for
-        // deferred mixed metrics; interior lineSpacing stays deferred there.
-        let half = NativeSemanticLineBox(requestedPoints: requested, naturalPoints: interval).halfLeadingPoints
+        // NR09E: half-leading and line spacing follow the reference line box,
+        // also where the exact mixed metrics stay deferred.
+        let box = NativeSemanticLineBox(requestedPoints: requested, naturalPoints: interval)
         if diagnostics.isEmpty {
             natural = interval
             extra = max(0, requested - interval)
@@ -138,7 +142,7 @@ package enum NativeSemanticVerticalRenderer {
         let geometry = NativeSemanticVerticalGeometry(leading: leading, spacing: spacing,
             referenceFont: reference, requestedBaselinePoints: requested,
             naturalBaselinePoints: natural, additionalLineSpacingPoints: extra,
-            halfLeadingPoints: half, diagnostics: diagnostics)
+            appliedLineSpacingPoints: box.lineSpacingPoints, halfLeadingPoints: box.halfLeadingPoints, diagnostics: diagnostics)
         return .init(blockID: block.id, role: role, headingLevel: headingLevel,
             paint: paint, geometry: geometry)
     }
@@ -218,20 +222,11 @@ package struct NativeSemanticVerticalBlockView: View {
     }
 
     package var body: some View {
-        adjustedContent
+        blockContent
+            .lineSpacing(CGFloat(preparation.geometry.appliedLineSpacingPoints))
             .padding(.vertical, CGFloat(preparation.geometry.halfLeadingPoints))
             .padding(.top, CGFloat(preparation.geometry.spacing.before))
             .padding(.bottom, CGFloat(preparation.geometry.spacing.after))
-    }
-
-    @ViewBuilder private var adjustedContent: some View {
-        if let extra = preparation.geometry.additionalLineSpacingPoints {
-            blockContent.lineSpacing(CGFloat(extra))
-        } else {
-            // Preserve the original native line layout for deferred
-            // mixed/attachment/legacy metrics; do not force a zero value.
-            blockContent
-        }
     }
 
     @ViewBuilder private var blockContent: some View {

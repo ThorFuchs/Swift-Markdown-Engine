@@ -172,6 +172,8 @@ package enum NativeSemanticSequenceRenderer {
         let breadcrumbs: [SemanticBlockSequenceID]
         let expectedBlockIDs: [PreparedNodeID]?
         let width: Double
+        /// An item of a tight list: its paragraphs have no spacing of their own.
+        var tight = false
     }
 
     private static func validWidth(_ width: Double) -> Bool {
@@ -218,6 +220,7 @@ package enum NativeSemanticSequenceRenderer {
         // reads parent identity/child metadata only: it never measures or
         // prepares ancestors or siblings, including unsupported compounds.
         let expectedBlockIDs: [PreparedNodeID]?
+        var tight = false
         if sequenceID == plan.root {
             guard start.parent == nil, start.containerBlockID == nil,
                   start.breadcrumbs == [plan.root] else { return nil }
@@ -242,6 +245,7 @@ package enum NativeSemanticSequenceRenderer {
                       sequenceID == .listItem(geometry.items[index].id)
                 else { return nil }
                 expectedBlockIDs = geometry.items[index].childIDs
+                tight = geometry.tight
             case .leaf, .endnote:
                 // In particular, endnote bodies cannot acquire a new
                 // entry point through native focus.
@@ -296,7 +300,7 @@ package enum NativeSemanticSequenceRenderer {
 
         var pending = [Request(id: sequenceID, parent: start.parent,
             container: start.containerBlockID, breadcrumbs: start.breadcrumbs,
-            expectedBlockIDs: expectedBlockIDs, width: availableWidth)]
+            expectedBlockIDs: expectedBlockIDs, width: availableWidth, tight: tight)]
         var sequences: [SemanticBlockSequenceID: NativeSemanticSequencePlacement] = [:]
         var seenBlocks = Set<PreparedNodeID>()
         while let request = pending.popLast() {
@@ -351,7 +355,8 @@ package enum NativeSemanticSequenceRenderer {
                     for item in placed.items {
                         children.append(.init(id: item.sequence, parent: sequence.id, container: entry.id,
                             breadcrumbs: sequence.breadcrumbs + [item.sequence],
-                            expectedBlockIDs: item.geometry.childIDs, width: placed.childWidth))
+                            expectedBlockIDs: item.geometry.childIDs, width: placed.childWidth,
+                            tight: geometry.tight))
                     }
 
                 case (.leaf, .paragraph(let text)):
@@ -440,7 +445,12 @@ package enum NativeSemanticSequenceRenderer {
             }
             // NR09E: collapsed sibling spacing and the container's edge rule.
             let placements = SemanticSequenceSpacing.placements(
-                blocks.map { .init(spacing: $0.ownSpacing, isParagraph: $0.isParagraph) },
+                blocks.map {
+                    // CommonMark writes no paragraph in a tight item, so a list
+                    // nested in it follows the text without a gap.
+                    .init(spacing: request.tight && $0.isParagraph ? .init(before: 0, after: 0) : $0.ownSpacing,
+                        isParagraph: $0.isParagraph)
+                },
                 edges: .edges(for: sequence.id))
             for index in blocks.indices { blocks[index].placementSpacing = placements[index] }
             sequences[sequence.id] = .init(id: sequence.id, parent: sequence.parent,
