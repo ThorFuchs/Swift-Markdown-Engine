@@ -224,9 +224,11 @@ private struct NativeSemanticTableCellText: View {
     let width: Double
     let alignment: TableDisplayAlignment
     var lineBox: NativeSemanticLineBox? = nil
+    /// Nil while a cell is only measured.
+    var containerID: PreparedNodeID? = nil
 
     var body: some View {
-        MarkdownInlineView(content: text)
+        MarkdownInlineView(content: text, containerID: containerID)
             .lineSpacing(CGFloat(lineBox?.lineSpacingPoints ?? 0))
             .multilineTextAlignment(alignment.nativeTableTextAlignment)
             .fixedSize(horizontal: false, vertical: true)
@@ -279,7 +281,7 @@ package struct NativeSemanticTableContentView: View {
                     ForEach(row.cells) { cell in
                         NativeSemanticTableCellText(text: cell.paint.text,
                             width: cell.widthPoints - 2 * preparation.geometry.cellPaddingInline,
-                            alignment: cell.geometry.alignment, lineBox: cell.lineBox)
+                            alignment: cell.geometry.alignment, lineBox: cell.lineBox, containerID: cell.id)
                             .padding(.horizontal, CGFloat(preparation.geometry.cellPaddingInline))
                             .padding(.vertical, CGFloat(preparation.geometry.cellPaddingBlock))
                             .frame(width: CGFloat(cell.widthPoints), height: CGFloat(row.heightPoints),

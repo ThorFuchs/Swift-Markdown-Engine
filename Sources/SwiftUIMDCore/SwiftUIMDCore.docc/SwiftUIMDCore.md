@@ -31,6 +31,12 @@ Preparation never fetches resources, executes code or opens links. Unsupported c
 
 - ``BlockContentKey``
 
+### Shown text and marks
+
+- ``MarkdownTextContainer``
+- ``MarkdownTextMark``
+- ``MarkdownTextMarks``
+
 ### Semantic style
 
 - ``SemanticStyleSnapshot``

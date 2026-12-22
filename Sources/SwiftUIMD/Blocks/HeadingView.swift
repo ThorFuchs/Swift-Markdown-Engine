@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import SwiftUI
+import SwiftUIMDCore
 
 struct HeadingView: View {
     let level: Int
     let text: NativeInlineText
+    let containerID: PreparedNodeID
 
     var body: some View {
-        MarkdownInlineView(content: text)
+        MarkdownInlineView(content: text, containerID: containerID)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
             .accessibilityHeading(headingLevel)

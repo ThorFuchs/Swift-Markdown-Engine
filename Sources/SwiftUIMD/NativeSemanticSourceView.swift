@@ -144,6 +144,8 @@ struct NativeSemanticSourceContent: View {
                     }
                 case .ready(let presentation):
                     NativeSemanticPresentationView(presentation: presentation, layout: layout)
+                        .modifier(NativeTextMarksBinding(block: request.block,
+                            preparation: presentation.preparation))
                 case .failed(let reason):
                     failure(reason, blockLocal: session.failureIsBlockLocal, block: request.block)
                 }

@@ -9,7 +9,12 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 swift --version
 swift package show-dependencies --format json > /tmp/engine-dependencies.json
-swift test 2>&1 | tee /tmp/engine-test.log | grep -E "Test run with|tests? (passed|failed)"
+if ! swift test > /tmp/engine-test.log 2>&1; then
+  grep -E "error:|✘|recorded an issue|Fatal error|Test run with" /tmp/engine-test.log | sort -u | head -80 || true
+  tail -40 /tmp/engine-test.log
+  exit 1
+fi
+grep -E "Test run with|tests? (passed|failed)" /tmp/engine-test.log
 
 swift build --product swift-markdown
 bin="$(swift build --show-bin-path)/swift-markdown"

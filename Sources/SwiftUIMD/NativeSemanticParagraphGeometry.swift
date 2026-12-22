@@ -78,6 +78,8 @@ package enum NativeSemanticParagraphRenderer {
 @MainActor
 package struct NativeSemanticParagraphView: View {
     package let preparation: NativeSemanticParagraphPreparation
+    @Environment(\.nativeTextMarks) private var marks
+
     package init(preparation: NativeSemanticParagraphPreparation) {
         self.preparation = preparation
     }
@@ -112,11 +114,13 @@ package struct NativeSemanticParagraphView: View {
             // metrics; the controlled native witness checks this.
             let width = CGFloat(preparation.appliedFirstLineIndentPoints)
             let reservation = Image(size: CGSize(width: width, height: 1)) { _ in }
-            let text = Text(reservation) + Text(preparation.vertical.paint.text.attributedString)
+            let value = preparation.vertical.paint.text.attributedString
+            let text = Text(reservation)
+                + Text(marks?.paint(value, containerID: preparation.vertical.blockID) ?? value)
             indented(text)
                 .accessibilityLabel(Text(verbatim: preparation.vertical.paint.text.accessibleText))
                 .nativeInlineLinkActions(preparation.vertical.paint.text.linkTargets)
-                .textSelection(.disabled)
+                .modifier(NativeTextSelection())
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, CGFloat(preparation.vertical.geometry.halfLeadingPoints))
                 .padding(.top, CGFloat(preparation.vertical.geometry.spacing.before))

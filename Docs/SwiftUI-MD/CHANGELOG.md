@@ -5,6 +5,16 @@ before 1.0.0 a minor version may contain source-breaking changes, which are list
 
 ## Unreleased
 
+### Reader text (issue 20)
+
+- `View.markdownTextSelection(_:)`: opt-in system text selection within a
+  paragraph, heading, table cell or code block. Off by default.
+- `View.markdownTextMarks(_:colors:)` paints host-supplied marks, for example
+  search hits, behind the shown text without a new layout. The portable part
+  is in `SwiftUIMDCore`: `PreparedMarkdownDocument.textContainers()` lists the
+  shown texts in reading order, `MarkdownTextMark` and `MarkdownTextMarks`
+  address ranges in them.
+
 ### Block editor (ADR ED-02)
 
 - Read-along: `MarkdownBlockEditorModel.highlightedSourceRange` (UTF-8 bytes) marks the first overlapping block (`highlightedBlock`) and scrolls to it, never the block being edited, without changing focus, selection or source. Fill via `.markdownBlockReadAlongTint(_:)`.

@@ -31,9 +31,59 @@ struct AttachmentOccurrenceAttribute: TextAttribute {
 }
 
 struct PreparedAttachmentPresentation {
+    /// In text order. The UTF-8 lengths add up to the textual fallback, so
+    /// offsets into a text container address the pieces too.
+    enum Piece {
+        case text(AttributedString)
+        case attachment(id: PreparedNodeID, metrics: InlineAttachmentMetrics, utf8Count: Int)
+    }
+
     let text: Text
+    let pieces: [Piece]
     let attachments: [PreparedNodeID: NativeInlineAttachment]
     let accessibleText: String
+
+    @MainActor init(pieces: [Piece], attachments: [PreparedNodeID: NativeInlineAttachment], accessibleText: String) {
+        self.pieces = pieces
+        self.attachments = attachments
+        self.accessibleText = accessibleText
+        self.text = Self.compose(pieces, marking: [])
+    }
+
+    /// The same layout with marked runs tagged for the text renderer.
+    @MainActor func text(marking segments: [MarkdownTextMarkSegment]) -> Text {
+        Self.compose(pieces, marking: segments)
+    }
+
+    @MainActor private static func compose(_ pieces: [Piece], marking segments: [MarkdownTextMarkSegment]) -> Text {
+        var text = Text(verbatim: "")
+        var offset = 0
+        for piece in pieces {
+            switch piece {
+            case .text(let value):
+                guard !segments.isEmpty else {
+                    text = text + Text(value)
+                    continue
+                }
+                let count = String(value.characters).utf8.count
+                for part in value.parts(at: segments.clipped(to: offset..<(offset + count))) {
+                    let styled = Text(AttributedString(value[part.range]))
+                    text = text + (part.role.map { styled.customAttribute(TextMarkAttribute(role: $0)) } ?? styled)
+                }
+                offset += count
+            case .attachment(let id, let metrics, let utf8Count):
+                let reservation = Image(size: CGSize(width: metrics.width, height: metrics.height)) { _ in }
+                let placeholder = Text(reservation)
+                    .baselineOffset(CGFloat(metrics.baselineOffset))
+                    .customAttribute(AttachmentOccurrenceAttribute(id: id))
+                // Any marked byte of a formula's or image's text marks all of it.
+                let role = segments.clipped(to: offset..<(offset + utf8Count)).strongestRole
+                text = text + (role.map { placeholder.customAttribute(TextMarkAttribute(role: $0)) } ?? placeholder)
+                offset += utf8Count
+            }
+        }
+        return text
+    }
 }
 
 /// One Text layout, one draw pass. Normal glyph runs stay in SwiftUI's
@@ -42,10 +92,18 @@ struct PreparedAttachmentPresentation {
 /// geometry preference, overlay view lifecycle or layout feedback loop.
 struct InlineAttachmentTextRenderer: TextRenderer {
     let attachments: [PreparedNodeID: NativeInlineAttachment]
+    var markColors: MarkdownTextMarkColors? = nil
 
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
         for line in layout {
             let baseline = line.typographicBounds.origin.y
+            // Mark backgrounds first, so no glyph of a neighbour is covered.
+            if let markColors {
+                for run in line {
+                    guard let mark = run[TextMarkAttribute.self] else { continue }
+                    context.fill(Path(run.typographicBounds.rect), with: .color(markColors[mark.role]))
+                }
+            }
             for run in line {
                 guard let tag = run[AttachmentOccurrenceAttribute.self],
                       let attachment = attachments[tag.id] else {

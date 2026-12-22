@@ -236,9 +236,9 @@ package struct NativeSemanticVerticalBlockView: View {
 
     @ViewBuilder private var blockContent: some View {
         if let level = preparation.headingLevel {
-            HeadingView(level: level, text: preparation.paint.text)
+            HeadingView(level: level, text: preparation.paint.text, containerID: preparation.blockID)
         } else {
-            MarkdownInlineView(content: preparation.paint.text)
+            MarkdownInlineView(content: preparation.paint.text, containerID: preparation.blockID)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
