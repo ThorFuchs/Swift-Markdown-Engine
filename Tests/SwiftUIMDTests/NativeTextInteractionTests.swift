@@ -53,11 +53,12 @@ private struct Pixels {
         let image = try #require(renderer.cgImage)
         width = image.width
         height = image.height
+        let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         var data = [UInt8](repeating: 0, count: image.width * image.height * 4)
         try data.withUnsafeMutableBytes { raw in
             let context = try #require(CGContext(data: raw.baseAddress, width: image.width, height: image.height,
                 bitsPerComponent: 8, bytesPerRow: image.width * 4,
-                space: try #require(CGColorSpace(name: CGColorSpace.sRGB)),
+                space: colorSpace,
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
             context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         }
@@ -170,9 +171,10 @@ private struct Pixels {
     let metrics = try #require(InlineAttachmentMetrics(width: 30, ascent: 14, descent: 4))
     // Transparent artwork: the mark behind it stays visible.
     let art = Image(size: CGSize(width: 30, height: 18)) { _ in }
+    let attachment = try #require(NativeInlineAttachment(metrics: metrics, artwork: art, accessibilityLabel: "art"))
     let text = try NativeInlineTextRenderer.prepare(projection,
         style: .init(font: .system(size: 16), foreground: .black),
-        attachments: [image: try #require(.init(metrics: metrics, artwork: art, accessibilityLabel: "art"))])
+        attachments: [image: attachment])
     func render(_ marks: [MarkdownTextMark]) throws -> Pixels {
         let set = MarkdownTextMarks(revision: document.revision, marks)
         return try Pixels(MarkdownInlineView(content: text, containerID: container.id).frame(width: 300, alignment: .leading)
@@ -180,9 +182,11 @@ private struct Pixels {
     }
     let plain = try render([])
     #expect(plain.match == 0)
-    let word = try render([.init(try #require(container.text.range(of: "after")), in: container)])
+    let after = try #require(container.text.range(of: "after"))
+    let label = try #require(container.text.range(of: "art"))
+    let word = try render([.init(after, in: container)])
     #expect(word.match > 100)
-    let artwork = try render([.init(try #require(container.text.range(of: "art")), in: container, role: .current)])
+    let artwork = try render([.init(label, in: container, role: .current)])
     #expect(artwork.current > 300)
     for marked in [word, artwork] {
         #expect(marked.width == plain.width && marked.height == plain.height)
