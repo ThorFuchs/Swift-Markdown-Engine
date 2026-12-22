@@ -152,6 +152,21 @@ External clients, built as separate packages:
 - No real diagram renderer runs on Linux; diagram success paths use a labelled test double.
 - The CI workflow of the source repositories was deliberately not copied. The engine's own `.github/workflows/ci.yml` was added later: Linux runs `verify-engine.sh` with pinned Typst and EPUBCheck; macOS runs it with the Apple client, the pilot with real diagram backends, and iOS and visionOS simulator builds.
 
+## Runner selection
+
+Linux verifies the engine and runs the compiler qualification on every CI event.
+A Linux job compares the tested tree with the pull request base or previous
+push. The first push of a new branch uses the merge base with the default
+branch. It skips Apple verification only for documentation and branding changes
+listed in the workflow. The executable Markdown inputs under `Examples`, API
+baselines, native sources, dependency pins, scripts and CI configuration retain
+native verification. Manual runs always exercise both platforms.
+
+Run `sh Scripts/build-docc.sh --portable .build .build/portable-docc` to check
+both SwiftMD and SwiftUIMDCore catalogs with warnings as errors on Linux.
+The SwiftUIMD catalog depends on the SwiftUI product and stays outside the
+portable set. A change to that catalog still schedules Apple checks.
+
 ## Boundaries that need a decision
 
 1. **Writer binding by occurrence.** Resolved after the first example, as decided in the Atlas review.
