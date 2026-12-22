@@ -240,6 +240,31 @@ extension View {
         environment(\.markdownRefusalHandler, MarkdownRefusalHandler(action: action))
     }
 
+    /// Lets the reader select and copy text in the Markdown views below. Off
+    /// by default.
+    ///
+    /// This is the system's own text selection. A selection stays within one
+    /// text container: a paragraph, a heading, a table cell or a code block.
+    /// List markers, a code block's info string and artwork blocks are not
+    /// selectable.
+    public func markdownTextSelection(_ enabled: Bool = true) -> some View {
+        environment(\.markdownTextSelection, enabled)
+    }
+
+    /// Paints a background behind ranges of the text in the Markdown views
+    /// below, for example search hits. Nil removes the marks.
+    ///
+    /// Search in `PreparedMarkdownDocument.textContainers()` and pass the
+    /// hits as marks of that document. Only the background changes: layout,
+    /// artwork and highlighted code stay as they are. A view that shows
+    /// another revision draws no marks. A mark that touches a drawn formula
+    /// is painted behind the whole formula; one inside a drawn stand-alone
+    /// image is not shown.
+    public func markdownTextMarks(_ marks: MarkdownTextMarks?,
+                                  colors: MarkdownTextMarkColors = .init()) -> some View {
+        environment(\.markdownTextMarks, marks.map { MarkdownTextMarksRequest(marks: $0, colors: colors) })
+    }
+
     /// 0.2.0 (P0-5): reports the view's height in points whenever it
     /// changes, for example when artwork arrives and an inline formula
     /// grows. A prepared document or block view lays out synchronously in

@@ -19,6 +19,10 @@ MarkdownEngineCatalogError.kindClaimedTwice(_:) | case kindClaimedTwice(SpecialC
 MarkdownLayoutMode | enum MarkdownLayoutMode
 MarkdownLayoutMode.eager | case eager
 MarkdownLayoutMode.lazy | case lazy
+MarkdownTextMarkColors | struct MarkdownTextMarkColors
+MarkdownTextMarkColors.current | var current: Color
+MarkdownTextMarkColors.init(match:current:) | init(match: Color = .yellow.opacity(0.5), current: Color = .orange.opacity(0.8))
+MarkdownTextMarkColors.match | var match: Color
 MarkdownView | @MainActor struct MarkdownView
 MarkdownView.body | @MainActor var body: some View { get }
 MarkdownView.init(block:in:style:adjustments:codeHighlighting:links:navigator:artwork:mathPointSize:edges:fallbackSource:) | @MainActor init(block: PreparedBlock, in document: PreparedMarkdownDocument, style: SemanticStyleSnapshot? = nil, adjustments: SemanticStyleContract.ReaderThemeAdjustments = .init(), codeHighlighting: NativeCodeHighlightOptions? = nil, links: (any NativeLinkAuthority)? = nil, navigator: (any NativeDocumentNavigator)? = nil, artwork: (any NativeRichArtifactProvider)? = nil, mathPointSize: Double? = nil, edges: MarkdownBlockEdges = .hostOwned, fallbackSource: Substring? = nil)
@@ -90,6 +94,8 @@ View.markdownArtworkProvider(_:) | @MainActor func markdownArtworkProvider(_ pro
 View.markdownCodeThemes(light:dark:) | @MainActor func markdownCodeThemes(light: NativeCodeTheme, dark: NativeCodeTheme) -> some View
 View.markdownEngineCatalog(_:) | @MainActor func markdownEngineCatalog(_ catalog: MarkdownEngineCatalog) -> some View
 View.markdownSpecialContentAdmission(_:) | @MainActor func markdownSpecialContentAdmission(_ admission: SpecialContentAdmission) -> some View
+View.markdownTextMarks(_:colors:) | @MainActor func markdownTextMarks(_ marks: MarkdownTextMarks?, colors: MarkdownTextMarkColors = .init()) -> some View
+View.markdownTextSelection(_:) | @MainActor func markdownTextSelection(_ enabled: Bool = true) -> some View
 View.nativeDiagramLayout(_:) | @MainActor func nativeDiagramLayout(_ layout: NativeDiagramLayout) -> some View
 View.nativeImageResources(_:) | @MainActor func nativeImageResources(_ resources: NativeImageResources?) -> some View
 View.onMarkdownBlockHeightChange(_:) | @MainActor func onMarkdownBlockHeightChange(_ action: @escaping @MainActor @Sendable (Double) -> Void) -> some View

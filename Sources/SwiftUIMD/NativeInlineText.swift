@@ -145,7 +145,7 @@ package enum NativeInlineTextRenderer {
 
         var fallback = AttributedString()
         var ordinary = AttributedString()
-        var text = Text(verbatim: "")
+        var pieces: [PreparedAttachmentPresentation.Piece] = []
         var accessibility = ""
         var matched = Set<PreparedNodeID>()
 
@@ -166,25 +166,21 @@ package enum NativeInlineTextRenderer {
 
             // Flush contiguous styled text in one piece, not per glyph.
             if !ordinary.characters.isEmpty {
-                text = text + Text(ordinary)
+                pieces.append(.text(ordinary))
                 ordinary = AttributedString()
             }
-            let metrics = artifact.metrics
-            let reservation = Image(size: CGSize(width: metrics.width, height: metrics.height)) { _ in }
-            let placeholder = Text(reservation)
-                .baselineOffset(CGFloat(metrics.baselineOffset))
-                .customAttribute(AttachmentOccurrenceAttribute(id: run.id))
-            text = text + placeholder
+            pieces.append(.attachment(id: run.id, metrics: artifact.metrics,
+                utf8Count: String(value.characters).utf8.count))
             accessibility += artifact.accessibilityLabel
         }
 
-        if !ordinary.characters.isEmpty { text = text + Text(ordinary) }
+        if !ordinary.characters.isEmpty { pieces.append(.text(ordinary)) }
         for id in attachments.keys where !matched.contains(id) {
             throw InlineAttachmentBindingError.unknownOccurrence(id)
         }
         return NativeInlineText(
             attributedString: fallback,
-            attachmentPresentation: .init(text: text, attachments: attachments,
+            attachmentPresentation: .init(pieces: pieces, attachments: attachments,
                                           accessibleText: accessibility)
         )
     }
@@ -227,26 +223,34 @@ package enum NativeInlineTextRenderer {
 }
 
 /// One native Text layout per inline sequence. No extra layout container,
-/// selection, resource loading or parsing in body.
+/// resource loading or parsing in body. Selection and marks are off unless
+/// the host turned them on; neither changes the prepared text.
 package struct MarkdownInlineView: View {
     package let content: NativeInlineText
+    /// The text container this view shows; without it no marks are drawn.
+    package let containerID: PreparedNodeID?
+    @Environment(\.nativeTextMarks) private var marks
 
-    package init(content: NativeInlineText) {
+    package init(content: NativeInlineText, containerID: PreparedNodeID? = nil) {
         self.content = content
+        self.containerID = containerID
     }
 
     package var body: some View {
         // Attachments are bound at preparation; no environment rebinding.
         let resolved = content
         if let prepared = resolved.attachmentPresentation {
-            prepared.text
-                .textRenderer(InlineAttachmentTextRenderer(attachments: prepared.attachments))
+            let segments = containerID.flatMap { marks?.segments[$0] } ?? []
+            (segments.isEmpty ? prepared.text : prepared.text(marking: segments))
+                .textRenderer(InlineAttachmentTextRenderer(attachments: prepared.attachments,
+                    markColors: marks?.colors))
                 .accessibilityLabel(Text(verbatim: prepared.accessibleText))
                 .nativeInlineLinkActions(resolved.linkTargets)
-                .textSelection(.disabled)
+                .modifier(NativeTextSelection())
         } else {
-            Text(resolved.attributedString)
-                .textSelection(.disabled)
+            Text(containerID.flatMap { marks?.paint(resolved.attributedString, containerID: $0) }
+                ?? resolved.attributedString)
+                .modifier(NativeTextSelection())
         }
     }
 }

@@ -113,6 +113,33 @@ MarkdownSourceRequest.init(_:configuration:mathRecognition:) | init(_ source: St
 MarkdownSourceRequest.mathRecognition | let mathRecognition: MarkdownMathRecognition
 MarkdownSourceRequest.source | let source: String
 MarkdownSourceRequest.utf8Count | let utf8Count: Int
+MarkdownTextContainer | struct MarkdownTextContainer
+MarkdownTextContainer.Kind | enum Kind
+MarkdownTextContainer.Kind.code | case code
+MarkdownTextContainer.Kind.formula | case formula
+MarkdownTextContainer.Kind.heading(level:) | case heading(level: Int)
+MarkdownTextContainer.Kind.paragraph | case paragraph
+MarkdownTextContainer.Kind.preview | case preview
+MarkdownTextContainer.Kind.rawHTML | case rawHTML
+MarkdownTextContainer.Kind.tableCell | case tableCell
+MarkdownTextContainer.artworkRanges | let artworkRanges: [Range<Int>]
+MarkdownTextContainer.blockID | let blockID: PreparedNodeID
+MarkdownTextContainer.id | let id: PreparedNodeID
+MarkdownTextContainer.kind | let kind: MarkdownTextContainer.Kind
+MarkdownTextContainer.text | let text: String
+MarkdownTextMark | struct MarkdownTextMark
+MarkdownTextMark.Role | enum Role
+MarkdownTextMark.Role.current | case current
+MarkdownTextMark.Role.match | case match
+MarkdownTextMark.containerID | let containerID: PreparedNodeID
+MarkdownTextMark.init(_:in:role:) | init(_ range: Range<String.Index>, in container: MarkdownTextContainer, role: MarkdownTextMark.Role = .match)
+MarkdownTextMark.init(containerID:utf8Range:role:) | init(containerID: PreparedNodeID, utf8Range: Range<Int>, role: MarkdownTextMark.Role = .match)
+MarkdownTextMark.role | let role: MarkdownTextMark.Role
+MarkdownTextMark.utf8Range | let utf8Range: Range<Int>
+MarkdownTextMarks | struct MarkdownTextMarks
+MarkdownTextMarks.init(revision:_:) | init(revision: UUID, _ marks: [MarkdownTextMark])
+MarkdownTextMarks.isEmpty | var isEmpty: Bool { get }
+MarkdownTextMarks.revision | let revision: UUID
 MediaDisplaySize | struct MediaDisplaySize
 MediaDisplaySize.fitting(maximumWidth:maximumHeight:) | func fitting(maximumWidth: Double, maximumHeight: Double = 8192) -> MediaDisplaySize?
 MediaDisplaySize.height | let height: Double
@@ -223,6 +250,7 @@ PreparedMarkdownDocument.mathRecognition | let mathRecognition: MarkdownMathReco
 PreparedMarkdownDocument.revision | let revision: UUID
 PreparedMarkdownDocument.source | let source: String
 PreparedMarkdownDocument.source(of:) | func source(of block: PreparedBlock) -> Substring?
+PreparedMarkdownDocument.textContainers() | func textContainers() -> [MarkdownTextContainer]
 PreparedNodeID | struct PreparedNodeID
 PreparedNodeID.path | let path: [Int]
 PreparedNodeID.revision | let revision: UUID

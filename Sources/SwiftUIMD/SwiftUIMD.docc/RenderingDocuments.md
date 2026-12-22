@@ -52,6 +52,25 @@ The views prepare the native layout themselves. Measurement, placement and drawi
 
 Pass a ``NativeLinkAuthority`` to admit links. Admission is decided at preparation, once per revision; activation reaches only the authority, never the system. Refused and invalid destinations stay visible as inert text. A ``NativeDocumentNavigator`` receives in-document navigation requests, such as an endnote reference and its backlink.
 
+### Text selection and search hits
+
+`markdownTextSelection(_:)` turns on the system's text selection for the views below. A selection stays within one paragraph, heading, table cell or code block.
+
+To highlight search hits, search the texts the views show and pass the hits back as marks:
+
+```swift
+let hits = document.textContainers().flatMap { container in
+    container.text.ranges(of: query).map { MarkdownTextMark($0, in: container) }
+}
+
+MarkdownView(document: document)
+    .markdownTextSelection()
+    .markdownTextMarks(MarkdownTextMarks(revision: document.revision, hits),
+                       colors: .init(match: .yellow, current: .orange))
+```
+
+A hit can span bold, code and link runs, because a container's text covers the whole paragraph. Marks change only the background, so stepping through hits prepares nothing again. They belong to one revision: after an edit, search the new document. Counting hits and scrolling to one stay with the host; `MarkdownTextContainer.blockID` names the block for a ``NativeSemanticAnchor``.
+
 ### Layout model
 
 Block spacing follows the donor's CSS box model: adjacent sibling spacing collapses to the larger value, the root edges belong to the host, and text lines occupy full line boxes. The rendering is not a pixel-identical copy of View Markdown.

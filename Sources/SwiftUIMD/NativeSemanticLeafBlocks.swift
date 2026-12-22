@@ -59,16 +59,10 @@ package struct NativeSemanticCodeBlockPreparation {
     package let insetPoints: Double
     /// NR09E: the displayed text; a fence's final line terminator is not a
     /// displayed empty line. `literal` keeps the exact source bytes.
-    package var displayLiteral: String { nativeCodeDisplayText(literal) }
+    package var displayLiteral: String { codeDisplayText(literal) }
 }
 
-/// NR09E: drop exactly one final line terminator for display only.
-func nativeCodeDisplayText(_ literal: String) -> String {
-    if literal.hasSuffix("\r\n") { return String(literal.dropLast(2)) }
-    if literal.hasSuffix("\n") || literal.hasSuffix("\r") { return String(literal.dropLast()) }
-    return literal
-}
-
+/// The highlighted counterpart of `codeDisplayText(_:)`.
 func nativeCodeDisplayText(_ text: AttributedString) -> AttributedString {
     var value = text
     let characters = value.characters
@@ -237,6 +231,7 @@ struct NativeSemanticCodeBlockView: View {
     @Environment(\.nativeSemanticCodeHighlights) private var highlights
     @Environment(\.nativeSemanticBlockArtwork) private var artwork
     @Environment(\.nativeDiagramLayout) private var diagramLayout
+    @Environment(\.nativeTextMarks) private var marks
 
     @ViewBuilder var body: some View {
         switch preparation.artifact.flatMap({ artwork?.resolution(for: preparation.blockID, source: $0) }) {
@@ -249,6 +244,7 @@ struct NativeSemanticCodeBlockView: View {
                 }
             }
             .frame(maxWidth: .infinity)
+            .background { marks?.artworkColor(for: preparation.blockID) }
             .padding(.top, CGFloat(preparation.spacing.before))
             .padding(.bottom, CGFloat(preparation.spacing.after))
         case .failed(_, let diagnostic)?:
@@ -273,9 +269,9 @@ struct NativeSemanticCodeBlockView: View {
             }
             Group {
                 if let highlighted = highlights?.highlighted(preparation) {
-                    Text(nativeCodeDisplayText(highlighted))
+                    Text(marked(nativeCodeDisplayText(highlighted)))
                 } else {
-                    Text(verbatim: preparation.displayLiteral)
+                    Text(marked(AttributedString(preparation.displayLiteral)))
                         .font(preparation.font.font)
                         .foregroundStyle(ink)
                 }
@@ -283,6 +279,7 @@ struct NativeSemanticCodeBlockView: View {
             .lineSpacing(CGFloat(preparation.lineBox?.lineSpacingPoints ?? 0))
             .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, CGFloat(preparation.lineBox?.halfLeadingPoints ?? 0))
+            .modifier(NativeTextSelection())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(CGFloat(preparation.insetPoints))
@@ -290,12 +287,17 @@ struct NativeSemanticCodeBlockView: View {
         .padding(.top, CGFloat(preparation.spacing.before))
         .padding(.bottom, CGFloat(preparation.spacing.after))
     }
+
+    private func marked(_ text: AttributedString) -> AttributedString {
+        marks?.paint(text, containerID: preparation.blockID) ?? text
+    }
 }
 
 @MainActor
 struct NativeSemanticDeferredView: View {
     let preparation: NativeSemanticDeferredPreparation
     @Environment(\.nativeSemanticStrings) private var strings
+    @Environment(\.nativeTextMarks) private var marks
 
     var body: some View {
         let ink = nativePaintColor(preparation.foreground.color)
@@ -303,9 +305,11 @@ struct NativeSemanticDeferredView: View {
             Text(verbatim: preparation.label)
                 .font(preparation.font.font.weight(.semibold))
             if !preparation.text.isEmpty {
-                Text(verbatim: preparation.text)
+                let text = AttributedString(preparation.text)
+                Text(marks?.paint(text, containerID: preparation.blockID) ?? text)
                     .font(preparation.font.font)
                     .fixedSize(horizontal: false, vertical: true)
+                    .modifier(NativeTextSelection())
             }
             Text(verbatim: strings.originalSourceRetained)
                 .font(preparation.font.font.italic())
@@ -338,12 +342,14 @@ struct NativeSemanticRuleView: View {
 struct NativeSemanticDisplayMathView: View {
     let preparation: NativeSemanticDisplayMathPreparation
     @Environment(\.nativeSemanticBlockArtwork) private var artwork
+    @Environment(\.nativeTextMarks) private var marks
 
     @ViewBuilder var body: some View {
         switch preparation.artifact.flatMap({ artwork?.resolution(for: preparation.blockID, source: $0) }) {
         case .ready(let art)?:
             NativeRichPDFView(artwork: art)
                 .frame(maxWidth: .infinity)
+                .background { marks?.artworkColor(for: preparation.blockID) }
                 .padding(.top, CGFloat(preparation.spacing.before))
                 .padding(.bottom, CGFloat(preparation.spacing.after))
         case .failed(_, let diagnostic)?:
@@ -358,10 +364,12 @@ struct NativeSemanticDisplayMathView: View {
     }
 
     @ViewBuilder private var source: some View {
-        Text(verbatim: preparation.source)
+        let text = AttributedString(preparation.source)
+        Text(marks?.paint(text, containerID: preparation.blockID) ?? text)
             .font(preparation.font.font)
             .foregroundStyle(nativePaintColor(preparation.foreground.color))
             .fixedSize(horizontal: false, vertical: true)
+            .modifier(NativeTextSelection())
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, CGFloat(preparation.spacing.before))
             .padding(.bottom, CGFloat(preparation.spacing.after))
