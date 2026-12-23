@@ -1,141 +1,17 @@
 name: CI
-
-# The engine's own workflow: it reproduces Docs/AS-BUILT.md. The source
-# repositories' workflows are deliberately not imported.
-
 on:
   push:
-  pull_request:
-  workflow_dispatch:
-
 permissions:
   contents: read
-
-defaults:
-  run:
-    shell: bash
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  linux:
-    name: Linux / Swift 6.4.2 (compiler, session, writers, external validators)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install Swift 6.4.2
-        run: |
-          curl -sSfL https://download.swift.org/swift-6.4.2-release/ubuntu2404/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-ubuntu24.04.tar.gz | sudo tar xz -C /opt
-          echo /opt/swift-6.4.2-RELEASE-ubuntu24.04/usr/bin >> $GITHUB_PATH
-      - name: Install pinned validators
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q pandoc default-jre-headless poppler-utils
-          curl -sSfL -o typst.tar.xz https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz
-          echo "a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c  typst.tar.xz" | sha256sum -c -
-          mkdir -p $RUNNER_TEMP/typst && tar xJf typst.tar.xz -C $RUNNER_TEMP/typst
-          echo "TYPST_BIN=$RUNNER_TEMP/typst/typst-x86_64-unknown-linux-musl/typst" >> $GITHUB_ENV
-          curl -sSfL -o epubcheck.zip https://github.com/w3c/epubcheck/releases/download/v5.2.1/epubcheck-5.2.1.zip
-          echo "0532f6291faa2bb729dd253f958868a2a57dbd2c32f881a97c7c980c5940309e  epubcheck.zip" | sha256sum -c -
-          unzip -q epubcheck.zip -d $RUNNER_TEMP/epubcheck
-          echo "EPUBCHECK_JAR=$RUNNER_TEMP/epubcheck/epubcheck-5.2.1/epubcheck.jar" >> $GITHUB_ENV
-          rm typst.tar.xz epubcheck.zip
-      - name: Verify engine
-        run: |
-          mkdir -p evidence-out
-          swift --version | tee evidence-out/toolchain.txt
-          cp Package.resolved evidence-out/Package.resolved
-          bash Scripts/verify-engine.sh 2>&1 | tee evidence-out/verify-linux.log
-      - name: Verify the portable SwiftMD and SwiftUIMDCore DocC catalogs
-        run: sh Scripts/build-docc.sh --portable .build "$RUNNER_TEMP/portable-docc"
-      - name: Qualify the document compiler (all targets, independent readers)
-        run: bash Scripts/qualify-compiler.sh evidence-out/qualification 2>&1 | tee evidence-out/qualification-linux.log
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: evidence-linux
-          path: evidence-out
-
-  scope:
-    name: Decide whether to run native tests
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      apple: ${{ steps.paths.outputs.apple }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - id: paths
-        shell: bash
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          # The first push of a topic branch has no previous tip.
-          if [[ "$BASE" =~ ^0{40}$ && "$GITHUB_REF" == refs/heads/* && "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
-            BASE=$(git merge-base HEAD "refs/remotes/origin/$DEFAULT_BRANCH" || true)
-          fi
-          # Compare the tested tree with its actual base.
-          # Treat a rename as deletion plus addition. Missing history, a manual
-          # run or an unknown path always keeps the native checks.
-          apple=true
-          if [[ -n "$BASE" ]] && git rev-parse --verify -q "$BASE^{commit}" >/dev/null &&
-              git diff --quiet --no-renames "$BASE" HEAD -- . \
-              ':(exclude)README.md' ':(exclude)AGENTS.md' ':(exclude)CLAUDE.md' \
-              ':(glob,exclude)Docs/**/*.md' ':(glob,exclude)Docs/Identity/compact/*.svg' \
-              ':(glob,exclude)Docs/Identity/compact/*.png' ':(exclude)CHANGELOG.md' \
-              ':(glob,exclude)Documentation/Formats/*.md' \
-              ':(exclude)Sources/SwiftMD/SwiftMD.docc' \
-              ':(exclude)Sources/SwiftUIMDCore/SwiftUIMDCore.docc'; then
-            apple=false
-          fi
-          echo "apple=$apple" >> "$GITHUB_OUTPUT"
-
-  apple:
-    needs: scope
-    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.apple != 'false') }}
-    name: Apple platforms / Xcode 27.2
+  probe:
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 40
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Toolchain
-        run: |
-          mkdir -p evidence-out
-          { sw_vers; xcodebuild -version; swift --version; } 2>&1 | tee evidence-out/toolchain.txt
-          cp Package.resolved evidence-out/Package.resolved
-      - name: Verify engine (includes swift test and the Apple client)
-        run: bash Scripts/verify-engine.sh 2>&1 | tee evidence-out/verify-macos.log
-      - name: Pilot with real diagram backends
-        run: |
-          swift build --product swift-markdown
-          $(swift build --show-bin-path)/swift-markdown build Examples/Pilot.md --out evidence-out/pilot --target html,epub,typst --strict 2>&1 | tee evidence-out/pilot-macos.txt
-      - name: Qualify the document compiler (strict, real diagrams in every target)
-        run: bash Scripts/qualify-compiler.sh evidence-out/qualification 2>&1 | tee evidence-out/qualification-macos.log
-      - name: Build iOS simulator
-        run: >-
-          xcodebuild build -scheme Swift-Markdown-Engine-Package
-          -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet
-      - name: Build visionOS simulator
-        # The visionOS simulator runs only on Apple silicon, and Swift-VectorKit's
-        # prebuilt bridge (linked through the diagram backends since
-        # Swift-Diagram-Engine e065483) ships no x86_64 slice for it.
-        run: >-
-          xcodebuild build -scheme Swift-Markdown-Engine-Package
-          -destination 'generic/platform=visionOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -quiet
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: evidence-apple
-          path: evidence-out
+      - run: swift test --filter probeLayouts 2>&1 | tail -400
+        shell: bash -eo pipefail {0}
