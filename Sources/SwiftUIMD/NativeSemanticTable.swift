@@ -260,6 +260,7 @@ private extension TableDisplayAlignment {
 @MainActor
 package struct NativeSemanticTableContentView: View {
     package let preparation: NativeSemanticTablePreparation
+    @Environment(\.nativeSelectionFlow) private var flow
     package init(preparation: NativeSemanticTablePreparation) {
         self.preparation = preparation
     }
@@ -294,6 +295,7 @@ package struct NativeSemanticTableContentView: View {
                 .frame(width: CGFloat(preparation.tracks.contentWidth) - 2 * rule,
                     height: CGFloat(row.heightPoints), alignment: .topLeading)
                 .background(row.surfaceView)
+                .environment(\.nativeSelectionFlow, flow.entering(row: row.id, of: preparation.geometry.blockID))
             }
         }
         .padding(rule)
@@ -318,6 +320,7 @@ package struct NativeSemanticTableView: View {
             if preparation.tracks.requiresHorizontalScroll {
                 ScrollView(.horizontal) {
                     NativeSemanticTableContentView(preparation: preparation)
+                        .environment(\.nativeSelectionScrolls, true)
                 }
             } else {
                 NativeSemanticTableContentView(preparation: preparation)

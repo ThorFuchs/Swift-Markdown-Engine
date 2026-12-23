@@ -27,6 +27,7 @@ struct NativeSemanticLazyDocument: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(NativeLazyTextSelection(lazy: true))
         }
     }
 

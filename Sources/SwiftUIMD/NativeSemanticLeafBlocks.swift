@@ -269,9 +269,9 @@ struct NativeSemanticCodeBlockView: View {
             }
             Group {
                 if let highlighted = highlights?.highlighted(preparation) {
-                    Text(marked(nativeCodeDisplayText(highlighted)))
+                    text(marked(nativeCodeDisplayText(highlighted)))
                 } else {
-                    Text(marked(AttributedString(preparation.displayLiteral)))
+                    text(marked(AttributedString(preparation.displayLiteral)))
                         .font(preparation.font.font)
                         .foregroundStyle(ink)
                 }
@@ -279,13 +279,16 @@ struct NativeSemanticCodeBlockView: View {
             .lineSpacing(CGFloat(preparation.lineBox?.lineSpacingPoints ?? 0))
             .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, CGFloat(preparation.lineBox?.halfLeadingPoints ?? 0))
-            .modifier(NativeTextSelection())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(CGFloat(preparation.insetPoints))
         .background { NativeSemanticSurfaceRenderer.prepare(preparation.surface) }
         .padding(.top, CGFloat(preparation.spacing.before))
         .padding(.bottom, CGFloat(preparation.spacing.after))
+    }
+
+    private func text(_ value: AttributedString) -> NativeDocumentText {
+        .init(text: Text(value), containerID: preparation.blockID, shown: value)
     }
 
     private func marked(_ text: AttributedString) -> AttributedString {
@@ -306,10 +309,10 @@ struct NativeSemanticDeferredView: View {
                 .font(preparation.font.font.weight(.semibold))
             if !preparation.text.isEmpty {
                 let text = AttributedString(preparation.text)
-                Text(marks?.paint(text, containerID: preparation.blockID) ?? text)
+                NativeDocumentText(text: Text(marks?.paint(text, containerID: preparation.blockID) ?? text),
+                    containerID: preparation.blockID, shown: text)
                     .font(preparation.font.font)
                     .fixedSize(horizontal: false, vertical: true)
-                    .modifier(NativeTextSelection())
             }
             Text(verbatim: strings.originalSourceRetained)
                 .font(preparation.font.font.italic())
@@ -365,11 +368,11 @@ struct NativeSemanticDisplayMathView: View {
 
     @ViewBuilder private var source: some View {
         let text = AttributedString(preparation.source)
-        Text(marks?.paint(text, containerID: preparation.blockID) ?? text)
+        NativeDocumentText(text: Text(marks?.paint(text, containerID: preparation.blockID) ?? text),
+            containerID: preparation.blockID, shown: text)
             .font(preparation.font.font)
             .foregroundStyle(nativePaintColor(preparation.foreground.color))
             .fixedSize(horizontal: false, vertical: true)
-            .modifier(NativeTextSelection())
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, CGFloat(preparation.spacing.before))
             .padding(.bottom, CGFloat(preparation.spacing.after))

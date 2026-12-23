@@ -596,6 +596,7 @@ private struct NativeSemanticSequencePresentation: View {
 
     var body: some View {
         NativeSemanticSequenceContent(sequences: sequences, id: id, lazy: lazy)
+            .modifier(NativeLazyTextSelection(lazy: lazy))
             .nativeSemanticLinkRouting(links, notes: notes)
             .environment(\.nativeSemanticStrings,
                 SemanticAccessibilityStrings(localeIdentifier: locale.identifier))
