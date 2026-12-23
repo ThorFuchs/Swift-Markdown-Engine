@@ -10,8 +10,8 @@ let package = Package(
     platforms: [.macOS(.v15), .iOS(.v18)],
     dependencies: [
         .package(name: "Swift-Markdown-Engine", path: "../.."),
-        // The same Diagram Engine revision the engine pins, for `DiagramRuntime.standard()`.
-        .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", revision: "e065483510a3d2a90db08dfe421dc5a8e91146fa"),
+        // The Diagram Engine the engine depends on, for `DiagramRuntime.standard()`.
+        .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", .upToNextMinor(from: "0.7.0")),
     ],
     targets: [
         .target(name: "AppleClient", dependencies: [

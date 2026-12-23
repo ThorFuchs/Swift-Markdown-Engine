@@ -32,10 +32,10 @@ jobs:
         run: |
           curl -sSfL https://download.swift.org/swift-6.4.2-release/ubuntu2404/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-ubuntu24.04.tar.gz | sudo tar xz -C /opt
           echo /opt/swift-6.4.2-RELEASE-ubuntu24.04/usr/bin >> $GITHUB_PATH
-      - name: Install pinned validators
+      - name: Install pinned validators and the font libraries of the diagram graph
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q pandoc default-jre-headless poppler-utils
+          sudo apt-get install -y -q pandoc default-jre-headless poppler-utils pkg-config libharfbuzz-dev libfreetype-dev
           curl -sSfL -o typst.tar.xz https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz
           echo "a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c  typst.tar.xz" | sha256sum -c -
           mkdir -p $RUNNER_TEMP/typst && tar xJf typst.tar.xz -C $RUNNER_TEMP/typst

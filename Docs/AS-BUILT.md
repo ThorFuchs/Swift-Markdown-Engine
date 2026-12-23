@@ -26,6 +26,7 @@ are trait-guarded products. SwiftUI targets exist only when the manifest is eval
 flowchart BT
     GFM["SwiftGFM<br/>(Swift-GFM 1.3.0)"]
     MD["SwiftMD"] --> GFM
+    MD --> ZIP["ZIPFormat (Swift-ZIP 0.1)"]
     W["SwiftMDHTML · SwiftMDText · SwiftMDTypst<br/>SwiftMDEPUB · SwiftMDODT · SwiftMDDOCX · SwiftMDExport"] --> MD
     SEM["MarkdownSemantics<br/>snapshot · occurrences · block IDs · plans · provider contracts"] --> MD
     SEM --> GFM
@@ -41,7 +42,7 @@ flowchart BT
     HL["SwiftUIMDHighlight"] --> CORE
     HL -.->|trait Highlighting| SH["SwiftHighlight"]
     DS["SwiftUIMDDocumentStyles"] --> CORE
-    DS --> DOC["DocumentStyles (Swift-DocStudio 0.8)"]
+    DS --> DOC["DocumentStyles (Swift-Styles 0.1)"]
     subgraph macOS["Apple only"]
         UI["SwiftUIMD"] --> CORE
         ED["SwiftUIMDEditor"] --> UI
@@ -110,7 +111,7 @@ ID and span. `swift-markdown build` writes `index.html` with `<msup><mi>x</mi><m
 | MediaCatalog | content digest | real; host-admitted bytes only, no IO | `MarkdownCompiler` |
 | DiagramDouble, MathDouble | 1 | **test doubles**, `isTestDouble: true` in every result and manifest | tests only |
 | Swift-Diagrams engines | 0.3 | not linked on Linux (WebKit, Java); `SwiftUIMDDiagrams` on macOS | — |
-| Swift-Diagram-Engine runtime (added later) | main `e065483` (was `17cb819`) | real; `DiagramRuntimeProvider`, backends Apple only | `MarkdownEngineDiagrams`, trait `Diagrams` |
+| Swift-Diagram-Engine runtime (added later) | 0.7.0 (was main `e065483`) | real; `DiagramRuntimeProvider`, backends Apple only | `MarkdownEngineDiagrams`, trait `Diagrams` |
 
 ## Test evidence
 
@@ -138,7 +139,7 @@ consumer graphs is in [EVIDENCE-2026-12-20.md](EVIDENCE-2026-12-20.md).
 External clients, built as separate packages:
 
 - `Clients/HeadlessClient`: `traits: []`, imports `SwiftMD`, `SwiftMDTypst`, `MarkdownCompiler`; resolves only
-  Swift-GFM and Swift-DocStudio, links no math engine, runs the pilot with one parse.
+  Swift-GFM, Swift-ZIP, Swift-Styles and its Swift-Color, links no math engine, runs the pilot with one parse.
 - `Clients/WriterParity`: the old build (Swift-MD by URL at `60b6ad0`) and the candidate (this package by
   path) produce byte-identical HTML, text and Typst for the pilot, in separate builds so no identity is
   duplicated.
@@ -249,7 +250,7 @@ source); macOS CI runs it strict, so every diagram must render in every target.
   build still agree; a host that wants metadata in both opts in for both.
 - PDF: `OutputTarget.pdf` hands the Typst project to an injected `PDFRenderer`; `MarkdownEnginePDF` supplies
   Swift-Typst's embedded compiler (no subprocess, reproducible bytes). A `traits: []` client still resolves only
-  Swift-GFM and Swift-DocStudio.
+  Swift-GFM, Swift-ZIP, Swift-Styles and its Swift-Color.
 - Pages: `CompilationRequest.stylesheets` adds trusted CSS to HTML and EPUB; the CLI adds
   `SwiftMathMLProvider.pageStylesheet`, without which array rules and row gaps of Swift Math's MathML are not
   drawn.
@@ -290,7 +291,9 @@ source); macOS CI runs it strict, so every diagram must render in every target.
 Swift-Diagrams 0.3 is replaced by the Swift-Diagram-Engine candidate, pinned to a reviewed main revision
 until it is released: first `17cb819` (its PR 1), since 2026-12-20 `e065483`, which converts diagram font sizes
 between CSS pixels and typographic points (Diagram Engine PR 7) and requires Mermaid 0.4.2, ECharts 0.3.0,
-Vega-Lite 0.2.0, AntV 0.2.0, PlantUML 0.2.0 and DiagramKit 0.3.1. Its new temporal, colour and map engines are
+Vega-Lite 0.2.0, AntV 0.2.0, PlantUML 0.2.0 and DiagramKit 0.3.1. Since 2026-12-23 the package follows the released
+0.7 line, which uses Swift-Styles instead of Swift-DesignTokens and
+needs `pkg-config`, `libharfbuzz-dev` and `libfreetype-dev` on Linux. Its new temporal, colour and map engines are
 linked on macOS and iOS only. Its `Diagrams` and `DiagramEngines` products keep their names, so
 the package graph has one `Diagrams` module. `MarkdownEngineDiagrams` adds `DiagramRuntimeProvider`, a real
 `ArtifactProvider` over an injected `DiagramRuntime`. The CLI injects `DiagramRuntime.standard()`.
@@ -314,8 +317,8 @@ the package graph has one `Diagrams` module. `MarkdownEngineDiagrams` adds `Diag
 - Not yet run: `SwiftUIMDDiagrams` against the candidate and real Mermaid or PlantUML artwork, both macOS only.
   DOCX takes diagrams only as PNG or JPEG (SVG with a raster fallback); the runtime gives SVG or PDF.
 - With the `Diagrams` trait on, SwiftPM resolves the Diagram Engine's whole graph, including its binary
-  bridges, also on Linux. `Clients/HeadlessClient` (`traits: []`) still resolves only Swift-GFM and
-  Swift-DocStudio.
+  bridges, also on Linux. `Clients/HeadlessClient` (`traits: []`) still resolves only Swift-GFM,
+  Swift-ZIP, Swift-Styles and Swift-Color.
 `MathMLToOMML` refuses MathML elements it does not map (`unsupported`); the DOCX writer then falls back
 to the next representation and strict publication refuses that fallback.
 
