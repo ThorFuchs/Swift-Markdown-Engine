@@ -94,6 +94,7 @@ View.markdownArtworkProvider(_:) | @MainActor func markdownArtworkProvider(_ pro
 View.markdownCodeThemes(light:dark:) | @MainActor func markdownCodeThemes(light: NativeCodeTheme, dark: NativeCodeTheme) -> some View
 View.markdownEngineCatalog(_:) | @MainActor func markdownEngineCatalog(_ catalog: MarkdownEngineCatalog) -> some View
 View.markdownSpecialContentAdmission(_:) | @MainActor func markdownSpecialContentAdmission(_ admission: SpecialContentAdmission) -> some View
+View.markdownSharedTextSelection(_:) | @MainActor func markdownSharedTextSelection(_ enabled: Bool = true) -> some View
 View.markdownTextMarks(_:colors:) | @MainActor func markdownTextMarks(_ marks: MarkdownTextMarks?, colors: MarkdownTextMarkColors = .init()) -> some View
 View.markdownTextSelection(_:) | @MainActor func markdownTextSelection(_ enabled: Bool = true) -> some View
 View.nativeDiagramLayout(_:) | @MainActor func nativeDiagramLayout(_ layout: NativeDiagramLayout) -> some View

@@ -139,6 +139,7 @@ package enum NativeSemanticCompoundPlacementRenderer {
 @MainActor
 package struct NativeSemanticListPlacementView<Content: View>: View {
     package let preparation: NativeSemanticListPlacement
+    @Environment(\.nativeSelectionFlow) private var flow
     private let content: (SemanticBlockSequenceID) -> Content
 
     package init(preparation: NativeSemanticListPlacement,
@@ -157,6 +158,7 @@ package struct NativeSemanticListPlacementView<Content: View>: View {
                         .padding(.top, CGFloat(preparation.markerTopInset))
                     content(item.sequence)
                         .frame(width: CGFloat(preparation.childWidth), alignment: .leading)
+                        .environment(\.nativeSelectionFlow, flow.entering(item, of: preparation.geometry.blockID))
                 }
                 .padding(.top, CGFloat(item.geometry.gapBefore))
             }

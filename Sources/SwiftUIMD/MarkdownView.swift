@@ -251,6 +251,25 @@ extension View {
         environment(\.markdownTextSelection, enabled)
     }
 
+    /// Lets the reader select text across all Markdown views below, from one
+    /// paragraph into the next and also from one block view into another. Off
+    /// by default.
+    ///
+    /// Apply it to the view that holds the text that belongs together, for
+    /// example the stack with a document's block views. The reader drags,
+    /// clicks two or three times for a word or a container, extends with
+    /// Shift and copies with the Edit menu. Copied text is plain: blocks are
+    /// separated by an empty line, list items keep their markers, table cells
+    /// are separated by tabs and a formula is its source. A right click
+    /// outside the selected text still opens the host's own menu.
+    ///
+    /// This is a macOS feature. Elsewhere, in a lazy layout and inside a
+    /// table that scrolls sideways, the reader gets
+    /// ``markdownTextSelection(_:)``.
+    public func markdownSharedTextSelection(_ enabled: Bool = true) -> some View {
+        modifier(NativeSharedTextSelection(enabled: enabled))
+    }
+
     /// Paints a background behind ranges of the text in the Markdown views
     /// below, for example search hits. Nil removes the marks.
     ///

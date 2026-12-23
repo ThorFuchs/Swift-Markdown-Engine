@@ -9,6 +9,10 @@ before 1.0.0 a minor version may contain source-breaking changes, which are list
 
 - `View.markdownTextSelection(_:)`: opt-in system text selection within a
   paragraph, heading, table cell or code block. Off by default.
+- `View.markdownSharedTextSelection(_:)` (macOS): one selection across all
+  Markdown views below, from one paragraph or block view into the next. Copied
+  text is plain and keeps list markers, table cells and formula sources.
+  Elsewhere it is `markdownTextSelection(_:)`.
 - `View.markdownTextMarks(_:colors:)` paints host-supplied marks, for example
   search hits, behind the shown text without a new layout. The portable part
   is in `SwiftUIMDCore`: `PreparedMarkdownDocument.textContainers()` lists the

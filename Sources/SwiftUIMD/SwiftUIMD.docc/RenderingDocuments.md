@@ -56,6 +56,8 @@ Pass a ``NativeLinkAuthority`` to admit links. Admission is decided at preparati
 
 `markdownTextSelection(_:)` turns on the system's text selection for the views below. A selection stays within one paragraph, heading, table cell or code block.
 
+On macOS, `markdownSharedTextSelection(_:)` lets one selection run across blocks. Apply it to the view that holds the text that belongs together, for example a stack of block views. Copied text is plain; list markers, table cells and formula sources are kept.
+
 To highlight search hits, search the texts the views show and pass the hits back as marks:
 
 ```swift
