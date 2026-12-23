@@ -35,7 +35,7 @@ struct PreparedAttachmentPresentation {
     /// offsets into a text container address the pieces too.
     enum Piece {
         case text(AttributedString)
-        case attachment(id: PreparedNodeID, metrics: InlineAttachmentMetrics, utf8Count: Int)
+        case attachment(id: PreparedNodeID, metrics: InlineAttachmentMetrics, utf8Count: Int, utf16Count: Int)
     }
 
     let text: Text
@@ -48,6 +48,16 @@ struct PreparedAttachmentPresentation {
         self.attachments = attachments
         self.accessibleText = accessibleText
         self.text = Self.compose(pieces, marking: [])
+    }
+
+    /// Where the layout's characters are in the textual fallback.
+    var selectionMap: TextSelectionLayoutMap {
+        .init(pieces.map { piece in
+            switch piece {
+            case .text(let value): .text(String(value.characters).utf16.count)
+            case .attachment(_, _, _, let utf16Count): .artwork(utf16Count)
+            }
+        })
     }
 
     /// The same layout with marked runs tagged for the text renderer.
@@ -71,7 +81,7 @@ struct PreparedAttachmentPresentation {
                     text = text + (part.role.map { styled.customAttribute(TextMarkAttribute(role: $0)) } ?? styled)
                 }
                 offset += count
-            case .attachment(let id, let metrics, let utf8Count):
+            case .attachment(let id, let metrics, let utf8Count, _):
                 let reservation = Image(size: CGSize(width: metrics.width, height: metrics.height)) { _ in }
                 let placeholder = Text(reservation)
                     .baselineOffset(CGFloat(metrics.baselineOffset))

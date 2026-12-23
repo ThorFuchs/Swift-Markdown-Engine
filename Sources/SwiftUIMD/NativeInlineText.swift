@@ -170,7 +170,8 @@ package enum NativeInlineTextRenderer {
                 ordinary = AttributedString()
             }
             pieces.append(.attachment(id: run.id, metrics: artifact.metrics,
-                utf8Count: String(value.characters).utf8.count))
+                utf8Count: String(value.characters).utf8.count,
+                utf16Count: String(value.characters).utf16.count))
             accessibility += artifact.accessibilityLabel
         }
 
@@ -241,16 +242,15 @@ package struct MarkdownInlineView: View {
         let resolved = content
         if let prepared = resolved.attachmentPresentation {
             let segments = containerID.flatMap { marks?.segments[$0] } ?? []
-            (segments.isEmpty ? prepared.text : prepared.text(marking: segments))
+            NativeDocumentText(text: segments.isEmpty ? prepared.text : prepared.text(marking: segments),
+                containerID: containerID, shown: resolved.attributedString, map: prepared.selectionMap)
                 .textRenderer(InlineAttachmentTextRenderer(attachments: prepared.attachments,
                     markColors: marks?.colors))
                 .accessibilityLabel(Text(verbatim: prepared.accessibleText))
                 .nativeInlineLinkActions(resolved.linkTargets)
-                .modifier(NativeTextSelection())
         } else {
-            Text(containerID.flatMap { marks?.paint(resolved.attributedString, containerID: $0) }
-                ?? resolved.attributedString)
-                .modifier(NativeTextSelection())
+            NativeDocumentText(text: Text(containerID.flatMap { marks?.paint(resolved.attributedString, containerID: $0) }
+                ?? resolved.attributedString), containerID: containerID, shown: resolved.attributedString)
         }
     }
 }

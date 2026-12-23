@@ -117,10 +117,10 @@ package struct NativeSemanticParagraphView: View {
             let value = preparation.vertical.paint.text.attributedString
             let text = Text(reservation)
                 + Text(marks?.paint(value, containerID: preparation.vertical.blockID) ?? value)
-            indented(text)
+            indented(NativeDocumentText(text: text, containerID: preparation.vertical.blockID, shown: value,
+                map: .init([.artwork(0), .text(String(value.characters).utf16.count)])))
                 .accessibilityLabel(Text(verbatim: preparation.vertical.paint.text.accessibleText))
                 .nativeInlineLinkActions(preparation.vertical.paint.text.linkTargets)
-                .modifier(NativeTextSelection())
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, CGFloat(preparation.vertical.geometry.halfLeadingPoints))
                 .padding(.top, CGFloat(preparation.vertical.geometry.spacing.before))
@@ -130,7 +130,7 @@ package struct NativeSemanticParagraphView: View {
         }
     }
 
-    @ViewBuilder private func indented(_ text: Text) -> some View {
+    @ViewBuilder private func indented(_ text: NativeDocumentText) -> some View {
         if let extra = preparation.vertical.geometry.additionalLineSpacingPoints {
             text.lineSpacing(CGFloat(extra))
         } else {
