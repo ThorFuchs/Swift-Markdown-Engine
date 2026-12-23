@@ -239,4 +239,32 @@ private enum SelectionTestError: Error { case noGlyph(Int) }
     #expect(!view.takes(CGPoint(x: 5, y: 5)))
     #expect(!view.takes(CGPoint(x: 480, y: 70)))
 }
+
+/// Drawn artwork is one glyph and is copied as its text, also after a break.
+@Test @MainActor func artworkIsSelectedAsItsText() async throws {
+    let document = try MarkdownPreparer().prepare("Line one\\\nbefore ![art](/a.png) after")
+    let container = try #require(document.textContainers().first)
+    guard case .paragraph(let runs) = try #require(document.blocks.first).content else {
+        Issue.record("Expected a paragraph"); return
+    }
+    let projection = InlineTextProjection(runs, configuration: document.configuration)
+    let image = try #require(projection.runs.first { $0.role == .imageFallback }).id
+    let metrics = try #require(InlineAttachmentMetrics(width: 30, ascent: 14, descent: 4))
+    let art = Image(size: CGSize(width: 30, height: 18)) { _ in }
+    let attachment = try #require(NativeInlineAttachment(metrics: metrics, artwork: art, accessibilityLabel: "art"))
+    let text = try NativeInlineTextRenderer.prepare(projection, attachments: [image: attachment])
+    let shown = try await Shown(MarkdownInlineView(content: text, containerID: container.id).markdownSharedTextSelection())
+    let view = try #require(shown.selection)
+    let selectable = try #require(view.model.texts.first)
+    #expect(selectable.text == container.text)
+    let artwork = try #require(container.artworkRanges.first)
+    let cluster = try #require(selectable.lines.flatMap(\.clusters).first { $0.range == artwork })
+    #expect(abs(cluster.maxX - cluster.minX - 30) < 1)
+    var start = try middle(selectable, 11), end = try middle(selectable, artwork.upperBound + 2)
+    start.x -= 2
+    end.x -= 2
+    view.mouseDown(with: try shown.mouse(.leftMouseDown, start))
+    view.mouseDragged(with: try shown.mouse(.leftMouseDragged, end))
+    #expect(view.selectedString.map { container.text.contains($0) && $0.contains("art") && $0.hasSuffix(" a") } == true)
+}
 #endif

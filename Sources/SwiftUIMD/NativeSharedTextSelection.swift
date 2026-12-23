@@ -215,48 +215,22 @@ extension Text.Layout {
     }
 
     /// The glyphs of a tagged text by the characters they stand for. SwiftUI
-    /// only promises the distance between two character indices, so they
-    /// count from the layout's first character.
+    /// only promises the distance between two character indices.
     func selectionLines(_ attribute: SelectableTextAttribute, origin: CGPoint) -> [TextSelectionLine] {
-        struct Glyph { let start: CharacterIndex, rect: CGRect, isRightToLeft: Bool }
-        var lines: [(rect: CGRect, glyphs: [Glyph])] = []
-        for line in self {
-            var glyphs: [Glyph] = []
+        guard let first = flatMap({ $0.flatMap(\.characterIndices) }).min() else { return [] }
+        return attribute.map.lines(map { line in
+            let rect = line.typographicBounds.rect
+            var glyphs: [TextSelectionLayoutMap.NativeLine.Glyph] = []
             for run in line {
                 for slice in run {
                     guard let start = slice.characterIndices.min() else { continue }
-                    glyphs.append(.init(start: start, rect: slice.typographicBounds.rect,
-                                        isRightToLeft: run.layoutDirection == .rightToLeft))
+                    let bounds = slice.typographicBounds.rect
+                    glyphs.append(.init(start: first.distance(to: start), minX: Double(origin.x + bounds.minX),
+                        maxX: Double(origin.x + bounds.maxX), isRightToLeft: run.layoutDirection == .rightToLeft))
                 }
             }
-            lines.append((line.typographicBounds.rect, glyphs))
-        }
-        let starts = Set(lines.flatMap { $0.glyphs.map(\.start) }).sorted()
-        guard let first = starts.first else { return [] }
-        let length = attribute.map.layoutLength
-        let units = Array(attribute.text.utf16)
-        var ranges: [CharacterIndex: Range<Int>] = [:]
-        for (index, start) in starts.enumerated() {
-            let lower = first.distance(to: start)
-            let upper = index + 1 < starts.count ? first.distance(to: starts[index + 1]) : length
-            guard lower < upper, let mapped = attribute.map.range(lower..<upper) else { continue }
-            // A line break has no glyph of its own.
-            var end = Swift.min(mapped.upperBound, units.count)
-            while end > mapped.lowerBound, [0x0A, 0x0D, 0x2028, 0x2029].contains(units[end - 1]) { end -= 1 }
-            if mapped.lowerBound < end { ranges[start] = mapped.lowerBound..<end }
-        }
-        return lines.map { line in
-            var clusters: [Range<Int>: TextSelectionCluster] = [:]
-            for glyph in line.glyphs {
-                guard let range = ranges[glyph.start] else { continue }
-                let minX = Double(origin.x + glyph.rect.minX), maxX = Double(origin.x + glyph.rect.maxX)
-                let known = clusters[range]
-                clusters[range] = .init(range: range, minX: Swift.min(minX, known?.minX ?? minX),
-                    maxX: Swift.max(maxX, known?.maxX ?? maxX), isRightToLeft: glyph.isRightToLeft)
-            }
-            return TextSelectionLine(minY: Double(origin.y + line.rect.minY), maxY: Double(origin.y + line.rect.maxY),
-                                     clusters: Array(clusters.values))
-        }
+            return .init(minY: Double(origin.y + rect.minY), maxY: Double(origin.y + rect.maxY), glyphs: glyphs)
+        }, text: attribute.text)
     }
 }
 

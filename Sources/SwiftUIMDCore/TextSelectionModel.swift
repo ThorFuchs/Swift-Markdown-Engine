@@ -459,12 +459,113 @@ package struct TextSelectionLayoutMap: Sendable, Hashable {
         return result
     }
 
-    package var layoutLength: Int {
-        pieces.reduce(0) { sum, piece in
+    /// The layout's characters: `units` of the shown text with one object
+    /// replacement character for each artwork.
+    private func layoutUnits(_ units: [UInt16]) -> [UInt16] {
+        var result: [UInt16] = []
+        var offset = 0
+        for piece in pieces {
             switch piece {
-            case .text(let count): sum + count
-            case .artwork: sum + 1
+            case .text(let count):
+                result += units[min(offset, units.count)..<min(offset + count, units.count)]
+                offset += count
+            case .artwork(let count):
+                result.append(0xFFFC)
+                offset += count
             }
+        }
+        return result
+    }
+
+    /// The lines of a native layout by the characters they show.
+    ///
+    /// A layout counts its characters from every hard line break anew, and it
+    /// has a line without glyphs for an empty one. The count therefore starts
+    /// again after an empty line and wherever it does not go on.
+    package func lines(_ native: [NativeLine], text: String) -> [TextSelectionLine] {
+        let units = Array(text.utf16)
+        let layout = layoutUnits(units)
+        var paragraphs: [Range<Int>] = []
+        var start = 0
+        for index in layout.indices where Self.isBreak(layout[index]) {
+            // CR LF is one break.
+            if layout[index] == 0x0D, index + 1 < layout.count, layout[index + 1] == 0x0A { continue }
+            let hasReturn = layout[index] == 0x0A && index > start && layout[index - 1] == 0x0D
+            paragraphs.append(start..<(hasReturn ? index - 1 : index))
+            start = index + 1
+        }
+        paragraphs.append(start..<layout.count)
+
+        // Lines of one paragraph, then the end of each glyph is the next start.
+        var groups: [[Int]] = []
+        var last: Int?
+        for (index, line) in native.enumerated() {
+            let lowest = line.glyphs.map(\.start).min()
+            if let last, let lowest, lowest > last {
+                groups[groups.count - 1].append(index)
+            } else {
+                groups.append([index])
+            }
+            last = line.glyphs.map(\.start).max()
+        }
+        // An unknown structure selects nothing rather than the wrong text.
+        guard groups.count <= paragraphs.count else { return [] }
+
+        var result: [TextSelectionLine] = []
+        var bottom: Double?
+        for (group, paragraph) in zip(groups, paragraphs) {
+            let starts = Set(group.flatMap { native[$0].glyphs.map(\.start) }).sorted()
+            var ends: [Int: Int] = [:]
+            for (index, start) in starts.enumerated() {
+                ends[start] = index + 1 < starts.count ? starts[index + 1] : paragraph.count
+            }
+            for index in group {
+                let line = native[index]
+                var clusters: [Range<Int>: TextSelectionCluster] = [:]
+                for glyph in line.glyphs {
+                    guard let end = ends[glyph.start], glyph.start < end, end <= paragraph.count,
+                          let range = range((paragraph.lowerBound + glyph.start)..<(paragraph.lowerBound + end))
+                    else { continue }
+                    let known = clusters[range]
+                    clusters[range] = .init(range: range, minX: min(glyph.minX, known?.minX ?? glyph.minX),
+                        maxX: max(glyph.maxX, known?.maxX ?? glyph.maxX), isRightToLeft: glyph.isRightToLeft)
+                }
+                // Line spacing belongs to the lower line, so a highlight has no gaps.
+                result.append(.init(minY: min(line.minY, bottom ?? line.minY), maxY: line.maxY,
+                                    clusters: Array(clusters.values)))
+                bottom = line.maxY
+            }
+        }
+        return result
+    }
+
+    private static func isBreak(_ unit: UInt16) -> Bool { [0x0A, 0x0D, 0x85, 0x2029].contains(unit) }
+
+    /// One line of a native text layout.
+    package struct NativeLine: Sendable {
+        package struct Glyph: Sendable {
+            /// Counted from the layout's lowest character index.
+            package let start: Int
+            package let minX: Double
+            package let maxX: Double
+            package let isRightToLeft: Bool
+
+            package init(start: Int, minX: Double, maxX: Double, isRightToLeft: Bool = false) {
+                self.start = start
+                self.minX = minX
+                self.maxX = maxX
+                self.isRightToLeft = isRightToLeft
+            }
+        }
+
+        package let minY: Double
+        package let maxY: Double
+        package let glyphs: [Glyph]
+
+        package init(minY: Double, maxY: Double, glyphs: [Glyph]) {
+            self.minY = minY
+            self.maxY = maxY
+            self.glyphs = glyphs
         }
     }
 }

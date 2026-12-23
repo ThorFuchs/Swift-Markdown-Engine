@@ -166,12 +166,37 @@ private func range(_ a: PreparedNodeID, _ from: Int, _ b: PreparedNodeID, _ to: 
     @Test func artworkStandsForItsText() {
         // "ab $x^2$ cd" with a drawn formula: one placeholder for five units.
         let map = TextSelectionLayoutMap([.artwork(0), .text(3), .artwork(5), .text(3)])
-        #expect(map.layoutLength == 8)
         #expect(map.range(0..<1) == nil)
         #expect(map.range(1..<3) == 0..<2)
         #expect(map.range(4..<5) == 3..<8)
         #expect(map.range(5..<8) == 8..<11)
         #expect(map.range(3..<6) == 2..<9)
         #expect(TextSelectionLayoutMap(text: "a😀").range(1..<3) == 1..<3)
+    }
+
+    /// Values measured on macOS 27: the count starts again after each break.
+    @Test func nativeLinesCountFromEveryHardBreak() {
+        func line(_ y: Double, _ starts: [Int]) -> TextSelectionLayoutMap.NativeLine {
+            .init(minY: y, maxY: y + 17, glyphs: starts.enumerated().map {
+                .init(start: $1, minX: Double($0) * 10, maxX: Double($0) * 10 + 10)
+            })
+        }
+        func ranges(_ text: String, _ lines: [TextSelectionLayoutMap.NativeLine],
+                    _ map: TextSelectionLayoutMap? = nil) -> [[Range<Int>]] {
+            (map ?? .init(text: text)).lines(lines, text: text).map { $0.clusters.map(\.range) }
+        }
+        #expect(ranges("a\n\n  b😀c\nde\u{301}f", [line(0, [0]), line(17, []), line(44, [0, 1, 2, 3, 5]), line(66, [0, 1, 3])])
+            == [[0..<1], [], [3..<4, 4..<5, 5..<6, 6..<8, 8..<9], [10..<11, 11..<13, 13..<14]])
+        #expect(ranges("\nabc\n\nd", [line(0, []), line(17, [0, 1, 2]), line(34, []), line(51, [0])])
+            == [[], [1..<2, 2..<3, 3..<4], [], [6..<7]])
+        // A wrapped line goes on; its blank has no glyph and joins the one before.
+        #expect(ranges("ab cd\nef", [line(0, [0, 1]), line(17, [3, 4]), line(34, [0, 1])])
+            == [[0..<1, 1..<3], [3..<4, 4..<5], [6..<7, 7..<8]])
+        #expect(ranges("a\r\nb", [line(0, [0]), line(17, [0])]) == [[0..<1], [3..<4]])
+        // A formula's own line break is no line of the layout.
+        #expect(ranges("a$x\ny$b", [line(0, [0, 1, 2])], .init([.text(1), .artwork(5), .text(1)]))
+            == [[0..<1, 1..<6, 6..<7]])
+        #expect(ranges("ab", [line(0, [0, 1]), line(17, [0])]).isEmpty)
+        #expect(TextSelectionLayoutMap(text: "a\nb").lines([line(0, [0]), line(22, [0])], text: "a\nb").map(\.minY) == [0, 17])
     }
 }
