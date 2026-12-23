@@ -44,13 +44,15 @@ var products: [Product] = [
 var dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/ThorFuchs/Swift-GFM.git", from: "1.3.0"),
     .package(url: "https://github.com/ThorFuchs/Swift-Highlight.git", from: "1.1.0"),
-    .package(url: "https://github.com/ThorFuchs/Swift-DocStudio.git", .upToNextMinor(from: "0.8.0")),
+    // The deterministic stored archives of the EPUB, DOCX and ODT writers.
+    .package(url: "https://github.com/ThorFuchs/Swift-ZIP.git", .upToNextMinor(from: "0.1.0")),
+    // DocumentStyles. Swift-DocStudio declares the same module, so a graph holds only one of the two.
+    .package(url: "https://github.com/ThorFuchs/Swift-Styles.git", .upToNextMinor(from: "0.1.0")),
     // Trait `Math`: SwiftUIMDMath on Apple platforms, MarkdownEngineMath everywhere.
     .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", .upToNextMinor(from: "1.0.1")),
     // Trait `Diagrams`: SwiftUIMDDiagrams on Apple platforms, MarkdownEngineDiagrams everywhere.
     // Replaces Swift-Diagrams 0.3, whose products the Diagram Engine keeps, so `Diagrams` exists once.
-    // Pinned to the reviewed Diagram Engine candidate until it is released.
-    .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", revision: "e065483510a3d2a90db08dfe421dc5a8e91146fa"),
+    .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", .upToNextMinor(from: "0.7.0")),
     // Trait `PDF`: MarkdownEnginePDF typesets the Typst target with the embedded Typst compiler.
     .package(url: "https://github.com/ThorFuchs/Swift-Typst.git", .upToNextMinor(from: "1.7.0")),
 ]
@@ -59,7 +61,7 @@ let gfm = Target.Dependency.product(name: "SwiftGFM", package: "Swift-GFM")
 
 var targets: [Target] = [
     // MARK: Swift-MD
-    .target(name: "SwiftMD", dependencies: [gfm]),
+    .target(name: "SwiftMD", dependencies: [gfm, .product(name: "ZIPFormat", package: "Swift-ZIP")]),
     .target(name: "SwiftMDHTML", dependencies: ["SwiftMD", gfm]),
     .target(name: "SwiftMDTypst", dependencies: ["SwiftMD", gfm]),
     .target(name: "SwiftMDEPUB", dependencies: ["SwiftMD", "SwiftMDHTML"]),
@@ -89,11 +91,11 @@ var targets: [Target] = [
     ]),
     .target(name: "SwiftUIMDDocumentStyles", dependencies: [
         "SwiftUIMDCore",
-        .product(name: "DocumentStyles", package: "Swift-DocStudio"),
+        .product(name: "DocumentStyles", package: "Swift-Styles"),
     ]),
     .testTarget(name: "SwiftUIMDDocumentStylesTests", dependencies: [
         "SwiftUIMDDocumentStyles", "SwiftUIMDCore",
-        .product(name: "DocumentStyles", package: "Swift-DocStudio"),
+        .product(name: "DocumentStyles", package: "Swift-Styles"),
     ]),
 
     // MARK: Engine
@@ -161,7 +163,7 @@ targets += [
     // SwiftUI-MD PR 61: diagrams take on the document style (DiagramDocumentStyle).
     .target(name: "SwiftUIMDDiagrams", dependencies: [
         "SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDDocumentStyles",
-        .product(name: "DocumentStyles", package: "Swift-DocStudio"),
+        .product(name: "DocumentStyles", package: "Swift-Styles"),
         .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
         .product(name: "DiagramEngines", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
     ]),
@@ -174,7 +176,7 @@ targets += [
     .testTarget(name: "SwiftUIMDTests", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDEditor"]),
     .testTarget(name: "SwiftUIMDDiagramsTests", dependencies: [
         "SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDDiagrams", "SwiftUIMDDocumentStyles",
-        .product(name: "DocumentStyles", package: "Swift-DocStudio"),
+        .product(name: "DocumentStyles", package: "Swift-Styles"),
         .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
     ]),
 ]

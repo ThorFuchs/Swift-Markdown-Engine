@@ -150,7 +150,8 @@ import Testing
     #expect(throws: StoredZIPArchive.Failure.tooLarge) {
         try StoredZIPArchive.encode([(name: "a", data: Data(count: 100))], maximumBytes: 50)
     }
-    #expect(StoredZIPArchive.crc32(Data("123456789".utf8)) == 0xcbf4_3926)
+    // The bytes the engine's own writer gave before Swift-ZIP took over.
+    #expect(first.base64EncodedString() == "UEsDBBQAAAgAAAAAIQCDFtyMAQAAAAEAAAAIAAAAbWltZXR5cGV4UEsDBBQAAAgAAAAAIQAAAAAAAAAAAAAAAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbFBLAQIUABQAAAgAAAAAIQCDFtyMAQAAAAEAAAAIAAAAAAAAAAAAAAAAAAAAAABtaW1ldHlwZVBLAQIUABQAAAgAAAAAIQAAAAAAAAAAAAAAAAATAAAAAAAAAAAAAAAAACcAAABbQ29udGVudF9UeXBlc10ueG1sUEsFBgAAAAACAAIAdwAAAFgAAAAAAA==")
 }
 
 extension SemanticBlock {
