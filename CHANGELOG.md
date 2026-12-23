@@ -14,6 +14,8 @@
 - `DocumentStyles` comes from Swift-Styles 0.1 instead of Swift-DocStudio 0.8. Both packages declare the module,
   so an app must drop Swift-DocStudio when it updates this package. The module name and its API are the same.
 - Swift-Diagram-Engine is used from its releases, minor-compatible from 0.7.0, instead of a pinned revision.
+  On Linux the `Diagrams` trait, which is on by default, now needs `pkg-config`, `libharfbuzz-dev` and
+  `libfreetype-dev`. Without that trait nothing is added.
 - `StoredZIPArchive` comes from Swift-ZIP 0.1 (`ZIPFormat`). `SwiftMD` keeps the name as a type alias, and
   EPUB, DOCX and ODT files keep the same bytes.
 

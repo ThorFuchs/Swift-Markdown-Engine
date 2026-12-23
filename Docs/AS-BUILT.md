@@ -292,7 +292,8 @@ Swift-Diagrams 0.3 is replaced by the Swift-Diagram-Engine candidate, pinned to 
 until it is released: first `17cb819` (its PR 1), since 2026-12-20 `e065483`, which converts diagram font sizes
 between CSS pixels and typographic points (Diagram Engine PR 7) and requires Mermaid 0.4.2, ECharts 0.3.0,
 Vega-Lite 0.2.0, AntV 0.2.0, PlantUML 0.2.0 and DiagramKit 0.3.1. Since 2026-12-23 the package follows the released
-0.7 line, which uses Swift-Styles instead of Swift-DesignTokens. Its new temporal, colour and map engines are
+0.7 line, which uses Swift-Styles instead of Swift-DesignTokens and
+needs `pkg-config`, `libharfbuzz-dev` and `libfreetype-dev` on Linux. Its new temporal, colour and map engines are
 linked on macOS and iOS only. Its `Diagrams` and `DiagramEngines` products keep their names, so
 the package graph has one `Diagrams` module. `MarkdownEngineDiagrams` adds `DiagramRuntimeProvider`, a real
 `ArtifactProvider` over an injected `DiagramRuntime`. The CLI injects `DiagramRuntime.standard()`.
