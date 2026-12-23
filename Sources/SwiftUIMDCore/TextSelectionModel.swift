@@ -71,8 +71,8 @@ package struct TextSelectionLine: Hashable, Sendable {
 }
 
 /// One shown text with its glyph geometry in the selection's coordinates.
-package struct SelectableText: Sendable, Equatable {
-    package struct Link: Sendable, Equatable {
+package struct SelectableText: Sendable, Hashable {
+    package struct Link: Sendable, Hashable {
         package let range: Range<Int>
         package let token: URL
 
@@ -421,8 +421,8 @@ package struct TextSelectionModel: Sendable {
 /// Maps the characters of a native text layout to the shown text. They differ
 /// where a layout reserves room for artwork: one placeholder character stands
 /// for the formula's or image's whole text.
-package struct TextSelectionLayoutMap: Sendable, Equatable {
-    package enum Piece: Sendable, Equatable {
+package struct TextSelectionLayoutMap: Sendable, Hashable {
+    package enum Piece: Sendable, Hashable {
         /// UTF-16 length, the same in both.
         case text(Int)
         /// One layout character for this many UTF-16 units; 0 for pure room.
