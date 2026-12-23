@@ -23,14 +23,18 @@ struct SelectableTextAttribute: TextAttribute {
     let map: TextSelectionLayoutMap
     /// Inside a horizontal scroll view, which keeps its own events.
     let scrolls: Bool
-    /// The presentation's own link routing.
-    let openURL: OpenURLAction
 }
 
-/// The selected part of each text, read only by the highlights.
+/// Shared by the overlay and the texts below it.
 @MainActor @Observable
 final class NativeTextSelectionState {
+    /// The selected part of each text, read only by the highlights.
     fileprivate(set) var ranges: [PreparedNodeID: Range<Int>] = [:]
+    /// Each presentation routes its own links; an action cannot travel in a
+    /// text attribute. Never read while a view is made.
+    @ObservationIgnored fileprivate var linkActions: [PreparedNodeID: OpenURLAction] = [:]
+
+    fileprivate func setLinkAction(_ action: OpenURLAction, for id: PreparedNodeID) { linkActions[id] = action }
 }
 
 private struct NativeSharedSelectionKey: EnvironmentKey {
@@ -116,6 +120,7 @@ struct NativeDocumentText: View {
     var body: some View {
         if let shared, let containerID {
             let attribute = attribute(containerID)
+            let _ = attribute.links.isEmpty ? () : shared.setLinkAction(openURL, for: containerID)
             text.customAttribute(attribute)
                 .backgroundPreferenceValue(Text.LayoutKey.self) { layouts in
                     NativeTextSelectionHighlight(layouts: layouts, attribute: attribute, state: shared)
@@ -136,7 +141,7 @@ struct NativeDocumentText: View {
             offset = end
         }
         return .init(id: id, text: string, flow: flow, links: links, map: map ?? .init(text: string),
-                     scrolls: scrolls, openURL: openURL)
+                     scrolls: scrolls)
     }
 }
 
@@ -304,7 +309,7 @@ private struct NativeTextSelectionOverlay: NSViewRepresentable {
 
 /// Takes the events of the shared selection. It draws nothing, and it leaves
 /// every point beside the texts to the views below.
-final class NativeTextSelectionView: NSView, NSUserInterfaceValidations, NSServicesMenuRequestor {
+final class NativeTextSelectionView: NSView, NSUserInterfaceValidations, @MainActor NSServicesMenuRequestor {
     private enum Unit { case character, word, container }
 
     private let state: NativeTextSelectionState
@@ -480,7 +485,7 @@ final class NativeTextSelectionView: NSView, NSUserInterfaceValidations, NSServi
         guard let drag, !drag.moved, let link = drag.link else { return }
         let point = convert(event.locationInWindow, from: nil)
         guard model.link(x: point.x, y: point.y) == link, let hit = model.cluster(x: point.x, y: point.y) else { return }
-        texts.first { $0.attribute.id == hit.id }?.attribute.openURL(link)
+        state.linkActions[hit.id]?(link)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
