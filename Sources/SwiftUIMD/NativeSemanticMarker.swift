@@ -117,7 +117,15 @@ package struct NativeSemanticMarkerView: View {
                 Text(verbatim: text).font(font.font).foregroundStyle(color)
             case .bullet(let kind):
                 if let size = preparation.ordinaryGlyphSizePoints {
-                    bullet(kind, color: color, size: CGFloat(size))
+                    // The blank text gives the bullet the marker font's line,
+                    // so it sits beside the item's first line like a counter:
+                    // centred on half the x-height, about a quarter em.
+                    let side = CGFloat(size), centre = CGFloat(font.plan.pointSize) * 0.26
+                    Text(verbatim: " ").font(font.font).frame(width: side)
+                        .overlay(alignment: Alignment(horizontal: .center, vertical: .firstTextBaseline)) {
+                            bullet(kind, color: color, size: side)
+                                .alignmentGuide(.firstTextBaseline) { $0.height / 2 + centre }
+                        }
                         .accessibilityHidden(true)
                 }
             }

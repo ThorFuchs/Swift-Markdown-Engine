@@ -126,6 +126,13 @@ private struct MarkerPixels {
         return bytes[i + 3] >= 250
     }
 
+    /// The rows from the first to the last that are not all white.
+    var inkRows: Range<Int> {
+        let rows = (0..<height).filter { y in (0..<width).contains { !near(0xFFFFFF, x: $0, y: y) } }
+        guard let first = rows.first, let last = rows.last else { return 0..<0 }
+        return first..<last + 1
+    }
+
     func interiorCount(_ rgb: UInt32) -> Int {
         var count = 0
         for y in height / 4 ..< 3 * height / 4 {
@@ -165,13 +172,17 @@ private func retainMarkerPNG(_ image: CGImage, name: String) throws {
         #expect(marker.ordinaryGlyphSizePoints == 8)
         let image = try markerImage(marker)
         let pixels = try MarkerPixels(image)
-        try #require(pixels.width == 16 && pixels.height == 16)
-        let center = pixels.near(0x225577, x: 8, y: 8)
+        // The marker is as high as its line; the 8-point glyph sits inside it.
+        let rows = pixels.inkRows
+        try #require(pixels.width == 16 && pixels.height > 16 && abs(rows.count - 16) <= 1,
+            "\(pixels.width)x\(pixels.height), glyph rows \(rows)")
+        let top = rows.lowerBound
+        let center = pixels.near(0x225577, x: 8, y: top + 8)
         #expect(center == (kind != .circle))
         if kind == .square {
-            #expect(pixels.near(0x225577, x: 1, y: 1))
+            #expect(pixels.near(0x225577, x: 1, y: top + 1))
         } else {
-            #expect(!pixels.near(0x225577, x: 1, y: 1))
+            #expect(!pixels.near(0x225577, x: 1, y: top + 1))
         }
         try retainMarkerPNG(image, name: kind.rawValue)
     }

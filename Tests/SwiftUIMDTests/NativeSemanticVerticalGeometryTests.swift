@@ -174,6 +174,10 @@ private func verticalPrepare(_ block: BlockDisplayProjection,
     let bound = try verticalPrepare(block, context, selection, attachments: attachments)
     #expect(bound.geometry.diagnostics.contains(.attachmentLineMetricsDeferred))
     #expect(bound.geometry.additionalLineSpacingPoints == nil)
+    // The exact metrics stay deferred; the lines still get the reference leading.
+    #expect(first.geometry.appliedLineSpacingPoints > 0)
+    #expect(first.geometry.appliedLineSpacingPoints == 2 * first.geometry.halfLeadingPoints)
+    #expect(bound.geometry.appliedLineSpacingPoints == first.geometry.appliedLineSpacingPoints)
     #expect(bound.paint.text.attachmentCount == 2)
     #expect(bound.paint.text.accessibleText == "Large bold link art art")
     #expect(bound.paint.text.attributedString == prior.text.attributedString)
