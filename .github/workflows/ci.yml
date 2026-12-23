@@ -13,5 +13,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: swift test --filter probeLayouts 2>&1 | tail -400
+      - run: |
+          swift build --build-tests 2>&1 | grep -E "error:|warning: var|Compiling|Build" | tail -80
+          swift test --skip-build --filter "probeLayouts|everyShown|aDragSelects|clicksSelect|aClickOpens|theHighlight|onlyTheTexts|marks|textSelection|containerTexts" 2>&1 | grep -vE "^\\[" | tail -400
         shell: bash -eo pipefail {0}
