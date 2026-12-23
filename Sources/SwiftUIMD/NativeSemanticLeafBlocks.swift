@@ -231,6 +231,7 @@ struct NativeSemanticCodeBlockView: View {
     @Environment(\.nativeSemanticCodeHighlights) private var highlights
     @Environment(\.nativeSemanticBlockArtwork) private var artwork
     @Environment(\.nativeDiagramLayout) private var diagramLayout
+    @Environment(\.markdownCodeInfoLabel) private var showsInfo
     @Environment(\.nativeTextMarks) private var marks
 
     @ViewBuilder var body: some View {
@@ -261,7 +262,7 @@ struct NativeSemanticCodeBlockView: View {
     @ViewBuilder private var literal: some View {
         let ink = nativePaintColor(preparation.foreground.color)
         VStack(alignment: .leading, spacing: 8) {
-            if !preparation.info.isEmpty {
+            if showsInfo, !preparation.info.isEmpty {
                 Text(verbatim: preparation.info)
                     .font(preparation.font.font)
                     .foregroundStyle(ink.opacity(0.7))
