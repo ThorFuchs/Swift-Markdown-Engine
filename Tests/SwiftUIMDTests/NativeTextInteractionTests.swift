@@ -193,6 +193,21 @@ private struct Pixels {
     }
 }
 
+/// Hidden, a fence with a language looks exactly like one without.
+@Test @MainActor func theCodeInfoLabelCanBeHidden() throws {
+    _ = NSApplication.shared
+    func pixels(_ source: String, label: Bool) throws -> Pixels {
+        let presentation = try present(try MarkdownPreparer().prepare(source), session: NativeSemanticDocumentSession())
+        return try Pixels(NativeSemanticPresentationView(presentation: presentation, layout: .eager)
+            .markdownCodeInfoLabel(label))
+    }
+    let bare = try pixels("```\nlet a = 1\n```", label: true)
+    let hidden = try pixels("```swift\nlet a = 1\n```", label: false)
+    let shown = try pixels("```swift\nlet a = 1\n```", label: true)
+    #expect(hidden.height == bare.height && hidden.bytes == bare.bytes)
+    #expect(shown.height > bare.height)
+}
+
 @Test @MainActor func textSelectionIsOptInAndKeepsTheSize() throws {
     _ = NSApplication.shared
     #expect(EnvironmentValues().markdownTextSelection == false)

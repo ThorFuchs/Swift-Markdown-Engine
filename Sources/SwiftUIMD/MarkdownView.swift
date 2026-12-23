@@ -183,6 +183,10 @@ private struct MarkdownCodeThemesKey: EnvironmentKey {
     static let defaultValue: MarkdownCodeThemes? = nil
 }
 
+private struct MarkdownCodeInfoLabelKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
 /// A host's diagnostic callback for refused presentations.
 struct MarkdownRefusalHandler: Sendable {
     let action: @MainActor @Sendable (PreparedNodeID?, String) -> Void
@@ -201,6 +205,11 @@ extension EnvironmentValues {
     var markdownCodeThemes: MarkdownCodeThemes? {
         get { self[MarkdownCodeThemesKey.self] }
         set { self[MarkdownCodeThemesKey.self] = newValue }
+    }
+
+    var markdownCodeInfoLabel: Bool {
+        get { self[MarkdownCodeInfoLabelKey.self] }
+        set { self[MarkdownCodeInfoLabelKey.self] = newValue }
     }
 
     var markdownRefusalHandler: MarkdownRefusalHandler? {
@@ -228,6 +237,13 @@ extension View {
     /// style still owns the code font, default ink and surface.
     public func markdownCodeThemes(light: NativeCodeTheme, dark: NativeCodeTheme) -> some View {
         environment(\.markdownCodeThemes, MarkdownCodeThemes(light: light, dark: dark))
+    }
+
+    /// Shows or hides the info string above fenced code, for example `swift`.
+    /// Shown by default. A host that names the language in its own chrome
+    /// hides it; the code is still highlighted in that language.
+    public func markdownCodeInfoLabel(_ visible: Bool) -> some View {
+        environment(\.markdownCodeInfoLabel, visible)
     }
 
     /// 0.2.0 (P0-6): called when a Markdown view below refuses its input,

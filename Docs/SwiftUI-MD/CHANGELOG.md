@@ -19,6 +19,11 @@ before 1.0.0 a minor version may contain source-breaking changes, which are list
   shown texts in reading order, `MarkdownTextMark` and `MarkdownTextMarks`
   address ranges in them.
 
+### Code
+
+- `View.markdownCodeInfoLabel(_:)` hides the info string above fenced code for
+  hosts that show the language themselves. Highlighting is unchanged.
+
 ### Block editor (ADR ED-02)
 
 - Read-along: `MarkdownBlockEditorModel.highlightedSourceRange` (UTF-8 bytes) marks the first overlapping block (`highlightedBlock`) and scrolls to it, never the block being edited, without changing focus, selection or source. Fill via `.markdownBlockReadAlongTint(_:)`.

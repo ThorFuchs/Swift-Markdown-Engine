@@ -91,6 +91,7 @@ RichArtifactError.invalidArtwork | case invalidArtwork
 RichArtifactError.invalidInlineMetrics | case invalidInlineMetrics
 RichArtifactError.invalidRequest | case invalidRequest
 View.markdownArtworkProvider(_:) | @MainActor func markdownArtworkProvider(_ provider: (any NativeRichArtifactProvider)?) -> some View
+View.markdownCodeInfoLabel(_:) | @MainActor func markdownCodeInfoLabel(_ visible: Bool) -> some View
 View.markdownCodeThemes(light:dark:) | @MainActor func markdownCodeThemes(light: NativeCodeTheme, dark: NativeCodeTheme) -> some View
 View.markdownEngineCatalog(_:) | @MainActor func markdownEngineCatalog(_ catalog: MarkdownEngineCatalog) -> some View
 View.markdownSpecialContentAdmission(_:) | @MainActor func markdownSpecialContentAdmission(_ admission: SpecialContentAdmission) -> some View
