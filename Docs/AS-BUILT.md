@@ -42,7 +42,7 @@ flowchart BT
     HL["SwiftUIMDHighlight"] --> CORE
     HL -.->|trait Highlighting| SH["SwiftHighlight"]
     DS["SwiftUIMDDocumentStyles"] --> CORE
-    CORE --> DOC["DocumentStyles (Swift-Styles 0.1)<br/>roles · properties · themes"]
+    CORE --> DOC["DocumentStyles (Swift-Styles 0.2)<br/>roles · properties · themes"]
     DS --> DOC
     subgraph macOS["Apple only"]
         UI["SwiftUIMD"] --> CORE
@@ -254,7 +254,10 @@ source); macOS CI runs it strict, so every diagram must render in every target.
   Swift-GFM, Swift-ZIP, Swift-Styles and its Swift-Color.
 - Pages: `CompilationRequest.stylesheets` adds trusted CSS to HTML and EPUB; the CLI adds
   `SwiftMathMLProvider.pageStylesheet`, without which array rules and row gaps of Swift Math's MathML are not
-  drawn.
+  drawn. `CompilationRequest.theme` styles both from a DocumentStyles `ResolvedTheme`: its rules follow the
+  writer's default CSS, and `stylesheets` follow the theme. An HTML page has the colors of the request's
+  appearance; a book has light and dark, and the reading system picks. Fonts are named, not embedded. The Typst,
+  PDF, office and LaTeX targets don't read the theme yet, and the CLI has no option for it.
 - Images: `LocalMedia.catalog(for:in:)` admits relative images inside the document's directory for hosts that
   publish a file; nothing is fetched and paths that leave the directory are skipped.
 - Print: the CLI resolves Typst and PDF with PDF diagram artwork, because Typst cannot draw SVG labels written

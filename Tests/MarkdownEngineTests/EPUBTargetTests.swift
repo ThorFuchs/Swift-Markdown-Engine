@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import DocumentStyles
 import Foundation
 import MarkdownCompiler
 import MarkdownEngineMath
@@ -71,6 +72,37 @@ import Testing
             try Publisher.publish(
                 strict, targets: [.epub],
                 to: FileManager.default.temporaryDirectory.appendingPathComponent("epub-\(UUID().uuidString)"))
+        }
+    }
+
+    /// The styles of a page or book written with a theme.
+    func css(_ target: OutputTarget, theme: ResolvedTheme?, appearance: RenderAppearance = .light) async throws -> String {
+        let build = try await Compiler.build(
+            CompilationRequest(
+                source: try SourceText(bytes: Array("# Title\n\nText\n".utf8)),
+                parameters: RenderParameters(appearance: appearance), stylesheets: ["/* host */"], theme: theme))
+        let file = Data(try #require(try build.write(target).files.first).data)
+        guard target == .epub else { return String(decoding: file, as: UTF8.self) }
+        let entry = try #require(TestSupport.entries(file).first { $0.name == "EPUB/style.css" })
+        return String(decoding: entry.data, as: UTF8.self)
+    }
+
+    @Test func aBookCarriesTheTheme() async throws {
+        let theme = try ResolvedTheme(BuiltinThemes.all[0])
+        let css = try await css(.epub, theme: theme)
+        // The theme overrides the writer's defaults, and the host overrides the theme.
+        let rules = CSSThemeProjector.epubStylesheet(for: theme)
+        let start = try #require(css.range(of: rules))
+        #expect(css[..<start.lowerBound].contains("body { line-height: 1.5; }"))
+        #expect(css[start.upperBound...].contains("/* host */"))
+        #expect(try await !self.css(.epub, theme: nil).contains("Theme"))
+    }
+
+    @Test func aPageCarriesTheThemeInItsAppearance() async throws {
+        let theme = try ResolvedTheme(BuiltinThemes.all[0])
+        for (appearance, mode) in [(RenderAppearance.light, ThemeMode.light), (.dark, .dark)] {
+            let page = try await css(.html, theme: theme, appearance: appearance)
+            #expect(page.contains(CSSThemeProjector.stylesheet(for: theme, mode: mode)))
         }
     }
 }
