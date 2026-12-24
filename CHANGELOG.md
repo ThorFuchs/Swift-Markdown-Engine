@@ -4,13 +4,13 @@
 
 ### Added
 
-- `CompilationRequest.theme` styles HTML pages and EPUB books with a DocumentStyles `ResolvedTheme`. An HTML page
-  uses the appearance of the request; a book has light and dark, and the reading system picks one. Without a
-  theme the output stays the same. Fonts are named in the CSS but not embedded. The other targets don't read it.
 - `DOCXOptions.pages` and `ODTOptions.pages` take the pages of a document: paper, margins, columns, headers,
   footers, backgrounds, a cover and chapters that start on a new page. The parts come from the caller, for example
   from `DOCXPageProjector` and `ODTPageProjector` in Swift-Styles 0.3.0. Without `pages` the files
   stay as they were.
+- `CompilationRequest.theme` styles HTML pages and EPUB books with a DocumentStyles `ResolvedTheme`. An HTML page
+  uses the appearance of the request; a book has light and dark, and the reading system picks one. Without a
+  theme the output stays the same. Fonts are named in the CSS but not embedded. The other targets don't read it.
 
 ### Changed
 
