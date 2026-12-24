@@ -1,13 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 ### Added
-
-- `ODTWriter` embeds MathML artifacts as ODF formula objects (`Object<n>/content.xml`, media type
-  `application/vnd.oasis.opendocument.formula`), which office suites lay out and keep editable. A formula
-  with only a picture is still written as a picture. The TeX stays as the MathML annotation and the frame
-  description.
 
 - Alerts and task boxes in Typst follow a DocumentStyles theme, also in dark mode. `TypstDocument.prelude` reads
   the values from the Typst state `document-styles`, which newer Swift-Styles releases fill. Without them the
@@ -15,8 +10,6 @@
 
 ### Changed
 
-- `DocumentStyles` comes from Swift-Styles 0.1 instead of Swift-DocStudio 0.8. Both packages declare the module,
-  so an app must drop Swift-DocStudio when it updates this package. The module name and its API are the same.
 - `SwiftUIMDCore` uses the roles, properties and value names of DocumentStyles instead of its own copy.
   `SemanticStyleContract.DocumentStyleRole`, `DocumentStyleProperty`, `StyleFontWeight`, `StyleFontSlant`,
   `StyleAlignment`, `StyleMarkerPosition` and `StyleMarkerKind` are now type aliases of those types. Resolved
@@ -33,7 +26,28 @@
 - Swift-Diagram-Engine, Swift-Styles, Swift-ZIP, Swift-Math-Engine (from 1.2.0) and Swift-Typst are accepted up to
   their next major version. Version 0.1.0 stopped at the next minor one, so an app could not use their newest
   releases with this package.
-- Swift-Diagram-Engine is used from its releases, from 0.7.0, instead of a pinned revision.
+
+### Fixed
+
+- An EPUB with light and dark diagrams shows the one for the reader's color scheme instead of both. A quote
+  uses the full width of the page, as in the other formats.
+
+## 0.1.0
+
+The first release of Swift-Markdown-Engine. Its changes are relative to Swift-MD 3.1.0.
+
+### Added
+
+- `ODTWriter` embeds MathML artifacts as ODF formula objects (`Object<n>/content.xml`, media type
+  `application/vnd.oasis.opendocument.formula`), which office suites lay out and keep editable. A formula
+  with only a picture is still written as a picture. The TeX stays as the MathML annotation and the frame
+  description.
+
+### Changed
+
+- `DocumentStyles` comes from Swift-Styles 0.1 instead of Swift-DocStudio 0.8. Both packages declare the module,
+  so an app must drop Swift-DocStudio when it updates this package. The module name and its API are the same.
+- Swift-Diagram-Engine is used from its releases, minor-compatible from 0.7.0, instead of a pinned revision.
   On Linux the `Diagrams` trait, which is on by default, now needs `pkg-config`, `libharfbuzz-dev` and
   `libfreetype-dev`. Without that trait nothing is added.
 - `StoredZIPArchive` comes from Swift-ZIP 0.1 (`ZIPFormat`). `SwiftMD` keeps the name as a type alias, and
@@ -41,13 +55,12 @@
 
 ### Fixed
 
-- An EPUB with light and dark diagrams shows the one for the reader's color scheme instead of both. A quote
-  uses the full width of the page, as in the other formats.
-
 - `SwiftUIMD`: a list bullet sits beside the first line of its item. It was drawn at the top of the line.
 - `SwiftUIMD`: text with bold, italic, code, links or formulas gets the theme's line spacing. It was laid out
   with the font's own spacing, tighter than plain text beside it.
 - `SwiftUIMD`: a list nested in a tight list item follows the item's text without a paragraph gap, as in HTML.
+
+The versions below are those of Swift-MD, before it moved into this package.
 
 ## 3.1.0
 
