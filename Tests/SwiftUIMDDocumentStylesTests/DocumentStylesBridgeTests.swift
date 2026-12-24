@@ -27,11 +27,11 @@ private typealias Contract = SemanticStyleContract
         #expect(target.accent.hex == source.accent.hex)
         #expect(target.layout.leading.ratio == source.leading)
         for role in Contract.ThemeRoleProfile.markdownV2.roles where role.isEditableInCurrentProfile {
-            let from = try #require(DocumentStyleRole(rawValue: role.rawValue).map(source.style(for:)))
+            let from = source.style(for: role)
             let to = try #require(target.style(for: role))
-            if role.properties.contains(.foreground) { #expect(to.foreground?.hex == from.foreground?.hex) }
-            if role.properties.contains(.size) { #expect(to.size?.value == from.size?.value) }
-            if role.properties.contains(.before) { #expect(to.layout.before?.value == from.layout.before?.value) }
+            if role.nativeProperties.contains(.foreground) { #expect(to.foreground?.hex == from.foreground?.hex) }
+            if role.nativeProperties.contains(.size) { #expect(to.size?.value == from.size?.value) }
+            if role.nativeProperties.contains(.before) { #expect(to.layout.before?.value == from.layout.before?.value) }
         }
     }
     let inline = try #require(snapshot.style(for: .inlineCode, mode: .light))

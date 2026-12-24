@@ -81,8 +81,15 @@ var targets: [Target] = [
         name: "SwiftMDExportTests", dependencies: ["SwiftMDExport", "SwiftMDHTML", "SwiftMD", "SwiftMDTestSupport"]),
 
     // MARK: SwiftUI-MD, portable
-    .target(name: "SwiftUIMDCore", dependencies: [gfm]),
-    .testTarget(name: "SwiftUIMDCoreTests", dependencies: ["SwiftUIMDCore", gfm]),
+    .target(name: "SwiftUIMDCore", dependencies: [
+        gfm,
+        // The shared role and property vocabulary; Foundation only.
+        .product(name: "DocumentStyles", package: "Swift-Styles"),
+    ]),
+    .testTarget(name: "SwiftUIMDCoreTests", dependencies: [
+        "SwiftUIMDCore", gfm,
+        .product(name: "DocumentStyles", package: "Swift-Styles"),
+    ]),
     .target(name: "SwiftUIMDEditorCore", dependencies: ["SwiftUIMDCore"]),
     .testTarget(name: "SwiftUIMDEditorCoreTests", dependencies: ["SwiftUIMDEditorCore", "SwiftUIMDCore"]),
     .target(name: "SwiftUIMDHighlight", dependencies: [

@@ -27,9 +27,9 @@ public enum DocumentStylesBridge {
     /// The resolved wire value of a theme, before admission.
     public static func documentTheme(_ theme: ResolvedTheme) throws -> SemanticStyleContract.ResolvedDocumentTheme {
         var diagnostics: [Contract.ThemeProjectionDiagnostic] = theme.diagnostics.compactMap { note in
-            guard let role = Contract.DocumentStyleRole(rawValue: note.role.rawValue),
+            guard DocumentStyleRole.nativeCatalog.contains(note.role),
                   let issue = Contract.ThemeProjectionIssue(rawValue: note.issue.rawValue) else { return nil }
-            return .init(issue, role: role, mode: note.mode == .light ? .light : .dark, detail: note.detail)
+            return .init(issue, role: note.role, mode: note.mode == .light ? .light : .dark, detail: note.detail)
         }
         let profile = Contract.ThemeRoleProfile.markdownV2
         let light = try mode(theme.light, profile: profile, diagnostics: &diagnostics)
@@ -51,14 +51,13 @@ public enum DocumentStylesBridge {
             paragraphSpacing: try length(mode.paragraphSpacing, "paragraph spacing"))
         var styles: [Contract.ResolvedSemanticStyle] = []
         for role in profile.roles {
-            guard role.isEditableInCurrentProfile,
-                  let source = DocumentStyleRole(rawValue: role.rawValue) else {
+            guard role.isEditableInCurrentProfile else {
                 // Reserved slots stay empty: the native renderer has no
                 // projection for them yet (images, for instance).
                 styles.append(.init(role: role))
                 continue
             }
-            styles.append(try style(mode.style(for: source), role: role, mode: target))
+            styles.append(try style(mode.style(for: role), role: role, mode: target))
         }
         return .init(
             mode: target, paper: color(mode.paper), ink: color(mode.ink), accent: color(mode.accent),
@@ -66,12 +65,12 @@ public enum DocumentStylesBridge {
             styles: styles)
     }
 
-    private static func style(_ style: ResolvedRoleStyle, role: Contract.DocumentStyleRole,
+    private static func style(_ style: ResolvedRoleStyle, role: DocumentStyleRole,
                               mode: Contract.ResolvedThemeColorMode) throws
         -> Contract.ResolvedSemanticStyle {
-        let allowed = role.properties
-        func keep(_ property: Contract.DocumentStyleProperty) -> Bool { allowed.contains(property) }
-        func spacing(_ value: ThemeLength?, _ property: Contract.DocumentStyleProperty) throws
+        let allowed = role.nativeProperties
+        func keep(_ property: DocumentStyleProperty) -> Bool { allowed.contains(property) }
+        func spacing(_ value: ThemeLength?, _ property: DocumentStyleProperty) throws
             -> Contract.ResolvedLength? {
             guard keep(property), let value else { return nil }
             return try length(value, "\(role.rawValue) \(property.rawValue)")
@@ -92,8 +91,8 @@ public enum DocumentStylesBridge {
         if keep(.size), let value = style.size { size = try length(value, "\(role.rawValue) size") }
 
         let text = Contract.SemanticTextOverrides(
-            weight: keep(.weight) ? style.text.weight.flatMap { .init(rawValue: $0.rawValue) } : nil,
-            slant: keep(.slant) ? style.text.slant.flatMap { .init(rawValue: $0.rawValue) } : nil,
+            weight: keep(.weight) ? style.text.weight : nil,
+            slant: keep(.slant) ? style.text.slant : nil,
             // The native vocabulary has no line-through decoration: the
             // strikethrough role draws its line by itself.
             decoration: keep(.decoration) ? style.text.decoration.flatMap { .init(rawValue: $0.rawValue) } : nil)
@@ -108,13 +107,13 @@ public enum DocumentStylesBridge {
         }
         let layout = Contract.ResolvedRoleLayout(
             leading: leading,
-            alignment: keep(.alignment) ? source.alignment.flatMap { .init(rawValue: $0.rawValue) } : nil,
+            alignment: keep(.alignment) ? source.alignment : nil,
             firstLineIndent: try spacing(source.firstLineIndent, .firstLineIndent),
             before: try spacing(source.before, .before),
             after: try spacing(source.after, .after),
             indent: try spacing(source.indent, .indent),
             itemSpacing: try spacing(source.itemSpacing, .itemSpacing),
-            markerPosition: keep(.markerPosition) ? source.markerPosition.flatMap { .init(rawValue: $0.rawValue) } : nil,
+            markerPosition: keep(.markerPosition) ? source.markerPosition : nil,
             measure: role == .table ? try spacing(source.measure, .measure) : nil)
 
         var surface: Contract.ResolvedThemeSurface?
@@ -128,7 +127,7 @@ public enum DocumentStylesBridge {
         return .init(
             role: role, font: font, foreground: keep(.foreground) ? style.foreground.map(color) : nil, size: size,
             surface: surface, text: text, layout: layout,
-            marker: keep(.markerKind) ? style.marker.flatMap { .init(rawValue: $0.rawValue) } : nil,
+            marker: keep(.markerKind) ? style.marker : nil,
             fontFamily: fontFamily)
     }
 

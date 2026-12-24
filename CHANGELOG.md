@@ -13,6 +13,19 @@
 
 - `DocumentStyles` comes from Swift-Styles 0.1 instead of Swift-DocStudio 0.8. Both packages declare the module,
   so an app must drop Swift-DocStudio when it updates this package. The module name and its API are the same.
+- `SwiftUIMDCore` uses the roles, properties and value names of DocumentStyles instead of its own copy.
+  `SemanticStyleContract.DocumentStyleRole`, `DocumentStyleProperty`, `StyleFontWeight`, `StyleFontSlant`,
+  `StyleAlignment`, `StyleMarkerPosition` and `StyleMarkerKind` are now type aliases of those types. Resolved
+  styles, their JSON and what the snapshot admits stay the same. In code that reads the list directly:
+  - `DocumentStyleRole.properties` is what a theme may set. What the native snapshot admits is the new
+    `nativeProperties`; `propertiesWithoutNativeProjection` and `propertiesAdmittedNativelyOnly` name the
+    differences.
+  - `DocumentStyleRole.allCases` also has the figure caption and the five alerts, which the native renderer
+    doesn't style yet. `nativeCatalog` has the previous 38 roles. An exhaustive `switch` needs the new cases.
+  - `title` and `permitsSurface` are those of DocumentStyles: "Table" instead of "Table Container", for
+    example, and no surface for footnotes.
+  - A product that links `SwiftUIMDCore` or `MarkdownSession` now links `DocumentStyles` too, which needs
+    Foundation only.
 - Swift-Diagram-Engine is used from its releases, minor-compatible from 0.7.0, instead of a pinned revision.
   On Linux the `Diagrams` trait, which is on by default, now needs `pkg-config`, `libharfbuzz-dev` and
   `libfreetype-dev`. Without that trait nothing is added.

@@ -351,82 +351,8 @@ SemanticStyleAdmissionError.invalidValue(_:_:) | case invalidValue(SemanticStyle
 SemanticStyleAdmissionError.malformedTransfer | case malformedTransfer
 SemanticStyleAdmissionError.unknownOrNoncanonicalFields | case unknownOrNoncanonicalFields
 SemanticStyleContract | enum SemanticStyleContract
-SemanticStyleContract.DocumentStyleProperty | enum DocumentStyleProperty
-SemanticStyleContract.DocumentStyleProperty.after | case after
-SemanticStyleContract.DocumentStyleProperty.alignment | case alignment
-SemanticStyleContract.DocumentStyleProperty.before | case before
-SemanticStyleContract.DocumentStyleProperty.decoration | case decoration
-SemanticStyleContract.DocumentStyleProperty.firstLineIndent | case firstLineIndent
-SemanticStyleContract.DocumentStyleProperty.font | case font
-SemanticStyleContract.DocumentStyleProperty.foreground | case foreground
-SemanticStyleContract.DocumentStyleProperty.indent | case indent
-SemanticStyleContract.DocumentStyleProperty.init(rawValue:) | init?(rawValue: String)
-SemanticStyleContract.DocumentStyleProperty.itemSpacing | case itemSpacing
-SemanticStyleContract.DocumentStyleProperty.leading | case leading
-SemanticStyleContract.DocumentStyleProperty.markerKind | case markerKind
-SemanticStyleContract.DocumentStyleProperty.markerPosition | case markerPosition
-SemanticStyleContract.DocumentStyleProperty.measure | case measure
-SemanticStyleContract.DocumentStyleProperty.size | case size
-SemanticStyleContract.DocumentStyleProperty.slant | case slant
-SemanticStyleContract.DocumentStyleProperty.surface | case surface
-SemanticStyleContract.DocumentStyleProperty.weight | case weight
-SemanticStyleContract.DocumentStyleRole | enum DocumentStyleRole
-SemanticStyleContract.DocumentStyleRole.body | case body
-SemanticStyleContract.DocumentStyleRole.checkedMarker | case checkedMarker
-SemanticStyleContract.DocumentStyleRole.code | case code
-SemanticStyleContract.DocumentStyleRole.coverageTier | var coverageTier: SemanticCoverageTier { get }
-SemanticStyleContract.DocumentStyleRole.diagram | case diagram
-SemanticStyleContract.DocumentStyleRole.displayMath | case displayMath
-SemanticStyleContract.DocumentStyleRole.emphasis | case emphasis
-SemanticStyleContract.DocumentStyleRole.f3b1Activated | static let f3b1Activated: [`Self`]
-SemanticStyleContract.DocumentStyleRole.f3b2WebKitActivated | static let f3b2WebKitActivated: [`Self`]
-SemanticStyleContract.DocumentStyleRole.footnote | case footnote
-SemanticStyleContract.DocumentStyleRole.footnoteReference | case footnoteReference
-SemanticStyleContract.DocumentStyleRole.h1 | case h1
-SemanticStyleContract.DocumentStyleRole.h2 | case h2
-SemanticStyleContract.DocumentStyleRole.h3 | case h3
-SemanticStyleContract.DocumentStyleRole.h4 | case h4
-SemanticStyleContract.DocumentStyleRole.h5 | case h5
-SemanticStyleContract.DocumentStyleRole.h6 | case h6
-SemanticStyleContract.DocumentStyleRole.id | var id: String { get }
-SemanticStyleContract.DocumentStyleRole.image | case image
-SemanticStyleContract.DocumentStyleRole.init(rawValue:) | init?(rawValue: String)
-SemanticStyleContract.DocumentStyleRole.inlineCode | case inlineCode
-SemanticStyleContract.DocumentStyleRole.inlineMath | case inlineMath
-SemanticStyleContract.DocumentStyleRole.introducedInStudioV3 | var introducedInStudioV3: Bool { get }
-SemanticStyleContract.DocumentStyleRole.isEditableInCurrentProfile | var isEditableInCurrentProfile: Bool { get }
-SemanticStyleContract.DocumentStyleRole.isHeading | var isHeading: Bool { get }
-SemanticStyleContract.DocumentStyleRole.isList | var isList: Bool { get }
-SemanticStyleContract.DocumentStyleRole.isMarker | var isMarker: Bool { get }
-SemanticStyleContract.DocumentStyleRole.link | case link
-SemanticStyleContract.DocumentStyleRole.listItem | case listItem
-SemanticStyleContract.DocumentStyleRole.optionalAdditions | static let optionalAdditions: [`Self`]
-SemanticStyleContract.DocumentStyleRole.orderedList | case orderedList
-SemanticStyleContract.DocumentStyleRole.orderedMarker | case orderedMarker
-SemanticStyleContract.DocumentStyleRole.paper | case paper
-SemanticStyleContract.DocumentStyleRole.paragraph | case paragraph
-SemanticStyleContract.DocumentStyleRole.permitsSurface | var permitsSurface: Bool { get }
-SemanticStyleContract.DocumentStyleRole.properties | var properties: Set<DocumentStyleProperty> { get }
-SemanticStyleContract.DocumentStyleRole.quote | case quote
-SemanticStyleContract.DocumentStyleRole.rendererDiagnostic | case rendererDiagnostic
-SemanticStyleContract.DocumentStyleRole.richContentAdditions | static let richContentAdditions: [`Self`]
-SemanticStyleContract.DocumentStyleRole.strikethrough | case strikethrough
-SemanticStyleContract.DocumentStyleRole.strong | case strong
-SemanticStyleContract.DocumentStyleRole.table | case table
-SemanticStyleContract.DocumentStyleRole.tableBodyCell | case tableBodyCell
-SemanticStyleContract.DocumentStyleRole.tableBodyRow | case tableBodyRow
-SemanticStyleContract.DocumentStyleRole.tableHeader | case tableHeader
-SemanticStyleContract.DocumentStyleRole.tableHeaderRow | case tableHeaderRow
-SemanticStyleContract.DocumentStyleRole.tableRoles | static let tableRoles: [`Self`]
-SemanticStyleContract.DocumentStyleRole.taskListItem | case taskListItem
-SemanticStyleContract.DocumentStyleRole.thematicBreak | case thematicBreak
-SemanticStyleContract.DocumentStyleRole.title | var title: String { get }
-SemanticStyleContract.DocumentStyleRole.uncheckedMarker | case uncheckedMarker
-SemanticStyleContract.DocumentStyleRole.unorderedList | case unorderedList
-SemanticStyleContract.DocumentStyleRole.unorderedMarker | case unorderedMarker
-SemanticStyleContract.DocumentStyleRole.unsupportedContent | case unsupportedContent
-SemanticStyleContract.DocumentStyleRole.v1Roles | static let v1Roles: [`Self`]
-SemanticStyleContract.DocumentStyleRole.v2CoreAdditions | static let v2CoreAdditions: [`Self`]
+SemanticStyleContract.DocumentStyleProperty | typealias DocumentStyleProperty = DocumentStyles.DocumentStyleProperty
+SemanticStyleContract.DocumentStyleRole | typealias DocumentStyleRole = DocumentStyles.DocumentStyleRole
 SemanticStyleContract.ReaderThemeAdjustments | struct ReaderThemeAdjustments
 SemanticStyleContract.ReaderThemeAdjustments.Leading | enum Leading
 SemanticStyleContract.ReaderThemeAdjustments.Leading.init(rawValue:) | init?(rawValue: String)
@@ -553,39 +479,11 @@ SemanticStyleContract.SemanticTextOverrides.init(weight:slant:decoration:) | ini
 SemanticStyleContract.SemanticTextOverrides.properties | var properties: Set<DocumentStyleProperty> { get }
 SemanticStyleContract.SemanticTextOverrides.slant | var slant: StyleFontSlant?
 SemanticStyleContract.SemanticTextOverrides.weight | var weight: StyleFontWeight?
-SemanticStyleContract.StyleAlignment | enum StyleAlignment
-SemanticStyleContract.StyleAlignment.center | case center
-SemanticStyleContract.StyleAlignment.end | case end
-SemanticStyleContract.StyleAlignment.init(rawValue:) | init?(rawValue: String)
-SemanticStyleContract.StyleAlignment.justify | case justify
-SemanticStyleContract.StyleAlignment.start | case start
-SemanticStyleContract.StyleFontSlant | enum StyleFontSlant
-SemanticStyleContract.StyleFontSlant.init(rawValue:) | init?(rawValue: String)
-SemanticStyleContract.StyleFontSlant.italic | case italic
-SemanticStyleContract.StyleFontSlant.normal | case normal
-SemanticStyleContract.StyleFontWeight | enum StyleFontWeight
-SemanticStyleContract.StyleFontWeight.bold | case bold
-SemanticStyleContract.StyleFontWeight.bolder | case bolder
-SemanticStyleContract.StyleFontWeight.init(rawValue:) | init?(rawValue: String)
-SemanticStyleContract.StyleFontWeight.medium | case medium
-SemanticStyleContract.StyleFontWeight.normal | case normal
-SemanticStyleContract.StyleFontWeight.semibold | case semibold
-SemanticStyleContract.StyleMarkerKind | enum StyleMarkerKind
-SemanticStyleContract.StyleMarkerKind.circle | case circle
-SemanticStyleContract.StyleMarkerKind.decimal | case decimal
-SemanticStyleContract.StyleMarkerKind.decimalLeadingZero | case decimalLeadingZero
-SemanticStyleContract.StyleMarkerKind.disc | case disc
-SemanticStyleContract.StyleMarkerKind.init(rawValue:) | init?(rawValue: String)
-SemanticStyleContract.StyleMarkerKind.isAllowed(for:) | func isAllowed(for role: DocumentStyleRole) -> Bool
-SemanticStyleContract.StyleMarkerKind.lowerAlpha | case lowerAlpha
-SemanticStyleContract.StyleMarkerKind.lowerRoman | case lowerRoman
-SemanticStyleContract.StyleMarkerKind.square | case square
-SemanticStyleContract.StyleMarkerKind.upperAlpha | case upperAlpha
-SemanticStyleContract.StyleMarkerKind.upperRoman | case upperRoman
-SemanticStyleContract.StyleMarkerPosition | enum StyleMarkerPosition
-SemanticStyleContract.StyleMarkerPosition.init(rawValue:) | init?(rawValue: String)
-SemanticStyleContract.StyleMarkerPosition.inside | case inside
-SemanticStyleContract.StyleMarkerPosition.outside | case outside
+SemanticStyleContract.StyleAlignment | typealias StyleAlignment = DocumentStyles.StyleAlignment
+SemanticStyleContract.StyleFontSlant | typealias StyleFontSlant = DocumentStyles.StyleFontSlant
+SemanticStyleContract.StyleFontWeight | typealias StyleFontWeight = DocumentStyles.StyleFontWeight
+SemanticStyleContract.StyleMarkerKind | typealias StyleMarkerKind = DocumentStyles.StyleMarkerKind
+SemanticStyleContract.StyleMarkerPosition | typealias StyleMarkerPosition = DocumentStyles.StyleMarkerPosition
 SemanticStyleContract.StyleTextDecoration | enum StyleTextDecoration
 SemanticStyleContract.StyleTextDecoration.init(rawValue:) | init?(rawValue: String)
 SemanticStyleContract.StyleTextDecoration.none | case none

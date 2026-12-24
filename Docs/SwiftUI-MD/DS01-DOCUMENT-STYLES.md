@@ -20,6 +20,32 @@ Stylesheet und Block-Rendering”.
 - Root dependency on Swift-DocStudio (`DocumentStyles` only), minor-compatible
   from 0.8.0 (NR01). CI resolves it once 0.8.0 is tagged.
 
+## One role list (2026-12-24)
+
+`SemanticStyleContract` no longer has its own copy of the vocabulary. Its role,
+property and value names are type aliases of the DocumentStyles types, so a role
+exists in one place. `SemanticRoleSupport.swift` holds what only the native
+renderer knows: profile membership, activation and `nativeProperties`, the
+properties the snapshot admits. They are the DocumentStyles properties with two
+named lists of differences:
+
+| Role | A theme sets it, native text ignores it | Admitted natively only |
+|---|---|---|
+| Strikethrough | decoration (the renderer draws the line) | font, size, weight, slant |
+| Inline code | | slant |
+| Table | foreground (rule color) | measure |
+| Table header and body row | | foreground |
+| Table body cell | alignment | |
+| Inline and display math | font (artwork reads `RichContentStyle`) | |
+| Diagram | font, foreground, size, palette (as for math) | |
+| Footnote | | weight, slant, surface |
+| Footnote reference | | font, slant |
+| Renderer diagnostic, unsupported content | | weight, slant, leading, before, after |
+
+The figure caption and the five alerts have no native projection yet. Text
+decoration stays a type of its own without `line-through`. Tests fix the
+admission per role and fail when a listed difference no longer exists.
+
 ## Limitations (follow-up slices)
 
 - Fonts: `ResolvedSemanticStyle.fontFamily` (new, optional) carries any

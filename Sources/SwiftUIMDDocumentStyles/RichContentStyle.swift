@@ -66,7 +66,7 @@ public struct RichContentStyle: Sendable, Equatable {
                 fontFamily: style.font.flatMap { $0.isSystem ? nil : $0.family },
                 foreground: style.foreground.map(color), pointSize: points(style.size),
                 background: fill.map(color),
-                alignment: style.layout.alignment.flatMap { .init(rawValue: $0.rawValue) },
+                alignment: style.layout.alignment,
                 maximumWidth: points(style.layout.measure), spaceBefore: points(style.layout.before),
                 spaceAfter: points(style.layout.after))
         }
