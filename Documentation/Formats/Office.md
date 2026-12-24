@@ -17,7 +17,7 @@ can be restyled in Word, Pages or LibreOffice.
 sections: a cover, the text before the first chapter and one for each heading of `chapterLevel`, if `chapter`
 (DOCX) or `chapterMaster` (ODT) is set. Pictures and tables fit `columnWidth`. The writers don't know where the
 parts come from, so they need no particular version of Swift-Styles. Its `DOCXPageProjector` and
-`ODTPageProjector` write them from a page style, in releases after 0.2.1:
+`ODTPageProjector` write them from a page style, from 0.3.0 on:
 
 ```swift
 let parts = try DOCXPageProjector.parts(for: pageStyle, theme: theme, info: info)

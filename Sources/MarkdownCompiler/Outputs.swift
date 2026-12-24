@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import DocumentStyles
 import Foundation
 import MarkdownSemantics
 import SwiftGFM
@@ -110,17 +111,20 @@ extension FrozenBuild {
         switch target {
         case .html:
             let options = HTMLOptions(mathFormats: [.mathML, .svg, .png, .jpeg])
+            let mode: ThemeMode = parameters.appearance == .dark ? .dark : .light
+            let themed = theme.map { [CSSThemeProjector.stylesheet(for: $0, mode: mode)] } ?? []
             let page = try HTMLWriter(options: options).page(
                 snapshot.semantic, title: title, language: language,
-                stylesheet: ([HTMLWriter.defaultStylesheet] + stylesheets).joined(separator: "\n"), artifacts: store,
+                stylesheet: ([HTMLWriter.defaultStylesheet] + themed + stylesheets).joined(separator: "\n"), artifacts: store,
                 container: .html, date: Date(timeIntervalSince1970: 0))
             return BuildOutput(
                 files: [OutputFile(path: "index.html", data: Array(page.value))],
                 diagnostics: base + engineDiagnostics(page.diagnostics))
         case .epub:
+            let themed = theme.map { [CSSThemeProjector.epubStylesheet(for: $0)] } ?? []
             let options = EPUBOptions(
                 html: HTMLOptions(mathFormats: [.mathML, .svg, .png, .jpeg]),
-                stylesheet: ([EPUBWriter.defaultStylesheet] + stylesheets).joined(separator: "\n"), includesSource: true)
+                stylesheet: ([EPUBWriter.defaultStylesheet] + themed + stylesheets).joined(separator: "\n"), includesSource: true)
             let metadata = EPUBMetadata(
                 title: title, language: language,
                 identifier: "urn:sha256:\(snapshot.source.sha256)",

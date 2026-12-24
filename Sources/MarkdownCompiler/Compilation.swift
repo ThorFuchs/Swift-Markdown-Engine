@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import DocumentStyles
 @_exported import MarkdownArtifacts
 import MarkdownSemantics
 import SwiftGFM
@@ -43,6 +44,11 @@ public struct CompilationRequest: Sendable {
     /// Trusted CSS added to HTML and EPUB pages, such as
     /// `SwiftMathMLProvider.pageStylesheet` for the MathML it renders.
     public var stylesheets: [String]
+    /// The theme of HTML and EPUB pages. Its rules go between the writer's
+    /// default CSS and ``stylesheets``. An HTML page shows the appearance of
+    /// ``parameters``; a book has both, and the reading system picks one.
+    /// The other targets don't read it yet.
+    public var theme: ResolvedTheme?
     /// Typesets the Typst project as PDF for ``OutputTarget/pdf``, for
     /// example Swift-Typst via MarkdownEnginePDF. Without it the PDF target
     /// fails with ``PDFRenderingError/unavailable``.
@@ -59,7 +65,7 @@ public struct CompilationRequest: Sendable {
         mathContext: (any MathContextProvider)? = nil, typstMath: TypstWriter.MathRenderer? = nil,
         converters: [ArtifactConverter] = [], preferredFormats: [String] = ["application/mathml+xml", "image/svg+xml", "image/png"],
         policy: PublicationPolicy = .preview, budget: ResourceBudget = .unlimited, metadata: [String: String] = [:],
-        stylesheets: [String] = [], pdf: PDFRenderer? = nil, pageSetup: PageSetup = PageSetup()
+        stylesheets: [String] = [], theme: ResolvedTheme? = nil, pdf: PDFRenderer? = nil, pageSetup: PageSetup = PageSetup()
     ) {
         self.source = source
         self.profile = profile
@@ -75,6 +81,7 @@ public struct CompilationRequest: Sendable {
         self.budget = budget
         self.metadata = metadata
         self.stylesheets = stylesheets
+        self.theme = theme
         self.pdf = pdf
         self.pageSetup = pageSetup
     }
@@ -128,6 +135,8 @@ public struct FrozenBuild: Sendable {
     public let pdf: PDFRenderer?
     /// Extra page CSS, frozen with the build.
     public let stylesheets: [String]
+    /// Theme of the HTML and EPUB pages, frozen with the build.
+    public let theme: ResolvedTheme?
     /// Page setup of the office and LaTeX targets, frozen with the build.
     public let pageSetup: PageSetup
     /// Counter values when the build was frozen.
@@ -222,7 +231,7 @@ public enum Compiler {
             snapshot: snapshot, policy: request.policy, parameters: request.parameters,
             providers: request.providers.map(\.identity), mathContextProvider: request.mathContext?.identity,
             metadata: request.metadata, typstMath: request.typstMath, converters: request.converters,
-            pdf: request.pdf, stylesheets: request.stylesheets, pageSetup: request.pageSetup, counters: counters.snapshot,
+            pdf: request.pdf, stylesheets: request.stylesheets, theme: request.theme, pageSetup: request.pageSetup, counters: counters.snapshot,
             inputProblems: inputProblems, resolution: resolution)
     }
 
