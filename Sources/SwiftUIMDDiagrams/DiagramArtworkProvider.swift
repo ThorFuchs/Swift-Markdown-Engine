@@ -5,6 +5,7 @@ import CryptoKit
 import DiagramEngines
 import Diagrams
 import Foundation
+@_exported import struct MarkdownDiagramStyle.DiagramDocumentStyle
 import SwiftUIMD
 import SwiftUIMDCore
 import SwiftUIMDDocumentStyles

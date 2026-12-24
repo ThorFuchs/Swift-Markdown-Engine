@@ -307,6 +307,11 @@ the package graph has one `Diagrams` module. `MarkdownEngineDiagrams` adds `Diag
   palette). `DiagramArtworkProvider(documentStyle:)` passes them as `DiagramRequest.style`, and the style is
   part of the artwork identity. SwiftUI-MD built this on Swift-Diagrams 0.4; here it runs on Swift-Diagram-Engine,
   whose DiagramKit 0.3.1 has the same `DiagramStyle`. Its two tests run on macOS (`SwiftUIMDDiagramsTests`).
+- Parts of a diagram: the theme's roles `diagram.node` to `diagram.legend` become `DiagramStyle.parts`. A gradient
+  gives its first color and a dashed line is drawn solid. What each language shows is in the Diagram Engine's
+  `Docs/DiagramParts.md`. The mapping is in the portable target `MarkdownDiagramStyle`, which the native views and
+  `DiagramRuntimeProvider(runtime:documentStyle:)` share, so exported documents can draw in the same style. The
+  host passes `DiagramDocumentStyle(theme)`; `CompilationRequest.theme` alone doesn't reach a provider.
 - On Linux no backend is linked. Both pilot diagrams are reported as missing capabilities with the runtime's
   reason ("not available on linux; it is linked on macOS, iOS, visionOS"). The source stays, and strict refuses.
 - `DiagramProviderTests` drive the real runtime with a labelled Mermaid test backend: SVG artwork, dark
