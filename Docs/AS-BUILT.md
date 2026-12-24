@@ -256,8 +256,9 @@ source); macOS CI runs it strict, so every diagram must render in every target.
   `SwiftMathMLProvider.pageStylesheet`, without which array rules and row gaps of Swift Math's MathML are not
   drawn. `CompilationRequest.theme` styles both from a DocumentStyles `ResolvedTheme`: its rules follow the
   writer's default CSS, and `stylesheets` follow the theme. An HTML page has the colors of the request's
-  appearance; a book has light and dark, and the reading system picks. Fonts are named, not embedded. The Typst,
-  PDF, office and LaTeX targets don't read the theme yet, and the CLI has no option for it.
+  appearance; a book has light and dark, and the reading system picks. Fonts are named, not embedded. LaTeX gets
+  the theme as `theme.sty` and then needs LuaLaTeX. The Typst, PDF and office targets don't read the theme yet, and
+  the CLI has no option for it.
 - Images: `LocalMedia.catalog(for:in:)` admits relative images inside the document's directory for hosts that
   publish a file; nothing is fetched and paths that leave the directory are skipped.
 - Print: the CLI resolves Typst and PDF with PDF diagram artwork, because Typst cannot draw SVG labels written
