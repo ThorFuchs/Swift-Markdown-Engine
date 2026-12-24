@@ -42,7 +42,7 @@ flowchart BT
     HL["SwiftUIMDHighlight"] --> CORE
     HL -.->|trait Highlighting| SH["SwiftHighlight"]
     DS["SwiftUIMDDocumentStyles"] --> CORE
-    CORE --> DOC["DocumentStyles (Swift-Styles 0.1)<br/>roles · properties · themes"]
+    CORE --> DOC["DocumentStyles (Swift-Styles 0.2)<br/>roles · properties · themes"]
     DS --> DOC
     subgraph macOS["Apple only"]
         UI["SwiftUIMD"] --> CORE

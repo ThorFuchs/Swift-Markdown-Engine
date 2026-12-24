@@ -1,5 +1,5 @@
 {
-  "originHash" : "339eb9b2392114df3187a4573934e71003e927ea7c578979a63145de3eb76afa",
+  "originHash" : "99f8359556ac1dccdff68a72007c931431d1c27c320ac398b872fa97872de465",
   "pins" : [
     {
       "identity" : "swift-antv",
@@ -51,8 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-Composition-Graphics.git",
       "state" : {
-        "revision" : "4dbcd2552877719965d1e53a40c7f657fc2a4687",
-        "version" : "0.3.0"
+        "revision" : "bde196bc16429444cc25b6e6382893707fa5a10f",
+        "version" : "0.4.0"
       }
     },
     {
@@ -186,7 +186,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-Styles.git",
       "state" : {
-        "revision" : "94c5adadcc1229d4de7280932f14ceefb4c6d43d"
+        "revision" : "f7f3737dbfbd3ca67d6237e6982b7d5fcd089fc2",
+        "version" : "0.2.0"
       }
     },
     {

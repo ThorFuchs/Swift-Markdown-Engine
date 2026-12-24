@@ -10,11 +10,14 @@
   description.
 
 - Alerts and task boxes in Typst follow a DocumentStyles theme, also in dark mode. `TypstDocument.prelude` reads
-  the values from the Typst state `document-styles`, which newer Swift-Styles releases fill. Without them the
+  the values from the Typst state `document-styles`, which Swift-Styles 0.2 fills. Without them the
   pages look as before, except that a task box takes the color of the text around it instead of black.
 
 ### Changed
 
+- Swift-Styles is used from 0.2.0, minor-compatible, instead of 0.1. SwiftPM uses one version of a package, so an app
+  that requires Swift-Styles itself has to allow 0.2 too. DocumentStyles 0.2 has more cases in `DocumentStyleRole`
+  and `DocumentStyleProperty`; the native renderer doesn't style page roles, padding, borders or rounded corners.
 - `DocumentStyles` comes from Swift-Styles 0.1 instead of Swift-DocStudio 0.8. Both packages declare the module,
   so an app must drop Swift-DocStudio when it updates this package. The module name and its API are the same.
 - `SwiftUIMDCore` uses the roles, properties and value names of DocumentStyles instead of its own copy.
