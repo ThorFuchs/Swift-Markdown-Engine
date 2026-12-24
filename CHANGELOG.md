@@ -4,12 +4,29 @@
 
 ### Added
 
+- `CompilationRequest.theme` also styles the LaTeX target. It writes `theme.sty` beside `document.tex` and uses its
+  commands for inline code, alerts, task boxes, tables and figures, in the appearance of the request. The document
+  then needs LuaLaTeX. Without a theme `document.tex` stays the same. `LaTeXWriter(elements: .themed)` and
+  `LaTeXDocument.article(title:paper:preamble:)` do the same without the compiler.
+
+### Changed
+
+- Swift-Styles is required from 0.3.1.
+
+### Fixed
+
+- The LaTeX target includes the pictures that `document.tex` refers to. They were missing from the output.
+
+## 0.3.0
+
+### Added
+
+- `DOCXOptions.pages` and `ODTOptions.pages` take the pages of a document: paper, margins, columns, headers,
+  footers, backgrounds, a cover and chapters that start on a new page. The parts come from the caller, for example
+  from `DOCXPageProjector` and `ODTPageProjector` in Swift-Styles. Without `pages` the files stay as they were.
 - `CompilationRequest.theme` styles HTML pages and EPUB books with a DocumentStyles `ResolvedTheme`. An HTML page
   uses the appearance of the request; a book has light and dark, and the reading system picks one. Without a
-  theme the output stays the same. Fonts are named in the CSS but not embedded.
-- With a theme, the LaTeX target writes `theme.sty` beside `document.tex` and uses its commands for inline code,
-  alerts, task boxes, tables and figures, in the appearance of the request. The document then needs LuaLaTeX.
-  `LaTeXWriter(elements: .themed)` and `LaTeXDocument.article(title:paper:preamble:)` do the same without the compiler.
+  theme the output stays the same. Fonts are named in the CSS but not embedded. The other targets don't read it.
 - A theme can style the parts of a diagram, such as nodes, edges and notes, with the roles `diagram.node` to
   `diagram.legend` of Swift-Styles 0.3. `DiagramDocumentStyle` passes them to Mermaid, PlantUML and Graphviz. A theme
   without these roles keeps its diagrams and their identity.
@@ -17,12 +34,14 @@
 
 ### Changed
 
-- Swift-Styles is required from 0.3.1 and Swift-Diagram-Engine from 0.8.0. `MarkdownCompiler` now links `DocumentStyles`,
-  which needs Foundation only.
+- Swift-Styles is required from 0.3.0 and Swift-Diagram-Engine from 0.8.0. `DocumentStyleRole` therefore has eight new
+  cases for the parts of a diagram, and an exhaustive `switch` needs them.
+- `MarkdownCompiler` now links `DocumentStyles`, which needs Foundation only.
 
-### Fixed
+### Known limits
 
-- The LaTeX target includes the pictures that `document.tex` refers to. They were missing from the output.
+- The DOCX and ODT pages were checked with LibreOffice 24.2, not with Microsoft Word or Pages. LibreOffice can show the
+  running header and footer on the first page of a chapter in a DOCX file. In ODT that page is right.
 
 ## 0.2.0
 

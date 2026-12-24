@@ -29,12 +29,17 @@ public struct DOCXOptions: Sendable, Hashable {
     public var bodyFontSize: Int
     /// Whether every heading starts a new page.
     public var headingPageBreak: Bool
+    /// The pages, instead of ``paper`` with one-inch margins.
+    public var pages: DOCXPages?
 
     /// Creates options.
-    public init(paper: Paper = .a4, bodyFontSize: Int = 11, headingPageBreak: Bool = false) {
+    public init(
+        paper: Paper = .a4, bodyFontSize: Int = 11, headingPageBreak: Bool = false, pages: DOCXPages? = nil
+    ) {
         self.paper = paper
         self.bodyFontSize = bodyFontSize
         self.headingPageBreak = headingPageBreak
+        self.pages = pages
     }
 }
 
@@ -68,18 +73,22 @@ public struct DOCXWriter: Sendable {
     public func write(_ document: SemanticDocument, title: String, artifacts: ArtifactStore = .empty) throws
         -> WriterOutput<Data>
     {
-        guard (8...24).contains(options.bodyFontSize) else { throw DOCXError.invalidOptions }
+        guard (8...24).contains(options.bodyFontSize), options.pages?.isValid ?? true else {
+            throw DOCXError.invalidOptions
+        }
         let page = options.paper == .letter ? (width: 12240, height: 15840) : (width: 11906, height: 16838)
         var renderer = DOCXRenderer(
             document: document, artifacts: artifacts,
-            textWidth: Double(page.width - 2 * OOXML.margin) / 20)
-        let body = try renderer.blocks(document.blocks, context: .body, depth: 0)
+            textWidth: options.pages?.columnWidth ?? Double(page.width - 2 * OOXML.margin) / 20)
         let section =
             "<w:sectPr><w:pgSz w:w=\"\(page.width)\" w:h=\"\(page.height)\"/><w:pgMar w:top=\"\(OOXML.margin)\""
             + " w:right=\"\(OOXML.margin)\" w:bottom=\"\(OOXML.margin)\" w:left=\"\(OOXML.margin)\" w:header=\"720\""
             + " w:footer=\"720\" w:gutter=\"0\"/></w:sectPr>"
+        let body =
+            try options.pages.map { try renderer.sections($0) }
+            ?? renderer.blocks(document.blocks, context: .body, depth: 0) + section
         let documentXML =
-            OOXML.header + "<w:document \(OOXML.namespaces)><w:body>" + body + section
+            OOXML.header + "<w:document \(OOXML.namespaces)>\(options.pages?.background ?? "")<w:body>" + body
             + "</w:body></w:document>"
         let hasFootnotes = !renderer.footnotes.isEmpty
         let hasNumbering = !renderer.lists.isEmpty
@@ -90,6 +99,8 @@ public struct DOCXWriter: Sendable {
         if hasNumbering { documentRelationships.append(OOXML.relationship("rId3", "numbering", "numbering.xml")) }
         if hasFootnotes { documentRelationships.append(OOXML.relationship("rId4", "footnotes", "footnotes.xml")) }
         documentRelationships += renderer.relationships[.document, default: []].map(\.xml)
+        let pageFiles = options.pages?.files ?? []
+        documentRelationships += pageFiles.map { OOXML.relationship($0.relationshipID, $0.kind.rawValue, $0.name) }
 
         var overrides = [
             ("/word/document.xml", "wordprocessingml.document.main"), ("/word/styles.xml", "wordprocessingml.styles"),
@@ -97,6 +108,7 @@ public struct DOCXWriter: Sendable {
         ]
         if hasNumbering { overrides.append(("/word/numbering.xml", "wordprocessingml.numbering")) }
         if hasFootnotes { overrides.append(("/word/footnotes.xml", "wordprocessingml.footnotes")) }
+        overrides += pageFiles.map { ("/word/\($0.name)", "wordprocessingml.\($0.kind.rawValue)") }
         var contentTypes =
             OOXML.header
             + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
@@ -127,7 +139,7 @@ public struct DOCXWriter: Sendable {
             + "<Application>Swift-MD</Application></Properties>"
         // Word writes this compatibility mode; without it, it assumes Word 2007.
         let settings =
-            OOXML.header + "<w:settings \(OOXML.namespaces)>"
+            OOXML.header + "<w:settings \(OOXML.namespaces)>" + (options.pages?.settings ?? "")
             + (hasFootnotes ? "<w:footnotePr><w:footnote w:id=\"-1\"/><w:footnote w:id=\"0\"/></w:footnotePr>" : "")
             + "<w:compat><w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\""
             + " w:val=\"15\"/></w:compat></w:settings>"
@@ -155,6 +167,7 @@ public struct DOCXWriter: Sendable {
                     ("word/_rels/footnotes.xml.rels", Data(OOXML.relationships(relationships.map(\.xml)).utf8)))
             }
         }
+        entries += pageFiles.map { ("word/" + $0.name, Data($0.xml.utf8)) }
         entries += renderer.media.map { ("word/" + $0.path, $0.data) }
         let data: Data
         do {
@@ -163,6 +176,14 @@ public struct DOCXWriter: Sendable {
             throw DOCXError.tooLarge
         }
         return WriterOutput(value: data, diagnostics: document.diagnostics + renderer.diagnostics)
+    }
+}
+
+extension DOCXPages {
+    /// Whether a block of the document starts a chapter with a section of its own.
+    fileprivate func starts(_ block: SemanticBlock) -> Bool {
+        guard chapter != nil, case .heading(let level, _, _) = block.content else { return false }
+        return level.clampedHeadingLevel == chapterLevel
     }
 }
 
@@ -244,6 +265,43 @@ private struct DOCXRenderer {
             bookmarks[heading.anchor] = index + 1
         }
         bookmarkCount = document.headings.count
+    }
+
+    // MARK: Sections
+
+    /// The document's blocks in sections: the cover, the text before the first chapter, and the chapters.
+    mutating func sections(_ pages: DOCXPages) throws -> String {
+        var parts: [(section: DOCXPages.Section, body: String)] = []
+        if let cover = pages.cover {
+            let color = cover.textColor.map { "<w:color w:val=\"\($0)\"/>" } ?? ""
+            let body = cover.lines.enumerated().map { index, line in
+                paragraphXML(
+                    style: index == 0 ? "Title" : "Subtitle", extra: "",
+                    runs: "<w:r><w:rPr>\(color)</w:rPr><w:t xml:space=\"preserve\">\(escape(line))</w:t></w:r>")
+            }.joined()
+            parts.append((cover.section, body))
+        }
+        var start = document.blocks.startIndex
+        while start < document.blocks.endIndex || parts.count == (pages.cover == nil ? 0 : 1) {
+            let isChapter = start < document.blocks.endIndex && pages.starts(document.blocks[start])
+            let next = document.blocks.indices.dropFirst(start + 1).first { pages.starts(document.blocks[$0]) }
+            let end = next ?? document.blocks.endIndex
+            let body = try blocks(Array(document.blocks[start..<end]), context: .body, depth: 0)
+            parts.append((isChapter ? pages.chapter ?? pages.text : pages.text, body))
+            start = end
+        }
+        return parts.enumerated().map { index, part in
+            let properties = index == 0 ? part.section.first : part.section.following
+            // The last section's properties end the body, the others' stand in their last paragraph.
+            guard index < parts.count - 1 else { return part.body + properties }
+            if part.body.hasSuffix("</w:p>"), let paragraph = part.body.range(of: "<w:p><w:pPr>", options: .backwards),
+                let end = part.body.range(of: "</w:pPr>", range: paragraph.upperBound..<part.body.endIndex)
+            {
+                return part.body[..<end.lowerBound] + properties + part.body[end.lowerBound...]
+            }
+            return part.body
+                + "<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>" + properties + "</w:pPr></w:p>"
+        }.joined()
     }
 
     // MARK: Blocks
@@ -737,6 +795,14 @@ private enum OOXML {
                 properties: "<w:keepNext/>" + (options.headingPageBreak ? "<w:pageBreakBefore/>" : "")
                     + "<w:spacing w:before=\"240\" w:after=\"80\"/><w:outlineLvl w:val=\"\(level - 1)\"/>",
                 run: "<w:b/><w:sz w:val=\"\(pointSize)\"/><w:szCs w:val=\"\(pointSize)\"/>")
+        }
+        if options.pages?.cover != nil {
+            let title = (options.bodyFontSize + 17) * 2
+            xml += paragraph(
+                "Title", "Title", properties: "<w:spacing w:after=\"240\"/>",
+                run: "<w:b/><w:sz w:val=\"\(title)\"/><w:szCs w:val=\"\(title)\"/>")
+            xml += paragraph(
+                "Subtitle", "Subtitle", run: "<w:sz w:val=\"\(size + 6)\"/><w:szCs w:val=\"\(size + 6)\"/>")
         }
         xml += paragraph("Quote", "Quote", properties: "<w:ind w:left=\"432\"/>", run: "<w:i/>")
         xml += paragraph("Alert", "Alert", properties: alertBorder + "<w:ind w:left=\"432\"/>")
