@@ -23,20 +23,30 @@ public struct TypstDocument: Sendable {
 
     /// The functions the body calls: `md-alert`, `md-task` and `md-image`.
     ///
-    /// A host with its own theme may define these functions itself instead.
+    /// `md-alert` and `md-task` look up the Typst state `document-styles`,
+    /// which the theme module of DocumentStyles fills. Without a theme they
+    /// use the values written here. A host may also define the functions
+    /// itself instead.
     public static let prelude = """
         #let md-alert-colors = (
           note: rgb("#0969da"), tip: rgb("#1a7f37"), important: rgb("#8250df"),
           warning: rgb("#9a6700"), caution: rgb("#d1242f"),
         )
-        #let md-alert(kind, title, body) = block(
-          width: 100%, inset: (left: 10pt, y: 4pt),
-          stroke: (left: 2pt + md-alert-colors.at(kind, default: gray)),
-        )[#text(weight: "bold", fill: md-alert-colors.at(kind, default: gray), title)#parbreak()#body]
-        #let md-task(checked) = box(width: 0.75em, height: 0.75em, stroke: 0.6pt, baseline: 0.05em, if checked {
-          place(line(start: (15%, 55%), end: (40%, 80%), stroke: 0.9pt))
-          place(line(start: (40%, 80%), end: (85%, 20%), stroke: 0.9pt))
-        })
+        #let md-style(element) = state("document-styles", (:)).get().at(element, default: (:))
+        #let md-alert(kind, title, body) = context {
+          let color = md-alert-colors.at(kind, default: gray)
+          let style = (block: (:), title: (:), text: (:)) + md-style("alert-" + kind)
+          let look = (width: 100%, inset: (left: 10pt, y: 4pt), stroke: (left: 2pt + color)) + style.block
+          block(..look)[#set text(..style.text); #text(..((weight: "bold", fill: color) + style.title), title)#parbreak()#body]
+        }
+        #let md-task(checked) = context {
+          let style = (paint: text.fill, size: 0.75em, fill: none) + md-style(if checked { "task-checked" } else { "task-unchecked" })
+          let mark = 0.9pt + style.paint
+          box(width: style.size, height: style.size, fill: style.fill, stroke: 0.6pt + style.paint, baseline: (style.size - 0.65em) / 2, if checked {
+            place(line(start: (15%, 55%), end: (40%, 80%), stroke: mark))
+            place(line(start: (40%, 80%), end: (85%, 20%), stroke: mark))
+          })
+        }
         #let md-image(path, width, alt) = if width == auto { image(path, alt: alt) } else {
           layout(size => image(path, width: calc.min(width, size.width), alt: alt))
         }

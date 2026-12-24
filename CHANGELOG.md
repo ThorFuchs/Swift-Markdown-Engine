@@ -9,6 +9,10 @@
   with only a picture is still written as a picture. The TeX stays as the MathML annotation and the frame
   description.
 
+- Alerts and task boxes in Typst follow a DocumentStyles theme, also in dark mode. `TypstDocument.prelude` reads
+  the values from the Typst state `document-styles`, which newer Swift-Styles releases fill. Without them the
+  pages look as before, except that a task box takes the color of the text around it instead of black.
+
 ### Changed
 
 - `DocumentStyles` comes from Swift-Styles 0.1 instead of Swift-DocStudio 0.8. Both packages declare the module,
