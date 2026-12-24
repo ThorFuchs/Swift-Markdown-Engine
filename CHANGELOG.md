@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `CompilationRequest.theme` styles HTML pages and EPUB books with a DocumentStyles `ResolvedTheme`. An HTML page
+  uses the appearance of the request; a book has light and dark, and the reading system picks one. Without a
+  theme the output stays the same. Fonts are named in the CSS but not embedded. The other targets don't read it.
+
+### Changed
+
+- Swift-Styles is required from 0.2.1, which has the CSS for books. `MarkdownCompiler` now links `DocumentStyles`,
+  which needs Foundation only.
+
 ## 0.2.0
 
 ### Added

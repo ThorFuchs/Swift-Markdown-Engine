@@ -49,7 +49,7 @@ var dependencies: [Package.Dependency] = [
     // The deterministic stored archives of the EPUB, DOCX and ODT writers.
     .package(url: "https://github.com/ThorFuchs/Swift-ZIP.git", from: "0.1.0"),
     // DocumentStyles. Swift-DocStudio declares the same module, so a graph holds only one of the two.
-    .package(url: "https://github.com/ThorFuchs/Swift-Styles.git", from: "0.1.0"),
+    .package(url: "https://github.com/ThorFuchs/Swift-Styles.git", from: "0.2.1"),
     // Trait `Math`: SwiftUIMDMath on Apple platforms, MarkdownEngineMath everywhere.
     .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", from: "1.2.0"),
     // Trait `Diagrams`: SwiftUIMDDiagrams on Apple platforms, MarkdownEngineDiagrams everywhere.
@@ -116,6 +116,8 @@ var targets: [Target] = [
     .target(name: "MarkdownCompiler", dependencies: [
         "MarkdownArtifacts", "MarkdownSemantics", "SwiftMD", "SwiftMDHTML", "SwiftMDText", "SwiftMDEPUB", "SwiftMDTypst", "SwiftMDDOCX",
         "SwiftMDODT",
+        // The theme of HTML and EPUB pages; Foundation only.
+        .product(name: "DocumentStyles", package: "Swift-Styles"),
     ]),
     // Interactive path: streaming, revisions, edits, lazy block plans.
     .target(name: "MarkdownSession", dependencies: ["MarkdownSemantics", "SwiftUIMDCore"]),
@@ -150,6 +152,7 @@ var targets: [Target] = [
         "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "MarkdownEngineDiagrams",
         "MarkdownEnginePDF", "MarkdownSessionEditing", "SwiftUIMDEditorCore",
         "SwiftMD", "SwiftUIMDCore", "SwiftMDTestSupport", gfm,
+        .product(name: "DocumentStyles", package: "Swift-Styles"),
         .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
         .product(name: "DiagramRuntime", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
         .product(name: "SwiftMathML", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
