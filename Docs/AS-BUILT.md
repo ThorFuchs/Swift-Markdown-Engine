@@ -257,8 +257,11 @@ source); macOS CI runs it strict, so every diagram must render in every target.
   drawn. `CompilationRequest.theme` styles both from a DocumentStyles `ResolvedTheme`: its rules follow the
   writer's default CSS, and `stylesheets` follow the theme. An HTML page has the colors of the request's
   appearance; a book has light and dark, and the reading system picks. Fonts are named, not embedded. LaTeX gets
-  the theme as `theme.sty` and then needs LuaLaTeX. The Typst, PDF and office targets don't read the theme yet, and
-  the CLI has no option for it.
+  the theme as `theme.sty` and then needs LuaLaTeX. DOCX and ODT get the theme as
+  their named styles: `DOCXOptions.theme` and `ODTOptions.theme` take the parts that Swift-Styles projects, and
+  the writers add what depends on the neighbors of a paragraph (`WordProcessorLayout`). A quote or an alert is a
+  row of paragraphs with the same box, so code or a list two levels deep inside it moves the box to the right.
+  The Typst and PDF targets don't read the theme yet, and the CLI has no option for it.
 - Images: `LocalMedia.catalog(for:in:)` admits relative images inside the document's directory for hosts that
   publish a file; nothing is fetched and paths that leave the directory are skipped.
 - Print: the CLI resolves Typst and PDF with PDF diagram artwork, because Typst cannot draw SVG labels written
