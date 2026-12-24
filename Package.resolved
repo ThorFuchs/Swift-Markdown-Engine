@@ -51,8 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-Composition-Graphics.git",
       "state" : {
-        "revision" : "4dbcd2552877719965d1e53a40c7f657fc2a4687",
-        "version" : "0.3.0"
+        "revision" : "bde196bc16429444cc25b6e6382893707fa5a10f",
+        "version" : "0.4.0"
       }
     },
     {
@@ -186,8 +186,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-Styles.git",
       "state" : {
-        "revision" : "97ef93e4a77dd6d27c8fa0210e838748645e915f",
-        "version" : "0.1.1"
+        "revision" : "f7f3737dbfbd3ca67d6237e6982b7d5fcd089fc2",
+        "version" : "0.2.0"
       }
     },
     {
