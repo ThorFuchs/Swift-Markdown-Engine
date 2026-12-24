@@ -69,7 +69,7 @@ public struct EPUBWriter: Sendable {
         h1, h2, h3, h4, h5, h6 { line-height: 1.2; margin-top: 1.4em; page-break-after: avoid; }
         pre { white-space: pre-wrap; overflow-wrap: break-word; padding: 0.6em; border: 1px solid #8888; }
         code { font-family: monospace; }
-        blockquote { margin-left: 0; padding-left: 1em; border-left: 0.2em solid #8888; }
+        blockquote { margin-left: 0; margin-right: 0; padding-left: 1em; border-left: 0.2em solid #8888; }
         table { border-collapse: collapse; } th, td { border: 1px solid #8888; padding: 0.3em 0.6em; }
         img { max-width: 100%; height: auto; }
         figure.diagram, .math.display { margin: 1em 0; text-align: center; }
@@ -77,6 +77,8 @@ public struct EPUBWriter: Sendable {
         .markdown-alert-title { font-weight: bold; }
         .contains-task-list { list-style: none; }
         .missing-image { font-style: italic; }
+        img.appearance-dark { display: none; }
+        @media (prefers-color-scheme: dark) { img.appearance-light { display: none; } img.appearance-dark { display: inline; } }
         .footnotes { margin-top: 2em; font-size: 0.9em; }
         """
 
