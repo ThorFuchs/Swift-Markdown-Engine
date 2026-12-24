@@ -11,7 +11,7 @@ let package = Package(
     dependencies: [
         .package(name: "Swift-Markdown-Engine", path: "../.."),
         // The Diagram Engine the engine depends on, for `DiagramRuntime.standard()`.
-        .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", .upToNextMinor(from: "0.7.0")),
+        .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", from: "0.7.0"),
     ],
     targets: [
         .target(name: "AppleClient", dependencies: [
