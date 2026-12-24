@@ -94,6 +94,24 @@ private func compiled(_ output: WriterOutput<TypstDocument>) throws -> String? {
     }
 }
 
+/// The theme module of DocumentStyles hands over its values in a state. A block or two boxes this tall need a second
+/// page, so the number of pages tells whether the prelude used them.
+@Test(arguments: [
+    ("> [!NOTE]\n> Text", "alert-note: (block: (height: 900pt), text: (size: 9pt), title: (fill: red))"),
+    ("- [x] a\n- [ ] b\n- [ ] c", "task-unchecked: (size: 400pt, paint: red, fill: blue)"),
+])
+func alertsAndTasksTakeTheValuesOfATheme(markdown: String, entry: String) throws {
+    func pages(_ preamble: String?) throws -> Int? {
+        let output = try TypstWriter(math: nil, preamble: preamble).write(
+            try SemanticDocument(markdown: markdown))
+        return try compiled(output)?.filter { $0 == "\u{0C}" }.count
+    }
+    guard let plain = try pages(nil) else { return }
+    #expect(plain == 1)
+    #expect(try pages("#state(\"document-styles\", (:)).update((other: 1))") == 1)
+    #expect(try #require(try pages("#state(\"document-styles\", (:)).update((\(entry),))")) > 1)
+}
+
 @Test func mathUsesTheConverterThenArtifactsThenSource() throws {
     var artifacts = ArtifactStore()
     artifacts.add(

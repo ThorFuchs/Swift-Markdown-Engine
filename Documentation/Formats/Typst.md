@@ -9,6 +9,12 @@ the body. The prelude defines
 the helpers the body uses (`md-alert`, `md-task`, `md-image`). A host with its
 own template can use `body` with a prelude of its own that defines them.
 
+`md-alert` and `md-task` take colors, box, text and size from the Typst state
+`document-styles` when it has them. The theme module of DocumentStyles
+(Swift-Styles after 0.1.1) fills that state, in the light or the dark colors. Without a
+theme the prelude's own values apply. Swift-Styles describes the entries in
+`Docs/TypstElements.md`.
+
 ## Math
 
 Typst does not read TeX. The writer uses, in this order:
