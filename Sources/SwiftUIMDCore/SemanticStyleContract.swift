@@ -5,223 +5,31 @@
 // Source: ViewMarkdown 814c00c56b3421c07452d524c970527357b70158
 // Profile blob: 8c72332a1e3463566074851f5787822b3d6357e5
 // CSS projector blob: e64f5a12e720bb040bb7eaadfb7c22649fb033b1
-// Resolved wire vocabulary only; not a second theme resolver.
+// The role, property and value names are those of DocumentStyles; the types
+// below are the resolved wire model only, not a second theme resolver.
+import DocumentStyles
 import Foundation
 
 public enum SemanticStyleContract {
     /// Canonical CSS root reference from MarkdownStyleBaseline.
     public static let rootFontPixels: Double = 16
 
-    // TB01 role IDs are presentation semantics, not Markdown or CSS selectors.
-    public enum DocumentStyleRole: String, CaseIterable, Codable, Sendable, Identifiable {
-        case paper = "document.paper"
-        case body = "body"
-        case h1 = "heading.1"
-        case h2 = "heading.2"
-        case h3 = "heading.3"
-        case h4 = "heading.4"
-        case h5 = "heading.5"
-        case h6 = "heading.6"
-        case link = "link"
-        case quote = "blockquote"
-        case code = "code-block"
-        case tableHeader = "table.header-cell"
-        case paragraph = "paragraph"
-        case strong = "strong"
-        case emphasis = "emphasis"
-        case unorderedList = "list.unordered"
-        case orderedList = "list.ordered"
-        case listItem = "list.item"
-        case unorderedMarker = "list.marker.unordered"
-        case orderedMarker = "list.marker.ordered"
+    // The vocabulary is the one of DocumentStyles (Swift-Styles): one role
+    // list, one property list and one set of value names for every view. What
+    // only this renderer knows about a role is in SemanticRoleSupport.swift.
+    public typealias DocumentStyleRole = DocumentStyles.DocumentStyleRole
+    public typealias DocumentStyleProperty = DocumentStyles.DocumentStyleProperty
+    public typealias StyleFontWeight = DocumentStyles.StyleFontWeight
+    public typealias StyleFontSlant = DocumentStyles.StyleFontSlant
+    public typealias StyleAlignment = DocumentStyles.StyleAlignment
+    public typealias StyleMarkerPosition = DocumentStyles.StyleMarkerPosition
+    public typealias StyleMarkerKind = DocumentStyles.StyleMarkerKind
 
-        // Profile v2 Core: stable IDs, reserved until their renderer gates.
-        case strikethrough
-        case inlineCode = "inline-code"
-        case thematicBreak = "thematic-break"
-        case taskListItem = "list.task-item"
-        case checkedMarker = "list.marker.checked"
-        case uncheckedMarker = "list.marker.unchecked"
-        case table
-        case tableHeaderRow = "table.header-row"
-        case tableBodyRow = "table.body-row"
-        case tableBodyCell = "table.body-cell"
-        case image
-
-        // Cataloged, but not active Core slots.
-        case inlineMath = "math.inline"
-        case displayMath = "math.display"
-        case diagram
-        case rendererDiagnostic = "renderer-diagnostic"
-        case unsupportedContent = "unsupported-content-placeholder"
-        case footnote
-        case footnoteReference = "footnote.reference"
-
-        public var id: String { rawValue }
-
-        public static let v1Roles: [Self] = [
-            .paper, .body, .h1, .h2, .h3, .h4, .h5, .h6, .link, .quote,
-            .code, .tableHeader, .paragraph, .strong, .emphasis,
-            .unorderedList, .orderedList, .listItem, .unorderedMarker, .orderedMarker
-        ]
-        public static let v2CoreAdditions: [Self] = [
-            .strikethrough, .inlineCode, .thematicBreak, .taskListItem,
-            .checkedMarker, .uncheckedMarker, .table, .tableHeaderRow,
-            .tableBodyRow, .tableBodyCell, .image
-        ]
-        public static let richContentAdditions: [Self] = [
-            .inlineMath, .displayMath, .diagram, .rendererDiagnostic, .unsupportedContent
-        ]
-        public static let optionalAdditions: [Self] = [.footnote, .footnoteReference]
-
-        public var coverageTier: SemanticCoverageTier {
-            if Self.v1Roles.contains(self) { return .existing }
-            if Self.v2CoreAdditions.contains(self) { return .coreExtension }
-            if Self.richContentAdditions.contains(self) { return .richContent }
-            return .optional
-        }
-
-        public static let f3b1Activated: [Self] = [.strikethrough, .inlineCode, .thematicBreak]
-        public static let f3b2WebKitActivated: [Self] = [.taskListItem, .checkedMarker, .uncheckedMarker]
-        public static let tableRoles: [Self] = [.table, .tableHeaderRow, .tableBodyRow, .tableHeader, .tableBodyCell]
-
-        /// Candidate activation, independent of the saved profile's role set.
-        /// Callers must also check profile membership before editing or emission.
-        public var isEditableInCurrentProfile: Bool {
-            coverageTier == .existing || Self.f3b1Activated.contains(self) ||
-                Self.f3b2WebKitActivated.contains(self) || Self.tableRoles.contains(self)
-        }
-        public var title: String {
-            switch self {
-            case .paper: "Document Paper"
-            case .body: "Base Typography"
-            case .h1: "Heading 1"
-            case .h2: "Heading 2"
-            case .h3: "Heading 3"
-            case .h4: "Heading 4"
-            case .h5: "Heading 5"
-            case .h6: "Heading 6"
-            case .link: "Link"
-            case .quote: "Blockquote"
-            case .code: "Code Block"
-            case .tableHeader: "Table Header Cell"
-            case .paragraph: "Paragraph"
-            case .strong: "Strong"
-            case .emphasis: "Emphasis"
-            case .unorderedList: "Unordered List"
-            case .orderedList: "Ordered List"
-            case .listItem: "List Item"
-            case .unorderedMarker: "Unordered List Marker"
-            case .orderedMarker: "Ordered List Marker"
-            case .strikethrough: "Strikethrough"
-            case .inlineCode: "Inline Code"
-            case .thematicBreak: "Thematic Break"
-            case .taskListItem: "Task List Item"
-            case .checkedMarker: "Checked Marker"
-            case .uncheckedMarker: "Unchecked Marker"
-            case .table: "Table Container"
-            case .tableHeaderRow: "Header Row"
-            case .tableBodyRow: "Body Row"
-            case .tableBodyCell: "Table Body Cell"
-            case .image: "Image"
-            case .inlineMath: "Inline Math"
-            case .displayMath: "Display Math"
-            case .diagram: "Diagram"
-            case .rendererDiagnostic: "Renderer Diagnostic"
-            case .unsupportedContent: "Unsupported Content Placeholder"
-            case .footnote: "Footnote"
-            case .footnoteReference: "Footnote Reference"
-            }
-        }
-
-        public var introducedInStudioV3: Bool {
-            switch self {
-            case .paragraph, .strong, .emphasis, .unorderedList, .orderedList,
-                 .listItem, .unorderedMarker, .orderedMarker: true
-            default: false
-            }
-        }
-        public var permitsSurface: Bool {
-            [.quote, .code, .tableHeader, .inlineCode, .checkedMarker, .uncheckedMarker,
-             .table, .tableHeaderRow, .tableBodyRow, .tableBodyCell, .image, .displayMath,
-             .diagram, .rendererDiagnostic, .unsupportedContent, .footnote].contains(self)
-        }
-        public var isHeading: Bool { [.h1, .h2, .h3, .h4, .h5, .h6].contains(self) }
-        public var isMarker: Bool { self == .unorderedMarker || self == .orderedMarker }
-        public var isList: Bool { self == .unorderedList || self == .orderedList }
-
-        /// One registry shared by admission, resolution and the future editor.
-        public var properties: Set<DocumentStyleProperty> {
-            // Proposed typed property vocabulary for reserved slots. No new
-            // property is editable until the corresponding projector is admitted.
-            if coverageTier != .existing {
-                let text: Set<DocumentStyleProperty> = [.font, .foreground, .size, .weight, .slant]
-                switch self {
-                case .strikethrough, .footnoteReference: return text
-                case .inlineCode: return text.union([.surface])
-                case .thematicBreak: return [.foreground, .before, .after]
-                case .taskListItem: return text.union([.alignment, .leading, .itemSpacing])
-                case .checkedMarker, .uncheckedMarker: return [.foreground, .size, .surface]
-                case .table: return [.measure, .before, .after, .surface]
-                case .tableHeaderRow, .tableBodyRow: return [.foreground, .surface]
-                case .tableBodyCell: return text.union([.surface])
-                case .image, .diagram: return [.measure, .alignment, .before, .after, .surface]
-                case .inlineMath: return [.size, .foreground]
-                case .displayMath: return [.size, .foreground, .alignment, .before, .after, .surface]
-                case .rendererDiagnostic, .unsupportedContent, .footnote:
-                    return text.union([.leading, .before, .after, .surface])
-                default: return []
-                }
-            }
-            if self == .paper { return [.foreground] }
-            if isList { return [.indent, .before, .after, .markerPosition] }
-            if isMarker { return [.font, .foreground, .size, .weight, .markerKind] }
-            var p: Set<DocumentStyleProperty> = [.font, .foreground, .size, .weight, .slant]
-            if self == .body { p.formUnion([.leading, .measure]) }
-            if self == .paragraph { p.formUnion([.alignment, .firstLineIndent, .before, .after, .leading]) }
-            if isHeading || self == .quote { p.formUnion([.before, .after, .leading]) }
-            if self == .listItem { p.formUnion([.alignment, .leading, .itemSpacing]) }
-            if [.strong, .emphasis, .link].contains(self) { p.insert(.decoration) }
-            if permitsSurface { p.insert(.surface) }
-            return p
-        }
-    }
-
-    public enum DocumentStyleProperty: String, CaseIterable, Codable, Hashable, Sendable {
-        case font, foreground, size, surface, weight, slant, decoration
-        case leading, measure, alignment, firstLineIndent, before, after
-        case indent, itemSpacing, markerPosition, markerKind
-    }
-
-    public enum StyleFontWeight: String, CaseIterable, Codable, Sendable {
-        case normal, medium, semibold, bold, bolder
-    }
-    public enum StyleFontSlant: String, CaseIterable, Codable, Sendable {
-        case normal, italic
-    }
+    /// The text decorations a native text run can take from a theme. The
+    /// shared vocabulary also has `line-through`; the native renderer draws
+    /// that line for the strikethrough role itself, so it isn't admitted here.
     public enum StyleTextDecoration: String, CaseIterable, Codable, Sendable {
         case none, underline
-    }
-    public enum StyleAlignment: String, CaseIterable, Codable, Sendable {
-        case start, center, end, justify
-    }
-    public enum StyleMarkerPosition: String, CaseIterable, Codable, Sendable {
-        case outside, inside
-    }
-    public enum StyleMarkerKind: String, CaseIterable, Codable, Sendable {
-        case disc, circle, square, decimal
-        case decimalLeadingZero = "decimal-leading-zero"
-        case lowerAlpha = "lower-alpha"
-        case upperAlpha = "upper-alpha"
-        case lowerRoman = "lower-roman"
-        case upperRoman = "upper-roman"
-
-        public func isAllowed(for role: DocumentStyleRole) -> Bool {
-            switch self {
-            case .disc, .circle, .square: role == .unorderedMarker
-            default: role == .orderedMarker
-            }
-        }
     }
 
     /// nil = profile/context default; explicit normal/none remains an override.

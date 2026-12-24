@@ -113,7 +113,7 @@ public struct SemanticStyleSnapshot: Sendable, Equatable {
     public func capability(role: SemanticStyleContract.DocumentStyleRole,
                            property: SemanticStyleContract.DocumentStyleProperty)
         -> NativeSemanticPropertyCapability {
-        guard role.properties.contains(property) else { return .notApplicable }
+        guard role.nativeProperties.contains(property) else { return .notApplicable }
         guard theme.profile.roles.contains(role) else { return .outsideProfile }
         guard role.isEditableInCurrentProfile else { return .reserved }
         return .pendingProjection
@@ -195,7 +195,7 @@ private extension SemanticStyleSnapshot {
         for style in mode.styles {
             let role = style.role
             guard index.updateValue(style, forKey: role) == nil,
-                  style.specifiedProperties.isSubset(of: role.properties),
+                  style.specifiedProperties.isSubset(of: role.nativeProperties),
                   style.marker.map({ $0.isAllowed(for: role) }) ?? true else {
                 throw SemanticStyleAdmissionError.invalidRole(role)
             }
