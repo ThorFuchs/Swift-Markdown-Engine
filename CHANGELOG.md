@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `DOCXOptions.pages` and `ODTOptions.pages` take the pages of a document: paper, margins, columns, headers,
+  footers, backgrounds, a cover and chapters that start on a new page. The parts come from the caller, for example
+  from `DOCXPageProjector` and `ODTPageProjector` in Swift-Styles releases after 0.2.1. Without `pages` the files
+  stay as they were.
+
 ## 0.2.0
 
 ### Added

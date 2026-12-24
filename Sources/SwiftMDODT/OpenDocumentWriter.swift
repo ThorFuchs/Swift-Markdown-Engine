@@ -29,12 +29,17 @@ public struct ODTOptions: Sendable, Hashable {
     public var bodyFontSize: Int
     /// Whether every heading starts a new page.
     public var headingPageBreak: Bool
+    /// The pages, instead of ``paper`` with one-inch margins.
+    public var pages: ODTPages?
 
     /// Creates options.
-    public init(paper: Paper = .a4, bodyFontSize: Int = 11, headingPageBreak: Bool = false) {
+    public init(
+        paper: Paper = .a4, bodyFontSize: Int = 11, headingPageBreak: Bool = false, pages: ODTPages? = nil
+    ) {
         self.paper = paper
         self.bodyFontSize = bodyFontSize
         self.headingPageBreak = headingPageBreak
+        self.pages = pages
     }
 }
 
@@ -66,9 +71,14 @@ public struct ODTWriter: Sendable {
     public func write(_ document: SemanticDocument, title: String, artifacts: ArtifactStore = .empty) throws
         -> WriterOutput<Data>
     {
-        guard (8...24).contains(options.bodyFontSize) else { throw ODTError.invalidOptions }
-        var renderer = ODTRenderer(document: document, artifacts: artifacts)
-        let body = try renderer.blocks(document.blocks, context: .body, depth: 0)
+        guard (8...24).contains(options.bodyFontSize), options.pages?.isValid ?? true else {
+            throw ODTError.invalidOptions
+        }
+        var renderer = ODTRenderer(
+            document: document, artifacts: artifacts, textWidth: options.pages?.columnWidth ?? defaultTextWidth)
+        let body =
+            try options.pages.map { try renderer.pages($0) }
+            ?? renderer.blocks(document.blocks, context: .body, depth: 0)
         let content =
             ODF.header + "<office:document-content \(ODF.namespaces)>" + renderer.automaticStyles()
             + "<office:body><office:text>" + (body.isEmpty ? "<text:p/>" : body)
@@ -77,9 +87,9 @@ public struct ODTWriter: Sendable {
             ODF.header + "<office:document-meta \(ODF.namespaces)><office:meta>"
             + "<dc:title>\(renderer.escape(title))</dc:title><meta:generator>Swift-MD</meta:generator>"
             + "</office:meta></office:document-meta>"
-        let pictures = renderer.pictures.map {
-            "<manifest:file-entry manifest:full-path=\"\($0.path)\" manifest:media-type=\"\($0.format.rawValue)\"/>"
-        }
+        let pagePictures = options.pages?.pictures ?? []
+        let pictures = (renderer.pictures.map { ($0.path, $0.format.rawValue) } + pagePictures.map { ($0.path, $0.mediaType) })
+            .map { "<manifest:file-entry manifest:full-path=\"\($0.0)\" manifest:media-type=\"\($0.1)\"/>" }
         let formulas = renderer.formulas.map { (formula: (directory: String, content: Data)) -> String in
             let object: String =
                 "<manifest:file-entry manifest:full-path=\"\(formula.directory)/\" manifest:version=\"1.4\""
@@ -102,6 +112,7 @@ public struct ODTWriter: Sendable {
             ("META-INF/manifest.xml", Data(manifest.utf8)),
         ]
         entries += renderer.pictures.map { ($0.path, $0.data) }
+        entries += pagePictures.map { ($0.path, $0.data) }
         entries += renderer.formulas.map { ($0.directory + "/content.xml", $0.content) }
         let data: Data
         do {
@@ -127,7 +138,7 @@ private enum ParagraphContext {
 }
 
 /// The narrower text width of A4 and Letter with one-inch margins, in points.
-private let textWidth = 451.0
+private let defaultTextWidth = 451.0
 
 private struct ODTRenderer {
     let document: SemanticDocument
@@ -150,15 +161,87 @@ private struct ODTRenderer {
     private var listDepth = 0
     private var usesInlineMath = false
     /// The widest picture allowed where the content is written, in points.
-    private var maximumWidth = textWidth
+    private var maximumWidth: Double
+    private let textWidth: Double
+    /// Styles of paragraphs that start a master page, which stand in `content.xml`.
+    private var pageStarts = ""
+    private var pageStartCount = 0
     /// The block being written, for diagnostics.
     private var range: MarkdownByteRange?
     private var cursor = ArtifactCursor()
 
-    init(document: SemanticDocument, artifacts: ArtifactStore) {
+    init(document: SemanticDocument, artifacts: ArtifactStore, textWidth: Double) {
         self.document = document
+        self.textWidth = textWidth
+        maximumWidth = textWidth
         self.artifacts = artifacts
         anchors = Set(document.headings.map(\.anchor).filter { !$0.isEmpty })
+    }
+
+    // MARK: Pages
+
+    /// The document's blocks with master pages at the cover, the first page of the text and the chapters.
+    mutating func pages(_ pages: ODTPages) throws -> String {
+        var result = ""
+        if let cover = pages.cover {
+            for (index, line) in cover.lines.enumerated() {
+                let style = index == 0 ? "Title" : "Subtitle"
+                let name = pageStart(
+                    parent: style, master: index == 0 ? cover.master : nil, number: pages.firstPageNumber,
+                    color: cover.textColor)
+                result += "<text:p text:style-name=\"\(name)\">\(text(line))</text:p>"
+            }
+        }
+        for (index, block) in document.blocks.enumerated() {
+            var master = index == 0 ? pages.textMaster : nil
+            if let chapter = pages.chapterMaster, case .heading(let level, _, _) = block.content,
+                level.clampedHeadingLevel == pages.chapterLevel
+            {
+                master = chapter
+            }
+            let body = try blocks([block], context: .body, depth: 0)
+            guard let master else {
+                result += body
+                continue
+            }
+            let number = result.isEmpty ? pages.firstPageNumber : nil
+            // The first paragraph starts the page, also inside a list. Before a table stands a paragraph without height.
+            let attribute = "text:style-name=\""
+            if !body.hasPrefix("<table:"),
+                let paragraph = body.range(of: "<text:[ph] \(attribute)", options: .regularExpression),
+                let end = body.range(of: "\"", range: paragraph.upperBound..<body.endIndex)
+            {
+                let name = pageStart(
+                    parent: String(body[paragraph.upperBound..<end.lowerBound]), master: master, number: number)
+                result += body[..<paragraph.upperBound] + name + body[end.lowerBound...]
+            } else {
+                let name = pageStart(parent: "Body", master: master, number: number, isEmpty: true)
+                result += "<text:p text:style-name=\"\(name)\"/>" + body
+            }
+        }
+        if document.blocks.isEmpty {
+            let name = pageStart(
+                parent: "Body", master: pages.textMaster, number: result.isEmpty ? pages.firstPageNumber : nil)
+            result += "<text:p text:style-name=\"\(name)\"/>"
+        }
+        return result
+    }
+
+    /// The name of a style like another that starts a master page.
+    private mutating func pageStart(
+        parent: String, master: String?, number: Int? = nil, color: String? = nil, isEmpty: Bool = false
+    ) -> String {
+        pageStartCount += 1
+        let name = "PageStart\(pageStartCount)"
+        var properties = ""
+        if master != nil, let number { properties += " style:page-number=\"\(number)\"" }
+        if isEmpty { properties += " fo:margin-top=\"0pt\" fo:margin-bottom=\"0pt\" fo:line-height=\"1pt\"" }
+        pageStarts +=
+            "<style:style style:name=\"\(name)\" style:family=\"paragraph\" style:parent-style-name=\"\(parent)\""
+            + (master.map { " style:master-page-name=\"\($0)\"" } ?? "") + ">"
+            + (properties.isEmpty ? "" : "<style:paragraph-properties\(properties)/>")
+            + (color.map { "<style:text-properties fo:color=\"\($0)\"/>" } ?? "") + "</style:style>"
+        return name
     }
 
     // MARK: Blocks
@@ -496,7 +579,7 @@ private struct ODTRenderer {
                 "<style:style style:name=\"InlineMath\" style:family=\"graphic\"><style:graphic-properties"
                 + " style:vertical-pos=\"from-top\" style:vertical-rel=\"baseline\" fo:border=\"none\"/></style:style>"
         }
-        return result + "</office:automatic-styles>"
+        return result + pageStarts + "</office:automatic-styles>"
     }
 
     // MARK: Text
@@ -628,6 +711,14 @@ private enum ODF {
                 + " fo:margin-top=\"0.16in\"\(pageBreak)/><style:text-properties fo:font-weight=\"bold\""
                 + " fo:font-size=\"\(pointSize)pt\"/></style:style>"
         }
+        if options.pages?.cover != nil {
+            xml +=
+                "<style:style style:name=\"Title\" style:family=\"paragraph\" style:parent-style-name=\"Body\">"
+                + "<style:paragraph-properties fo:margin-bottom=\"12pt\"/><style:text-properties fo:font-weight=\"bold\""
+                + " fo:font-size=\"\(size + 17)pt\"/></style:style>"
+                + "<style:style style:name=\"Subtitle\" style:family=\"paragraph\" style:parent-style-name=\"Body\">"
+                + "<style:text-properties fo:font-size=\"\(size + 3)pt\"/></style:style>"
+        }
         for alignment in ["left", "center", "right"] {
             for header in [false, true] {
                 let name = (header ? "Header" : "Cell") + alignment.capitalized
@@ -655,6 +746,10 @@ private enum ODF {
         xml +=
             "<text:notes-configuration text:note-class=\"footnote\" style:num-format=\"1\" text:start-value=\"0\""
             + " text:footnotes-position=\"page\" text:start-numbering-at=\"document\" text:default-style-name=\"Footnote\"/>"
+        if let pages = options.pages {
+            return xml + "</office:styles><office:automatic-styles>\(pages.automaticStyles)</office:automatic-styles>"
+                + "<office:master-styles>\(pages.masterStyles)</office:master-styles></office:document-styles>"
+        }
         let width = options.paper == .letter ? "8.5in" : "21cm"
         let height = options.paper == .letter ? "11in" : "29.7cm"
         return xml + "</office:styles><office:automatic-styles><style:page-layout style:name=\"PageLayout\">"

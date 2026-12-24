@@ -9,6 +9,41 @@ can be restyled in Word, Pages or LibreOffice.
 | `paper` | `.a4` | `.a4` or `.letter` |
 | `bodyFontSize` | 11 | 8 to 24 points; others throw `invalidOptions` |
 | `headingPageBreak` | `false` | Starts every heading on a new page |
+| `pages` | `nil` | Pages with headers, footers, columns and backgrounds, instead of `paper` |
+
+## Pages
+
+`pages` takes the page parts of a document as markup. The writer puts them into the package and starts the
+sections: a cover, the text before the first chapter and one for each heading of `chapterLevel`, if `chapter`
+(DOCX) or `chapterMaster` (ODT) is set. Pictures and tables fit `columnWidth`. The writers don't know where the
+parts come from, so they need no particular version of Swift-Styles. Its `DOCXPageProjector` and
+`ODTPageProjector` write them from a page style, in releases after 0.2.1:
+
+```swift
+let parts = try DOCXPageProjector.parts(for: pageStyle, theme: theme, info: info)
+func section(_ kind: DOCXPageParts.Section) -> DOCXPages.Section {
+    .init(
+        first: parts.sectionProperties(kind, isFirst: true),
+        following: parts.sectionProperties(kind, isFirst: false))
+}
+let pages = DOCXPages(
+    files: parts.files.map {
+        .init(
+            kind: $0.kind == .header ? .header : .footer, name: $0.name, relationshipID: $0.relationshipID,
+            xml: $0.xml)
+    },
+    background: parts.background, settings: parts.settings,
+    cover: .init(section: section(.cover), lines: [title, author], textColor: parts.coverTextColor),
+    text: section(.text), chapter: parts.chaptersAreSections ? section(.chapter) : nil,
+    chapterLevel: info.chapterLevel, columnWidth: parts.columnWidth)
+let output = try DOCXWriter(options: DOCXOptions(pages: pages)).write(document, title: title)
+```
+
+`ODTPages` has the same names as `ODTPageParts`. Names that collide with the writer's own files or can't stand in
+a package throw `invalidOptions`. The markup itself is not checked.
+
+LibreOffice 24.2 reads the header of a chapter's first page from a DOCX file but can show the running header there.
+In ODT it shows the right one. The files have not been opened in Word.
 
 ## Content
 
