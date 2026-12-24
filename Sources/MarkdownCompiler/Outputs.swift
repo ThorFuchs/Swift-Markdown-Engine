@@ -173,10 +173,18 @@ extension FrozenBuild {
                 files: [OutputFile(path: "document.odt", data: Array(odt.value))],
                 diagnostics: base + engineDiagnostics(odt.diagnostics))
         case .latex:
-            let latex = try LaTeXWriter().write(snapshot.semantic, artifacts: store)
-            let article = latex.value.article(title: title, paper: pageSetup.paper == .letter ? .letter : .a4)
+            let mode: ThemeMode = parameters.appearance == .dark ? .dark : .light
+            let package = theme.map { LaTeXThemeProjector.package(for: $0) }
+            let latex = try LaTeXWriter(elements: package == nil ? .plain : .themed)
+                .write(snapshot.semantic, artifacts: store)
+            let article = latex.value.article(
+                title: title, paper: pageSetup.paper == .letter ? .letter : .a4,
+                preamble: package == nil ? "" : LaTeXThemeProjector.importLines(mode: mode))
+            var files = [OutputFile(path: "document.tex", data: Array(article.utf8))]
+            if let package { files.append(OutputFile(path: "theme.sty", data: Array(package.source.utf8))) }
+            files += latex.value.files.map { OutputFile(path: $0.path, data: Array($0.data)) }
             return BuildOutput(
-                files: [OutputFile(path: "document.tex", data: Array(article.utf8))],
+                files: files,
                 diagnostics: base + engineDiagnostics(latex.diagnostics))
         case .text:
             let text = try PlainTextWriter().write(snapshot.semantic)

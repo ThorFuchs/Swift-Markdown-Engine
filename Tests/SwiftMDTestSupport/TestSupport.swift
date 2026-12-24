@@ -136,9 +136,18 @@ public enum TestSupport {
     /// nil when `pdflatex` or `pdftotext` is not installed.
     ///
     /// - Throws: ``ToolFailure`` with the log when compilation fails.
-    public static func latexText(_ source: String, files: [(path: String, data: Data)] = []) throws -> String? {
+    ///
+    /// - Parameters:
+    ///   - engine: The TeX program to run.
+    ///   - packages: Packages the text needs. Without them the answer is `nil`.
+    public static func latexText(
+        _ source: String, files: [(path: String, data: Data)] = [], engine: String = "pdflatex", packages: [String] = []
+    ) throws -> String? {
         #if os(macOS) || os(Linux)
-        guard let latex = executable("pdflatex"), let pdftotext = executable("pdftotext") else { return nil }
+        guard let latex = executable(engine), let pdftotext = executable("pdftotext") else { return nil }
+        for package in packages {
+            guard let kpsewhich = executable("kpsewhich"), (try? run(kpsewhich, [package + ".sty"])) != nil else { return nil }
+        }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `CompilationRequest.theme` also styles the LaTeX target. It writes `theme.sty` beside `document.tex` and uses its
+  commands for inline code, alerts, task boxes, tables and figures, in the appearance of the request. The document
+  then needs LuaLaTeX. Without a theme `document.tex` stays the same. `LaTeXWriter(elements: .themed)` and
+  `LaTeXDocument.article(title:paper:preamble:)` do the same without the compiler.
+
+### Changed
+
+- Swift-Styles is required from 0.3.1.
+
+### Fixed
+
+- The LaTeX target includes the pictures that `document.tex` refers to. They were missing from the output.
+
 ## 0.3.0
 
 ### Added
