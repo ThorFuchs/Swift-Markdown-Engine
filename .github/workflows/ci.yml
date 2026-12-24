@@ -4,7 +4,9 @@ name: CI
 # repositories' workflows are deliberately not imported.
 
 on:
+  # Branches run through their pull request. A push run beside it would test the same commit twice.
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -16,7 +18,8 @@ defaults:
     shell: bash
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A newer commit of a pull request replaces the older run. Runs on main are never cancelled.
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
