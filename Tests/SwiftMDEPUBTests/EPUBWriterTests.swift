@@ -133,3 +133,20 @@ private func artifacts() -> ArtifactStore {
     bad.identifier = ""
     #expect(throws: EPUBError.invalidMetadata) { try write("x", metadata: bad) }
 }
+
+@Test func aBookShowsOneOfTwoAppearances() throws {
+    let request = ArtifactRequest.diagram(language: "mermaid", source: "A\n")
+    var artifacts = ArtifactStore()
+    artifacts.add(Artifact(data: TestSupport.svg, format: .svg, appearance: .light), for: request)
+    artifacts.add(Artifact(data: TestSupport.svg + Data(" ".utf8), format: .svg, appearance: .dark), for: request)
+    let entries = TestSupport.entries(try write("```mermaid\nA\n```\n", artifacts: artifacts).value)
+    func text(_ name: String) throws -> String {
+        String(decoding: try #require(entries.first { $0.name == name }).data, as: UTF8.self)
+    }
+    // The content has both pictures, so the style sheet must hide one in each color scheme.
+    let content = try text("EPUB/content.xhtml")
+    #expect(content.contains("appearance-light") && content.contains("appearance-dark"))
+    let css = try text("EPUB/style.css")
+    #expect(css.contains("\nimg.appearance-dark { display: none; }"))
+    #expect(css.contains("@media (prefers-color-scheme: dark) { img.appearance-light { display: none; }"))
+}

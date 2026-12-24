@@ -41,6 +41,9 @@
 
 ### Fixed
 
+- An EPUB with light and dark diagrams shows the one for the reader's color scheme instead of both. A quote
+  uses the full width of the page, as in the other formats.
+
 - `SwiftUIMD`: a list bullet sits beside the first line of its item. It was drawn at the top of the line.
 - `SwiftUIMD`: text with bold, italic, code, links or formulas gets the theme's line spacing. It was laid out
   with the font's own spacing, tighter than plain text beside it.
