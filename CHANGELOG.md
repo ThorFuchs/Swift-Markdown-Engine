@@ -11,7 +11,7 @@
 
 ### Changed
 
-- Swift-Styles is required from 0.3.1.
+- Swift-Styles is required from 0.3.2. Version 0.3.1 doesn't build with Swift 6.3 (Xcode 26).
 
 ### Fixed
 
