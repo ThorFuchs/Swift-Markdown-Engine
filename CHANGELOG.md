@@ -30,7 +30,10 @@
     example, and no surface for footnotes.
   - A product that links `SwiftUIMDCore` or `MarkdownSession` now links `DocumentStyles` too, which needs
     Foundation only.
-- Swift-Diagram-Engine is used from its releases, minor-compatible from 0.7.0, instead of a pinned revision.
+- Swift-Diagram-Engine, Swift-Styles, Swift-ZIP, Swift-Math-Engine (from 1.2.0) and Swift-Typst are accepted up to
+  their next major version. Version 0.1.0 stopped at the next minor one, so an app could not use their newest
+  releases with this package.
+- Swift-Diagram-Engine is used from its releases, from 0.7.0, instead of a pinned revision.
   On Linux the `Diagrams` trait, which is on by default, now needs `pkg-config`, `libharfbuzz-dev` and
   `libfreetype-dev`. Without that trait nothing is added.
 - `StoredZIPArchive` comes from Swift-ZIP 0.1 (`ZIPFormat`). `SwiftMD` keeps the name as a type alias, and

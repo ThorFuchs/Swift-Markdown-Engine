@@ -41,20 +41,22 @@ var products: [Product] = [
     .executable(name: "swift-markdown", targets: ["swift-markdown"]),
 ]
 
+// Platform packages are accepted up to their next major version, also below 1.0. A narrower range or a pin would
+// keep an app from resolving their newest releases together.
 var dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/ThorFuchs/Swift-GFM.git", from: "1.3.0"),
     .package(url: "https://github.com/ThorFuchs/Swift-Highlight.git", from: "1.1.0"),
     // The deterministic stored archives of the EPUB, DOCX and ODT writers.
-    .package(url: "https://github.com/ThorFuchs/Swift-ZIP.git", .upToNextMinor(from: "0.1.0")),
+    .package(url: "https://github.com/ThorFuchs/Swift-ZIP.git", from: "0.1.0"),
     // DocumentStyles. Swift-DocStudio declares the same module, so a graph holds only one of the two.
-    .package(url: "https://github.com/ThorFuchs/Swift-Styles.git", .upToNextMinor(from: "0.1.0")),
+    .package(url: "https://github.com/ThorFuchs/Swift-Styles.git", from: "0.1.0"),
     // Trait `Math`: SwiftUIMDMath on Apple platforms, MarkdownEngineMath everywhere.
-    .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", .upToNextMinor(from: "1.0.1")),
+    .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", from: "1.2.0"),
     // Trait `Diagrams`: SwiftUIMDDiagrams on Apple platforms, MarkdownEngineDiagrams everywhere.
     // Replaces Swift-Diagrams 0.3, whose products the Diagram Engine keeps, so `Diagrams` exists once.
-    .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", .upToNextMinor(from: "0.7.0")),
+    .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", from: "0.7.0"),
     // Trait `PDF`: MarkdownEnginePDF typesets the Typst target with the embedded Typst compiler.
-    .package(url: "https://github.com/ThorFuchs/Swift-Typst.git", .upToNextMinor(from: "1.7.0")),
+    .package(url: "https://github.com/ThorFuchs/Swift-Typst.git", from: "1.7.0"),
 ]
 
 let gfm = Target.Dependency.product(name: "SwiftGFM", package: "Swift-GFM")
