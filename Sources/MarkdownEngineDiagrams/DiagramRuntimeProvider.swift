@@ -5,6 +5,8 @@ import MarkdownSemantics
 #if canImport(DiagramRuntime)
 import DiagramRuntime
 import Diagrams
+@_exported import struct MarkdownDiagramStyle.DiagramDocumentStyle
+import enum SwiftUIMDCore.RichArtifactAppearance
 
 /// Diagram artwork from a Swift-Diagram-Engine runtime, a real provider on
 /// every platform.
@@ -17,23 +19,31 @@ import Diagrams
 /// refuses. Input the backend rejects is a representation failure.
 ///
 /// The identity names every registered backend with its engine version, so
-/// a new engine release changes every diagram's render key.
+/// a new engine release changes every diagram's render key. With a
+/// ``documentStyle`` the identity names the style too.
 public struct DiagramRuntimeProvider: ArtifactProvider {
     /// The runtime every render goes through.
     public let runtime: DiagramRuntime
+    /// The document style every diagram takes on, or nil for the engines' own look.
+    public let documentStyle: DiagramDocumentStyle?
     public let identity: ProviderIdentity
     private let fenceLanguages: [String: DiagramLanguage]
 
     /// Creates a provider over a runtime. Set `isTestDouble` when the
     /// runtime's registry holds test backends, so every result says so.
+    /// `documentStyle` is normally that of the request's theme:
+    /// `DiagramDocumentStyle(theme)`.
     @MainActor
-    public init(runtime: DiagramRuntime, isTestDouble: Bool = false) {
+    public init(runtime: DiagramRuntime, documentStyle: DiagramDocumentStyle? = nil, isTestDouble: Bool = false) {
         self.runtime = runtime
+        self.documentStyle = documentStyle
         let versions = runtime.registry.descriptors
             .map { "\($0.language.id)@\($0.engineVersion)" }
             .sorted()
         identity = ProviderIdentity(
-            name: "Swift-Diagram-Engine", version: versions.isEmpty ? "no-backends" : versions.joined(separator: ","),
+            name: "Swift-Diagram-Engine",
+            version: (versions.isEmpty ? "no-backends" : versions.joined(separator: ","))
+                + (documentStyle.map { "/" + $0.identity } ?? ""),
             isTestDouble: isTestDouble)
         var languages: [String: DiagramLanguage] = [:]
         for language in DiagramLanguage.known { languages[language.id] = language }
@@ -66,9 +76,10 @@ public struct DiagramRuntimeProvider: ArtifactProvider {
             throw .missingCapability("\(fence) is not a diagram language the Diagram Engine knows.")
         }
         if Task.isCancelled { throw .cancelled }
+        let appearance: RichArtifactAppearance = job.parameters.appearance == .dark ? .dark : .light
         let request = DiagramRequest(
-            language: language, source: job.input,
-            appearance: job.parameters.appearance == .dark ? .dark : .light)
+            language: language, source: job.input, appearance: appearance == .dark ? .dark : .light,
+            style: documentStyle?.style(for: appearance))
         let artwork: DiagramArtwork
         do {
             artwork = try await runtime.render(request)

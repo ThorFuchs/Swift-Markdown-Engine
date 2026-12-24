@@ -7,10 +7,14 @@
 - `CompilationRequest.theme` styles HTML pages and EPUB books with a DocumentStyles `ResolvedTheme`. An HTML page
   uses the appearance of the request; a book has light and dark, and the reading system picks one. Without a
   theme the output stays the same. Fonts are named in the CSS but not embedded. The other targets don't read it.
+- A theme can style the parts of a diagram, such as nodes, edges and notes, with the roles `diagram.node` to
+  `diagram.legend` of Swift-Styles 0.3. `DiagramDocumentStyle` passes them to Mermaid, PlantUML and Graphviz. A theme
+  without these roles keeps its diagrams and their identity.
+- Diagrams in exported documents can follow the theme too: `DiagramRuntimeProvider(runtime:documentStyle:)`.
 
 ### Changed
 
-- Swift-Styles is required from 0.2.1, which has the CSS for books. `MarkdownCompiler` now links `DocumentStyles`,
+- Swift-Styles is required from 0.3.0 and Swift-Diagram-Engine from 0.8.0. `MarkdownCompiler` now links `DocumentStyles`,
   which needs Foundation only.
 
 ## 0.2.0
