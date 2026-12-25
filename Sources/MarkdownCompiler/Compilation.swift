@@ -40,7 +40,7 @@ public struct CompilationRequest: Sendable {
     /// Work bounds.
     public var budget: ResourceBudget
     /// Free-form build metadata, recorded in the manifest. `title`,
-    /// `author` and `language` override the document's front matter.
+    /// `subtitle`, `author`, `language` and `date` override the document's front matter.
     public var metadata: [String: String]
     /// Trusted CSS added to HTML and EPUB pages, such as
     /// `SwiftMathMLProvider.pageStylesheet` for the MathML it renders.
@@ -57,6 +57,12 @@ public struct CompilationRequest: Sendable {
     /// HTML, EPUB, LaTeX, DOCX and ODT use it when the ``theme`` sets one of the roles `code.keyword` to `code.name`.
     /// Otherwise the output stays the same.
     public var codeTokenizer: CodeTokenizer?
+    /// Whether title, subtitle, author and date stand before the text. They come from the front matter and
+    /// ``metadata``, and only what is given is written. A first heading with the same words stays.
+    public var titleBlock: Bool
+    /// The table of contents before the text, nil for none. HTML, Typst, PDF, LaTeX, DOCX and ODT have it; an e-book
+    /// always has its own.
+    public var contents: TableOfContents?
     /// Typesets the Typst project as PDF for ``OutputTarget/pdf``, for
     /// example Swift-Typst via MarkdownEnginePDF. Without it the PDF target
     /// fails with ``PDFRenderingError/unavailable``.
@@ -74,7 +80,7 @@ public struct CompilationRequest: Sendable {
         converters: [ArtifactConverter] = [], preferredFormats: [String] = ["application/mathml+xml", "image/svg+xml", "image/png"],
         policy: PublicationPolicy = .preview, budget: ResourceBudget = .unlimited, metadata: [String: String] = [:],
         stylesheets: [String] = [], theme: ResolvedTheme? = nil, pdf: PDFRenderer? = nil, pageSetup: PageSetup = PageSetup(),
-        codeTokenizer: CodeTokenizer? = nil
+        codeTokenizer: CodeTokenizer? = nil, titleBlock: Bool = false, contents: TableOfContents? = nil
     ) {
         self.source = source
         self.profile = profile
@@ -92,6 +98,8 @@ public struct CompilationRequest: Sendable {
         self.stylesheets = stylesheets
         self.theme = theme
         self.codeTokenizer = codeTokenizer
+        self.titleBlock = titleBlock
+        self.contents = contents
         self.pdf = pdf
         self.pageSetup = pageSetup
     }
@@ -156,6 +164,10 @@ public struct FrozenBuild: Sendable {
     public let theme: ResolvedTheme?
     /// Finds the words of code, nil if the theme doesn't style them.
     public let codeTokenizer: CodeTokenizer?
+    /// Whether a title block stands before the text.
+    public let titleBlock: Bool
+    /// The table of contents before the text, nil for none.
+    public let contents: TableOfContents?
     /// Page setup of the office and LaTeX targets, frozen with the build.
     public let pageSetup: PageSetup
     /// Counter values when the build was frozen.
@@ -251,7 +263,8 @@ public enum Compiler {
             providers: request.providers.map(\.identity), mathContextProvider: request.mathContext?.identity,
             metadata: request.metadata, typstMath: request.typstMath, converters: request.converters,
             pdf: request.pdf, stylesheets: request.stylesheets, theme: request.theme,
-            codeTokenizer: request.theme?.stylesCodeWords == true ? request.codeTokenizer : nil, pageSetup: request.pageSetup, counters: counters.snapshot,
+            codeTokenizer: request.theme?.stylesCodeWords == true ? request.codeTokenizer : nil,
+            titleBlock: request.titleBlock, contents: request.contents, pageSetup: request.pageSetup, counters: counters.snapshot,
             inputProblems: inputProblems, resolution: resolution)
     }
 

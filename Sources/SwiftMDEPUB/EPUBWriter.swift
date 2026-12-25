@@ -109,6 +109,8 @@ public struct EPUBWriter: Sendable {
 
         var html = options.html
         html.resourceLinking = .files(prefix: "images/")
+        // Reading systems show the navigation document.
+        html.opening?.contents = nil
         let body: WriterOutput<HTMLBody>
         do {
             body = try HTMLWriter(options: html).body(document, artifacts: artifacts)
@@ -169,7 +171,7 @@ public struct EPUBWriter: Sendable {
         var entries: [(name: String, data: Data)] = [
             ("mimetype", Data("application/epub+zip".utf8)), ("META-INF/container.xml", Data(container.utf8)),
             ("EPUB/package.opf", Data(package.utf8)), ("EPUB/nav.xhtml", Data(navigation.utf8)),
-            ("EPUB/content.xhtml", Data(content.utf8)), ("EPUB/style.css", Data(options.stylesheet.utf8)),
+            ("EPUB/content.xhtml", Data(content.utf8)), ("EPUB/style.css", Data((HTMLWriter.openingStylesheet(for: html.opening) + options.stylesheet).utf8)),
         ]
         entries += body.value.resources.map { ("EPUB/images/" + $0.name, $0.data) }
         if options.includesSource { entries.append(("EPUB/source.md", Data(document.source.utf8))) }
@@ -202,31 +204,9 @@ public struct EPUBWriter: Sendable {
     private static func outline(_ headings: [SemanticHeading], title: String) -> String {
         let entries = headings.filter { !$0.anchor.isEmpty }
         guard !entries.isEmpty else { return "<ol><li><a href=\"content.xhtml\">\(title)</a></li></ol>" }
-        var result = ""
-        // The levels of the open lists; a deeper heading opens a list inside the previous entry.
-        var levels: [Int] = []
-        for heading in entries {
-            if let last = levels.last, heading.level > last {
-                result += "\n<ol>"
-                levels.append(heading.level)
-            } else if levels.isEmpty {
-                result += "<ol>"
-                levels.append(heading.level)
-            } else {
-                // Close the lists whose parent entry is at this heading's level or deeper.
-                while levels.count > 1, heading.level <= levels[levels.count - 2] {
-                    result += "</li>\n</ol>"
-                    levels.removeLast()
-                }
-                result += "</li>"
-            }
-            let text = heading.text.isEmpty ? heading.anchor : heading.text
-            result +=
-                "\n<li><a href=\"content.xhtml\(XMLText.escape(String.fragmentLink(heading.anchor)))\">"
-                + "\(XMLText.escape(XMLText.sanitize(text).text))</a>"
+        return SemanticHeading.nestedList(entries) { heading in
+            "<a href=\"content.xhtml\(XMLText.escape(String.fragmentLink(heading.anchor)))\">"
+                + "\(XMLText.escape(XMLText.sanitize(heading.entryText).text))</a>"
         }
-        result += "</li>"
-        for _ in levels.dropFirst() { result += "\n</ol></li>" }
-        return result + "\n</ol>"
     }
 }

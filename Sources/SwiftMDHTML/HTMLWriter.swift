@@ -86,18 +86,23 @@ public struct HTMLOptions: Sendable {
     /// Marks the words of fenced code with `<span class="code-keyword">` and so on, the classes of a Swift-Styles
     /// theme. ``codeHighlighter`` comes first.
     public var codeTokenizer: CodeTokenizer?
+    /// The title block and the table of contents before the text. The elements have the classes of a Swift-Styles
+    /// theme: `document-title`, `document-subtitle`, `document-byline` and `contents`.
+    public var opening: DocumentOpening?
 
     /// Creates options.
     public init(
         rawHTML: HTMLRawPolicy = .escape, resourceLinking: HTMLResourceLinking = .files(prefix: "assets/"),
         mathFormats: [Artifact.Format] = [.svg, .mathML, .png, .jpeg],
-        codeHighlighter: CodeHighlighter? = nil, codeTokenizer: CodeTokenizer? = nil
+        codeHighlighter: CodeHighlighter? = nil, codeTokenizer: CodeTokenizer? = nil,
+        opening: DocumentOpening? = nil
     ) {
         self.rawHTML = rawHTML
         self.resourceLinking = resourceLinking
         self.mathFormats = mathFormats
         self.codeHighlighter = codeHighlighter
         self.codeTokenizer = codeTokenizer
+        self.opening = opening
     }
 }
 
@@ -121,6 +126,8 @@ public struct HTMLBlock: Sendable, Hashable {
 
 /// A document's HTML body, block by block.
 public struct HTMLBody: Sendable {
+    /// The title block and the table of contents, or an empty string without ``HTMLOptions/opening``.
+    public let opening: String
     /// The top-level blocks in document order.
     public let blocks: [HTMLBlock]
     /// The footnotes section, or an empty string when there are no footnotes.
@@ -128,9 +135,9 @@ public struct HTMLBody: Sendable {
     /// The pictures referenced as files; empty with ``HTMLResourceLinking/embedded``.
     public let resources: [HTMLResource]
 
-    /// The blocks followed by the footnotes.
+    /// The opening and the blocks, followed by the footnotes.
     public var html: String {
-        blocks.map(\.html).joined(separator: "\n") + (footnotes.isEmpty ? "" : "\n" + footnotes)
+        (opening.isEmpty ? "" : opening + "\n") + blocks.map(\.html).joined(separator: "\n") + (footnotes.isEmpty ? "" : "\n" + footnotes)
     }
 }
 
@@ -158,6 +165,7 @@ public struct HTMLWriter: Sendable {
         -> WriterOutput<HTMLBody>
     {
         var renderer = HTMLRenderer(document: document, artifacts: artifacts, options: options)
+        let opening = options.opening.map { renderer.opening($0) } ?? ""
         var blocks: [HTMLBlock] = []
         for block in document.blocks {
             blocks.append(
@@ -166,7 +174,7 @@ public struct HTMLWriter: Sendable {
                     byteRange: block.byteRange))
         }
         let footnotes = try renderer.footnoteSection()
-        let body = HTMLBody(blocks: blocks, footnotes: footnotes, resources: renderer.resources)
+        let body = HTMLBody(opening: opening, blocks: blocks, footnotes: footnotes, resources: renderer.resources)
         return WriterOutput(value: body, diagnostics: document.diagnostics + renderer.diagnostics)
     }
 }
@@ -188,6 +196,26 @@ private struct HTMLRenderer {
         self.artifacts = artifacts
         self.options = options
         anchors = Set(document.headings.map(\.anchor))
+    }
+
+    // MARK: Opening
+
+    mutating func opening(_ opening: DocumentOpening) -> String {
+        var parts = opening.lines.map { "<p class=\"document-\($0.line.rawValue)\">\(escape($0.text))</p>" }
+        if let contents = opening.contents {
+            let headings = contents.headings(of: document)
+            if !headings.isEmpty {
+                let title = contents.title.isEmpty ? "" : "<p class=\"contents-title\">\(escape(contents.title))</p>\n"
+                let list = SemanticHeading.nestedList(headings) { heading in
+                    // The class stands on the link, so that the style of an entry doesn't reach those inside it.
+                    "<a class=\"\(heading.level <= 1 ? "contents-chapter" : "contents-entry")\""
+                        + " href=\"\(XMLText.escape(String.fragmentLink(heading.anchor)))\">"
+                        + "\(XMLText.escape(XMLText.sanitize(heading.entryText).text))</a>"
+                }
+                parts.append("<nav class=\"contents\">\n\(title)\(list)\n</nav>")
+            }
+        }
+        return parts.joined(separator: "\n")
     }
 
     // MARK: Blocks

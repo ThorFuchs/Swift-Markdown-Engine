@@ -17,10 +17,17 @@
   `MarkdownEngineHighlight`, or a tokenizer of its own, as `CompilationRequest.codeTokenizer`. Without it, or with a
   theme that sets none of these roles, the files stay the same. `HTMLOptions`, `LaTeXWriter`, `DOCXWriter` and
   `ODTWriter` take it too. `CodeTokenPalette(_:mode:)` gives the same colors to the native views.
+- `CompilationRequest.titleBlock` writes title, subtitle, author and date before the text, and
+  `CompilationRequest.contents` a table of contents. HTML, Typst, PDF, LaTeX, DOCX and ODT have both; an e-book gets
+  the title block and keeps its own navigation. A theme styles them with the roles `document.title` to
+  `contents.chapter`. Without the two options the files stay the same. The CLI has `--title-block` and
+  `--contents <levels>`, the writers take a `DocumentOpening`. A DOCX file has no page numbers in its contents until
+  Word updates them, which it offers when it opens the file. LaTeX needs two runs.
+- Front matter can have a `subtitle`.
 
 ### Changed
 
-- Swift-Styles is required from 0.4.0.
+- Swift-Styles is required from 0.5.0.
 
 ### Fixed
 

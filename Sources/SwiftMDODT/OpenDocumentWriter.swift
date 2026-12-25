@@ -33,17 +33,22 @@ public struct ODTOptions: Sendable, Hashable {
     public var pages: ODTPages?
     /// The look of the document, instead of the writer's own styles.
     public var theme: ODTTheme?
+    /// The title block and the table of contents before the text. The contents are an index that LibreOffice can
+    /// update; its page numbers are references. A ``theme`` needs the styles `Byline`, `TOCHeading` and `TOC1` to
+    /// `TOC6` of Swift-Styles 0.5 or later.
+    public var opening: DocumentOpening?
 
     /// Creates options.
     public init(
         paper: Paper = .a4, bodyFontSize: Int = 11, headingPageBreak: Bool = false, pages: ODTPages? = nil,
-        theme: ODTTheme? = nil
+        theme: ODTTheme? = nil, opening: DocumentOpening? = nil
     ) {
         self.paper = paper
         self.bodyFontSize = bodyFontSize
         self.headingPageBreak = headingPageBreak
         self.pages = pages
         self.theme = theme
+        self.opening = opening
     }
 }
 
@@ -89,9 +94,10 @@ public struct ODTWriter: Sendable {
             document: document, artifacts: artifacts, theme: options.theme, codeTokenizer: codeTokenizer,
             headingPageBreak: options.headingPageBreak,
             textWidth: options.pages?.columnWidth ?? defaultTextWidth)
+        let opening = options.opening.map { renderer.opening($0) } ?? ""
         let body =
-            try options.pages.map { try renderer.pages($0) }
-            ?? renderer.blocks(document.blocks, context: renderer.text, depth: 0)
+            try options.pages.map { try renderer.pages($0, opening: opening) }
+            ?? opening + renderer.blocks(document.blocks, context: renderer.text, depth: 0)
         let content =
             ODF.header + "<office:document-content \(ODF.namespaces)>" + renderer.automaticStyles()
             + "<office:body><office:text>" + (body.isEmpty ? "<text:p/>" : body)
@@ -203,6 +209,8 @@ private struct ODTRenderer {
     /// Styles like a named one with other distances. An automatic style can't build on another automatic one.
     private var derived: [(parent: String, properties: String, tab: String?)] = []
     private var pageStartCount = 0
+    /// The levels with an entry in the table of contents.
+    private var contentsLevels: Set<Int> = []
     /// The block being written, for diagnostics.
     private var range: MarkdownByteRange?
     private var cursor = ArtifactCursor()
@@ -224,10 +232,50 @@ private struct ODTRenderer {
     /// The context of the document's own blocks.
     var text: ParagraphContext { theme == nil ? .body : ParagraphContext(style: "Normal") }
 
+    // MARK: Opening
+
+    mutating func opening(_ opening: DocumentOpening) -> String {
+        var result = ""
+        for (line, text) in opening.lines {
+            result += "<text:p text:style-name=\"\(line.rawValue.capitalized)\">\(self.text(text))</text:p>"
+        }
+        guard let contents = opening.contents else { return result }
+        let headings = contents.headings(of: document)
+        guard !headings.isEmpty else { return result }
+        // An update of the index uses the templates. Until then its text is the one below.
+        var source = "<text:index-title-template text:style-name=\"TOCHeading\">\(escape(contents.title))</text:index-title-template>"
+        for level in 1...contents.depth {
+            source +=
+                "<text:table-of-content-entry-template text:outline-level=\"\(level)\" text:style-name=\"TOC\(level)\">"
+                + "<text:index-entry-link-start text:style-name=\"IndexLink\"/><text:index-entry-text/>"
+                + "<text:index-entry-tab-stop style:type=\"right\" style:leader-char=\".\"/><text:index-entry-page-number/>"
+                + "<text:index-entry-link-end/></text:table-of-content-entry-template>"
+        }
+        var body = ""
+        if !contents.title.isEmpty {
+            body =
+                "<text:index-title text:name=\"Contents_Head\"><text:p text:style-name=\"TOCHeading\">"
+                + "\(self.text(contents.title))</text:p></text:index-title>"
+        }
+        for heading in headings {
+            let level = heading.level.clampedHeadingLevel
+            contentsLevels.insert(level)
+            body +=
+                "<text:p text:style-name=\"Entry\(level)\"><text:a xlink:type=\"simple\""
+                + " xlink:href=\"\(escape(String.fragmentLink(heading.anchor)))\" text:style-name=\"IndexLink\""
+                + " text:visited-style-name=\"IndexLink\">\(self.text(heading.entryText))<text:tab/>"
+                + "<text:bookmark-ref text:reference-format=\"page\" text:ref-name=\"\(escape(heading.anchor))\">1</text:bookmark-ref>"
+                + "</text:a></text:p>"
+        }
+        return result + "<text:table-of-content text:name=\"Contents\" text:style-name=\"Contents\">"
+            + "<text:table-of-content-source text:outline-level=\"\(contents.depth)\">\(source)</text:table-of-content-source>"
+            + "<text:index-body>\(body)</text:index-body></text:table-of-content>"
+    }
+
     // MARK: Pages
 
     /// The document's blocks with master pages at the cover, the first page of the text and the chapters.
-    mutating func pages(_ pages: ODTPages) throws -> String {
+    mutating func pages(_ pages: ODTPages, opening: String) throws -> String {
         var result = ""
         if let cover = pages.cover {
             for (index, line) in cover.lines.enumerated() {
@@ -238,14 +286,17 @@ private struct ODTRenderer {
                 result += "<text:p text:style-name=\"\(name)\">\(text(line))</text:p>"
             }
         }
+        var bodies: [(xml: String, master: String?)] = opening.isEmpty ? [] : [(opening, pages.textMaster)]
         for (index, block) in document.blocks.enumerated() {
-            var master = index == 0 ? pages.textMaster : nil
+            var master = index == 0 && opening.isEmpty ? pages.textMaster : nil
             if let chapter = pages.chapterMaster, case .heading(let level, _, _) = block.content,
                 level.clampedHeadingLevel == pages.chapterLevel
             {
                 master = chapter
             }
-            let body = try blocks([block], context: text, depth: 0)
+            bodies.append((try blocks([block], context: text, depth: 0), master))
+        }
+        for (body, master) in bodies {
             guard let master else {
                 result += body
                 continue
@@ -265,7 +316,7 @@ private struct ODTRenderer {
                 result += "<text:p text:style-name=\"\(name)\"/>" + body
             }
         }
-        if document.blocks.isEmpty {
+        if bodies.isEmpty {
             let name = pageStart(
                 parent: text.style, master: pages.textMaster, number: result.isEmpty ? pages.firstPageNumber : nil)
             result += "<text:p text:style-name=\"\(name)\"/>"
@@ -818,6 +869,17 @@ private struct ODTRenderer {
                 + " style:parent-style-name=\"\(style.parent)\">"
                 + Self.paragraphProperties(style.properties, tab: style.tab) + "</style:style>"
         }
+        if !contentsLevels.isEmpty {
+            result += "<style:style style:name=\"Contents\" style:family=\"section\"><style:section-properties/></style:style>"
+        }
+        for level in contentsLevels.sorted() {
+            // The number at the end of a line stands at the edge of the text.
+            result +=
+                "<style:style style:name=\"Entry\(level)\" style:family=\"paragraph\" style:parent-style-name=\"TOC\(level)\">"
+                + "<style:paragraph-properties><style:tab-stops><style:tab-stop style:position=\"\(points(textWidth))\""
+                + " style:type=\"right\" style:leader-style=\"dotted\" style:leader-text=\".\"/></style:tab-stops>"
+                + "</style:paragraph-properties></style:style>"
+        }
         return result + (theme?.tableStyles ?? "") + pageStarts + "</office:automatic-styles>"
     }
 
@@ -921,16 +983,21 @@ private enum ODF {
         xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.4"
         """
 
+    /// LibreOffice shows a link without a style of its own in blue.
+    private static func indexLink(_ options: ODTOptions) -> String {
+        options.opening?.contents == nil ? "" : "<style:style style:name=\"IndexLink\" style:family=\"text\"/>"
+    }
+
     static func styles(_ options: ODTOptions) -> String {
         if let theme = options.theme {
-            return header + "<office:document-styles \(namespaces)><office:styles>" + theme.styles
+            return header + "<office:document-styles \(namespaces)><office:styles>" + theme.styles + indexLink(options)
                 + "<text:notes-configuration text:note-class=\"footnote\" style:num-format=\"1\" style:num-suffix=\" \" text:start-value=\"0\""
                 + " text:footnotes-position=\"page\" text:start-numbering-at=\"document\" text:default-style-name=\"FootnoteText\""
                 + " text:citation-style-name=\"FootnoteReference\" text:citation-body-style-name=\"FootnoteReference\"/>"
                 + pages(options)
         }
         let size = options.bodyFontSize
-        var xml = header + "<office:document-styles \(namespaces)><office:styles>"
+        var xml = header + "<office:document-styles \(namespaces)><office:styles>" + indexLink(options)
         xml += """
             <style:default-style style:family="paragraph"><style:paragraph-properties fo:margin-bottom="0.08in"/>\
             <style:text-properties fo:font-family="Liberation Serif" fo:font-size="\(size)pt"/></style:default-style>\
@@ -970,13 +1037,27 @@ private enum ODF {
                 + " fo:margin-top=\"0.16in\"\(pageBreak)/><style:text-properties fo:font-weight=\"bold\""
                 + " fo:font-size=\"\(pointSize)pt\"/></style:style>"
         }
-        if options.pages?.cover != nil {
+        if options.pages?.cover != nil || options.opening != nil {
             xml +=
                 "<style:style style:name=\"Title\" style:family=\"paragraph\" style:parent-style-name=\"Body\">"
                 + "<style:paragraph-properties fo:margin-bottom=\"12pt\"/><style:text-properties fo:font-weight=\"bold\""
                 + " fo:font-size=\"\(size + 17)pt\"/></style:style>"
                 + "<style:style style:name=\"Subtitle\" style:family=\"paragraph\" style:parent-style-name=\"Body\">"
                 + "<style:text-properties fo:font-size=\"\(size + 3)pt\"/></style:style>"
+        }
+        if options.opening != nil {
+            xml +=
+                "<style:style style:name=\"Byline\" style:family=\"paragraph\" style:parent-style-name=\"Body\">"
+                + "<style:paragraph-properties fo:margin-bottom=\"18pt\"/><style:text-properties fo:color=\"#666666\"/></style:style>"
+                + "<style:style style:name=\"TOCHeading\" style:family=\"paragraph\" style:parent-style-name=\"Body\">"
+                + "<style:paragraph-properties fo:keep-with-next=\"always\" fo:margin-top=\"12pt\" fo:margin-bottom=\"6pt\"/>"
+                + "<style:text-properties fo:font-weight=\"bold\" fo:font-size=\"\(size + 4)pt\"/></style:style>"
+            for level in 1...6 {
+                xml +=
+                    "<style:style style:name=\"TOC\(level)\" style:family=\"paragraph\" style:parent-style-name=\"Body\">"
+                    + "<style:paragraph-properties fo:margin-left=\"\(12 * (level - 1))pt\" fo:margin-bottom=\"3pt\"/>"
+                    + (level == 1 ? "<style:text-properties fo:font-weight=\"bold\"/>" : "") + "</style:style>"
+            }
         }
         for alignment in ["left", "center", "right"] {
             for header in [false, true] {

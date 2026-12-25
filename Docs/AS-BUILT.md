@@ -262,6 +262,9 @@ source); macOS CI runs it strict, so every diagram must render in every target.
   the writers add what depends on the neighbors of a paragraph (`WordProcessorLayout`). A quote or an alert is a
   row of paragraphs with the same box, so code or a list two levels deep inside it moves the box to the right.
   The Typst and PDF targets don't read the theme yet, and the CLI has no option for it.
+- Before the text: `CompilationRequest.titleBlock` and `contents` become a `DocumentOpening` that every writer takes.
+  Typst and LaTeX build the contents themselves, ODT refers to the pages of bookmarks, and DOCX has a field that
+  only Word fills with page numbers. LaTeX shows at most five levels. EPUB keeps its navigation document instead.
 - Images: `LocalMedia.catalog(for:in:)` admits relative images inside the document's directory for hosts that
   publish a file; nothing is fetched and paths that leave the directory are skipped.
 - Print: the CLI resolves Typst and PDF with PDF diagram artwork, because Typst cannot draw SVG labels written

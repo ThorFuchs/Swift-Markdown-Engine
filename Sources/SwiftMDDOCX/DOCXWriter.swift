@@ -33,17 +33,22 @@ public struct DOCXOptions: Sendable, Hashable {
     public var pages: DOCXPages?
     /// The look of the document, instead of the writer's own styles.
     public var theme: DOCXTheme?
+    /// The title block and the table of contents before the text. The contents are a field without page numbers,
+    /// which only Word knows: it asks whether to update fields when it opens the document. A ``theme`` needs the styles
+    /// `Byline`, `TOCHeading` and `TOC1` to `TOC6` of Swift-Styles 0.5 or later.
+    public var opening: DocumentOpening?
 
     /// Creates options.
     public init(
         paper: Paper = .a4, bodyFontSize: Int = 11, headingPageBreak: Bool = false, pages: DOCXPages? = nil,
-        theme: DOCXTheme? = nil
+        theme: DOCXTheme? = nil, opening: DocumentOpening? = nil
     ) {
         self.paper = paper
         self.bodyFontSize = bodyFontSize
         self.headingPageBreak = headingPageBreak
         self.pages = pages
         self.theme = theme
+        self.opening = opening
     }
 }
 
@@ -96,9 +101,10 @@ public struct DOCXWriter: Sendable {
             "<w:sectPr><w:pgSz w:w=\"\(page.width)\" w:h=\"\(page.height)\"/><w:pgMar w:top=\"\(OOXML.margin)\""
             + " w:right=\"\(OOXML.margin)\" w:bottom=\"\(OOXML.margin)\" w:left=\"\(OOXML.margin)\" w:header=\"720\""
             + " w:footer=\"720\" w:gutter=\"0\"/></w:sectPr>"
+        let opening = options.opening.map { renderer.opening($0) } ?? ""
         let body =
-            try options.pages.map { try renderer.sections($0) }
-            ?? renderer.blocks(document.blocks, context: .body, depth: 0) + section
+            try options.pages.map { try renderer.sections($0, opening: opening) }
+            ?? opening + renderer.blocks(document.blocks, context: .body, depth: 0) + section
         let documentXML =
             OOXML.header
             + "<w:document \(OOXML.namespaces)>\(options.pages?.background ?? options.theme?.background ?? "")<w:body>"
@@ -155,6 +161,7 @@ public struct DOCXWriter: Sendable {
         let settings =
             OOXML.header + "<w:settings \(OOXML.namespaces)>"
             + (options.pages?.settings ?? options.theme?.settings ?? "")
+            + (renderer.hasContents ? "<w:updateFields w:val=\"true\"/>" : "")
             + (hasFootnotes ? "<w:footnotePr><w:footnote w:id=\"-1\"/><w:footnote w:id=\"0\"/></w:footnotePr>" : "")
             + "<w:compat><w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\""
             + " w:val=\"15\"/></w:compat></w:settings>"
@@ -297,6 +304,8 @@ private struct DOCXRenderer {
     private var bookmarkCount = 0
     private var drawings = 0
     private var part = Part.document
+    /// Whether the document has a table of contents, whose page numbers Word finds.
+    private(set) var hasContents = false
     /// The widest picture allowed where the content is written, in points.
     private var maximumWidth: Double
     /// The block being written, for diagnostics.
@@ -321,10 +330,45 @@ private struct DOCXRenderer {
         bookmarkCount = document.headings.count
     }
 
+    // MARK: Opening
+
+    mutating func opening(_ opening: DocumentOpening) -> String {
+        var result = ""
+        for (line, text) in opening.lines {
+            result += paragraphXML(style: line.rawValue.capitalized, extra: "", runs: run(text, style: RunStyle()))
+        }
+        guard let contents = opening.contents else { return result }
+        let headings = contents.headings(of: document)
+        guard !headings.isEmpty else { return result }
+        hasContents = true
+        if !contents.title.isEmpty {
+            result += paragraphXML(style: "TOCHeading", extra: "", runs: run(contents.title, style: RunStyle()))
+        }
+        func character(_ type: String) -> String { "<w:r><w:fldChar w:fldCharType=\"\(type)\"/></w:r>" }
+        func field(_ instruction: String) -> String {
+            character("begin") + "<w:r><w:instrText xml:space=\"preserve\"> \(instruction) </w:instrText></w:r>"
+                + character("separate")
+        }
+        // The number at the end of a line stands at the edge of the text.
+        let tab = "<w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"\(twips(textWidth))\"/></w:tabs>"
+        for (index, heading) in headings.enumerated() {
+            let name = bookmarkName(bookmarks[heading.anchor] ?? 0)
+            let number = field("PAGEREF \(name) \\h") + character("end")
+            let entry =
+                "<w:hyperlink w:anchor=\"\(name)\" w:history=\"1\">\(run(heading.entryText, style: RunStyle()))"
+                + "<w:r><w:tab/></w:r>\(number)</w:hyperlink>"
+            result += paragraphXML(
+                style: "TOC\(heading.level.clampedHeadingLevel)", extra: tab,
+                runs: (index == 0 ? field("TOC \\o &quot;1-\(contents.depth)&quot; \\h \\z \\u") : "") + entry
+                    + (index == headings.count - 1 ? character("end") : ""))
+        }
+        return result
+    }
+
     // MARK: Sections
 
     /// The document's blocks in sections: the cover, the text before the first chapter, and the chapters.
-    mutating func sections(_ pages: DOCXPages) throws -> String {
+    mutating func sections(_ pages: DOCXPages, opening: String) throws -> String {
         var parts: [(section: DOCXPages.Section, body: String)] = []
         if let cover = pages.cover {
             let color = cover.textColor.map { "<w:color w:val=\"\($0)\"/>" } ?? ""
@@ -335,12 +379,19 @@ private struct DOCXRenderer {
             }.joined()
             parts.append((cover.section, body))
         }
+        // The opening stands before the text, or on pages of its own before a chapter.
+        var opening = opening
+        if !opening.isEmpty, let first = document.blocks.first, pages.starts(first) {
+            parts.append((pages.text, opening))
+            opening = ""
+        }
         var start = document.blocks.startIndex
         while start < document.blocks.endIndex || parts.count == (pages.cover == nil ? 0 : 1) {
             let isChapter = start < document.blocks.endIndex && pages.starts(document.blocks[start])
             let next = document.blocks.indices.dropFirst(start + 1).first { pages.starts(document.blocks[$0]) }
             let end = next ?? document.blocks.endIndex
-            let body = try blocks(Array(document.blocks[start..<end]), context: .body, depth: 0)
+            let body = opening + (try blocks(Array(document.blocks[start..<end]), context: .body, depth: 0))
+            opening = ""
             parts.append((isChapter ? pages.chapter ?? pages.text : pages.text, body))
             start = end
         }
@@ -1001,13 +1052,27 @@ private enum OOXML {
                     + "<w:spacing w:before=\"240\" w:after=\"80\"/><w:outlineLvl w:val=\"\(level - 1)\"/>",
                 run: "<w:b/><w:sz w:val=\"\(pointSize)\"/><w:szCs w:val=\"\(pointSize)\"/>")
         }
-        if options.pages?.cover != nil {
+        if options.pages?.cover != nil || options.opening != nil {
             let title = (options.bodyFontSize + 17) * 2
             xml += paragraph(
                 "Title", "Title", properties: "<w:spacing w:after=\"240\"/>",
                 run: "<w:b/><w:sz w:val=\"\(title)\"/><w:szCs w:val=\"\(title)\"/>")
             xml += paragraph(
                 "Subtitle", "Subtitle", run: "<w:sz w:val=\"\(size + 6)\"/><w:szCs w:val=\"\(size + 6)\"/>")
+        }
+        if options.opening != nil {
+            xml += paragraph(
+                "Byline", "Byline", properties: "<w:spacing w:after=\"360\"/>", run: "<w:color w:val=\"666666\"/>")
+            xml += paragraph(
+                "TOCHeading", "TOC Heading", properties: "<w:keepNext/><w:spacing w:before=\"240\" w:after=\"120\"/>",
+                run: "<w:b/><w:sz w:val=\"\(size + 8)\"/><w:szCs w:val=\"\(size + 8)\"/>")
+            for level in 1...6 {
+                xml += paragraph(
+                    "TOC\(level)", "toc \(level)",
+                    properties: "<w:spacing w:after=\"60\"/>"
+                        + (level == 1 ? "" : "<w:ind w:left=\"\(240 * (level - 1))\"/>"),
+                    run: level == 1 ? "<w:b/>" : "")
+            }
         }
         xml += paragraph("Quote", "Quote", properties: "<w:ind w:left=\"432\"/>", run: "<w:i/>")
         xml += paragraph("Alert", "Alert", properties: alertBorder + "<w:ind w:left=\"432\"/>")

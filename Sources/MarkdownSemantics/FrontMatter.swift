@@ -46,6 +46,8 @@ public struct FrontMatter: Sendable, Hashable {
 
     /// `title`.
     public var title: String? { nonEmpty(self["title"]) }
+    /// `subtitle`.
+    public var subtitle: String? { nonEmpty(self["subtitle"]) }
     /// `author` or `authors`.
     public var author: String? { nonEmpty(self["author"] ?? self["authors"]) }
     /// `lang` or `language`, a BCP 47 tag such as `de` or `en-GB`.
@@ -53,11 +55,12 @@ public struct FrontMatter: Sendable, Hashable {
     /// `date`, as written.
     public var date: String? { nonEmpty(self["date"]) }
 
-    /// The metadata a writer needs: `title`, `author`, `language` and
+    /// The metadata a writer needs: `title`, `subtitle`, `author`, `language` and
     /// `date` where present.
     public var metadata: [String: String] {
         var result: [String: String] = [:]
         result["title"] = title
+        result["subtitle"] = subtitle
         result["author"] = author
         result["language"] = language
         result["date"] = date

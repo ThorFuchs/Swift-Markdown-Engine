@@ -7,6 +7,7 @@ import MarkdownEngineMath
 import MarkdownEnginePDF
 import MarkdownSemantics
 import MarkdownSession
+import SwiftMD
 import SwiftMDTypst
 #if canImport(DiagramEngines)
 import DiagramEngines
@@ -17,7 +18,7 @@ let usage = """
     usage: swift-markdown trace <file>
            swift-markdown build <file> --out <dir> [--target html,pdf,epub,typst,docx,odt,latex,text,trace,manifest] [--strict]
                                 [--width <points>] [--no-math] [--no-diagrams] [--dark-variants] [--max-renders <n>]
-                                [--paper a4|letter]
+                                [--paper a4|letter] [--title-block] [--contents <levels>]
            swift-markdown plan <file> [--visible <first>..<end>] [--prefetch <n>] [--width <points>]
            swift-markdown stream <file> [--chunk <bytes>] [--updates every|batched]
 
@@ -31,7 +32,8 @@ let usage = """
     Builds parse once, resolve every artifact, then publish atomically. With
     --strict nothing is written unless every formula, diagram and image has an
     exact artifact. Leading YAML front matter (title, author, lang) is read
-    as metadata. The pdf target typesets the Typst project in process
+    as metadata; --title-block writes it before the text, --contents a table
+    of contents. The pdf target typesets the Typst project in process
     (trait PDF). Counters are written to standard error.
     """
 
@@ -136,7 +138,12 @@ case "build":
         pageSetup: PageSetup(paper: option("--paper").map {
             guard let paper = PageSetup.Paper(rawValue: $0) else { fail("unknown paper \($0)") }
             return paper
-        } ?? .a4))
+        } ?? .a4),
+        titleBlock: flag("--title-block"),
+        contents: option("--contents").map {
+            guard let levels = Int($0), (1...6).contains(levels) else { fail("--contents takes 1 to 6, not \($0)") }
+            return TableOfContents(levels: levels)
+        })
     do {
         var request = request
         let snapshot = try DocumentSnapshot.read(

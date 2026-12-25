@@ -84,3 +84,17 @@ private func sections(_ data: Data) -> [String] {
         #expect(throws: DOCXError.invalidOptions) { try write("Text.", pages) }
     }
 }
+
+@Test func anOpeningStandsBeforeTheChapters() throws {
+    func write(_ markdown: String) throws -> Data {
+        let opening = DocumentOpening(title: "T", contents: TableOfContents())
+        return try DOCXWriter(options: DOCXOptions(pages: pages(cover: true), opening: opening))
+            .write(try SemanticDocument(markdown: markdown), title: "T").value
+    }
+    #expect(sections(try write("# One\n")) == ["cover first", "text following", "chapter following"])
+    #expect(sections(try write("Before.\n\n# One\n")) == ["cover first", "text following", "chapter following"])
+    #expect(sections(try write("")) == ["cover first", "text following"])
+    // The numbers stand at the edge of the column.
+    let body = TestSupport.text(try write("# One\n"), "word/document.xml") ?? ""
+    #expect(TestSupport.isWellFormedXML(Data(body.utf8)) && body.contains("w:leader=\"dot\" w:pos=\"4000\"/>"))
+}
