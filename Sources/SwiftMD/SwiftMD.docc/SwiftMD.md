@@ -48,6 +48,8 @@ results to a writer in an ``ArtifactStore``.
 - ``Artifact``
 - ``ArtifactSize``
 - ``ArtifactStore``
+- ``CodeRun``
+- ``CodeTokenizer``
 
 ### Writer support
 

@@ -37,6 +37,7 @@ var products: [Product] = [
     .library(name: "MarkdownSessionEditing", targets: ["MarkdownSessionEditing"]),
     .library(name: "MarkdownEngineMath", targets: ["MarkdownEngineMath"]),
     .library(name: "MarkdownEngineDiagrams", targets: ["MarkdownEngineDiagrams"]),
+    .library(name: "MarkdownEngineHighlight", targets: ["MarkdownEngineHighlight"]),
     .library(name: "MarkdownEnginePDF", targets: ["MarkdownEnginePDF"]),
     .executable(name: "swift-markdown", targets: ["swift-markdown"]),
 ]
@@ -49,7 +50,7 @@ var dependencies: [Package.Dependency] = [
     // The deterministic stored archives of the EPUB, DOCX and ODT writers.
     .package(url: "https://github.com/ThorFuchs/Swift-ZIP.git", from: "0.1.0"),
     // DocumentStyles. Swift-DocStudio declares the same module, so a graph holds only one of the two.
-    .package(url: "https://github.com/ThorFuchs/Swift-Styles.git", from: "0.3.3"),
+    .package(url: "https://github.com/ThorFuchs/Swift-Styles.git", from: "0.4.0"),
     // Trait `Math`: SwiftUIMDMath on Apple platforms, MarkdownEngineMath everywhere.
     .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", from: "1.2.0"),
     // Trait `Diagrams`: SwiftUIMDDiagrams on Apple platforms, MarkdownEngineDiagrams everywhere.
@@ -129,6 +130,11 @@ var targets: [Target] = [
         .product(name: "SwiftMathML", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
         .product(name: "SwiftMathTypst", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
     ]),
+    // Finds the words of code for exported documents: Swift-Highlight.
+    .target(name: "MarkdownEngineHighlight", dependencies: [
+        "SwiftMD", "SwiftUIMDCore",
+        .product(name: "SwiftHighlight", package: "Swift-Highlight", condition: .when(traits: ["Highlighting"])),
+    ]),
     // The style of a theme's diagrams, for the native views and for exported documents.
     .target(name: "MarkdownDiagramStyle", dependencies: [
         "SwiftUIMDCore", "SwiftUIMDDocumentStyles",
@@ -156,7 +162,7 @@ var targets: [Target] = [
     ]),
     .testTarget(name: "MarkdownEngineTests", dependencies: [
         "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "MarkdownEngineDiagrams",
-        "MarkdownEnginePDF", "MarkdownSessionEditing", "SwiftUIMDEditorCore",
+        "MarkdownEngineHighlight", "MarkdownEnginePDF", "MarkdownSessionEditing", "SwiftUIMDEditorCore",
         "SwiftMD", "SwiftUIMDCore", "SwiftUIMDDocumentStyles", "SwiftMDTestSupport", gfm,
         .product(name: "DocumentStyles", package: "Swift-Styles"),
         .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
@@ -210,7 +216,7 @@ let package = Package(
             name: "Diagrams",
             description: "Diagram artwork from Swift-Diagram-Engine (Mermaid, Vega-Lite, ECharts, AntV G2, Graphviz, PlantUML): SwiftUIMDDiagrams and MarkdownEngineDiagrams."),
         .trait(name: "Math", description: "SwiftUIMDMath: native math artwork with Swift Math Engine."),
-        .trait(name: "Highlighting", description: "SwiftUIMDHighlight: code highlighting with Swift-Highlight."),
+        .trait(name: "Highlighting", description: "SwiftUIMDHighlight and MarkdownEngineHighlight: code highlighting with Swift-Highlight."),
         .trait(
             name: "PDF",
             description: "MarkdownEnginePDF: the PDF target, typeset with Swift-Typst's embedded Typst compiler (prebuilt Rust bridge)."),

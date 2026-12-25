@@ -112,7 +112,7 @@ extension FrozenBuild {
         let mode: ThemeMode = parameters.appearance == .dark ? .dark : .light
         switch target {
         case .html:
-            let options = HTMLOptions(mathFormats: [.mathML, .svg, .png, .jpeg])
+            let options = HTMLOptions(mathFormats: [.mathML, .svg, .png, .jpeg], codeTokenizer: codeTokenizer)
             let themed = theme.map { [CSSThemeProjector.stylesheet(for: $0, mode: mode)] } ?? []
             let page = try HTMLWriter(options: options).page(
                 snapshot.semantic, title: title, language: language,
@@ -125,7 +125,7 @@ extension FrozenBuild {
         case .epub:
             let themed = theme.map { [CSSThemeProjector.epubStylesheet(for: $0)] } ?? []
             let options = EPUBOptions(
-                html: HTMLOptions(mathFormats: [.mathML, .svg, .png, .jpeg]),
+                html: HTMLOptions(mathFormats: [.mathML, .svg, .png, .jpeg], codeTokenizer: codeTokenizer),
                 stylesheet: ([EPUBWriter.defaultStylesheet] + themed + stylesheets).joined(separator: "\n"),
                 includesSource: true)
             let metadata = EPUBMetadata(
@@ -165,7 +165,7 @@ extension FrozenBuild {
                 paper: pageSetup.paper == .letter ? .letter : .a4, bodyFontSize: pageSetup.bodyFontSize,
                 headingPageBreak: pageSetup.headingPageBreak,
                 theme: theme.map { DOCXTheme(DOCXThemeProjector.parts(for: $0, mode: mode)) })
-            let docx = try DOCXWriter(options: options).write(snapshot.semantic, title: title, artifacts: store)
+            let docx = try DOCXWriter(options: options, codeTokenizer: codeTokenizer).write(snapshot.semantic, title: title, artifacts: store)
             return BuildOutput(
                 files: [OutputFile(path: "document.docx", data: Array(docx.value))],
                 diagnostics: base + engineDiagnostics(docx.diagnostics))
@@ -174,13 +174,13 @@ extension FrozenBuild {
                 paper: pageSetup.paper == .letter ? .letter : .a4, bodyFontSize: pageSetup.bodyFontSize,
                 headingPageBreak: pageSetup.headingPageBreak,
                 theme: theme.map { ODTTheme(ODTThemeProjector.parts(for: $0, mode: mode)) })
-            let odt = try ODTWriter(options: options).write(snapshot.semantic, title: title, artifacts: store)
+            let odt = try ODTWriter(options: options, codeTokenizer: codeTokenizer).write(snapshot.semantic, title: title, artifacts: store)
             return BuildOutput(
                 files: [OutputFile(path: "document.odt", data: Array(odt.value))],
                 diagnostics: base + engineDiagnostics(odt.diagnostics))
         case .latex:
             let package = theme.map { LaTeXThemeProjector.package(for: $0) }
-            let latex = try LaTeXWriter(elements: package == nil ? .plain : .themed)
+            let latex = try LaTeXWriter(elements: package == nil ? .plain : .themed, codeTokenizer: codeTokenizer)
                 .write(snapshot.semantic, artifacts: store)
             let article = latex.value.article(
                 title: title, paper: pageSetup.paper == .letter ? .letter : .a4,

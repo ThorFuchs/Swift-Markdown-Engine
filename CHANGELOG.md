@@ -12,10 +12,15 @@
   alerts, code, lists, tables, footnotes and formulas use named styles that can be changed in Word or LibreOffice.
   Without a theme the files stay the same. `DOCXOptions.theme` and `ODTOptions.theme` do it without the compiler and
   go together with `pages`, which then sets the paper. Fonts are named, not embedded.
+- Keywords, strings, numbers, comments and names in code follow the theme's roles `code.keyword` to `code.name` in
+  HTML, EPUB, LaTeX, DOCX and ODT. The caller passes `SwiftHighlightTokenizer.tokenizer` of the new product
+  `MarkdownEngineHighlight`, or a tokenizer of its own, as `CompilationRequest.codeTokenizer`. Without it, or with a
+  theme that sets none of these roles, the files stay the same. `HTMLOptions`, `LaTeXWriter`, `DOCXWriter` and
+  `ODTWriter` take it too. `CodeTokenPalette(_:mode:)` gives the same colors to the native views.
 
 ### Changed
 
-- Swift-Styles is required from 0.3.3.
+- Swift-Styles is required from 0.4.0.
 
 ### Fixed
 

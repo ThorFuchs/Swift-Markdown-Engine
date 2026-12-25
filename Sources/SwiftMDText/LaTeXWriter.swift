@@ -91,9 +91,14 @@ public struct LaTeXWriter: Sendable {
     /// The commands the body uses.
     public var elements: Elements
 
+    /// Finds the words of fenced code, which then get the commands `\doccodekeyword` and so on. They come from the
+    /// package of Swift-Styles 0.4 or later, so it does nothing with plain ``elements``.
+    public var codeTokenizer: CodeTokenizer?
+
     /// Creates a writer.
-    public init(elements: Elements = .plain) {
+    public init(elements: Elements = .plain, codeTokenizer: CodeTokenizer? = nil) {
         self.elements = elements
+        self.codeTokenizer = codeTokenizer
     }
 
     /// Writes a document.
@@ -102,7 +107,9 @@ public struct LaTeXWriter: Sendable {
     public func write(_ document: SemanticDocument, artifacts: ArtifactStore = .empty) throws
         -> WriterOutput<LaTeXDocument>
     {
-        var renderer = LaTeXRenderer(document: document, artifacts: artifacts, isThemed: elements == .themed)
+        var renderer = LaTeXRenderer(
+            document: document, artifacts: artifacts, isThemed: elements == .themed,
+            codeTokenizer: elements == .themed ? codeTokenizer : nil)
         let body = try renderer.blocks(document.blocks, depth: 0)
         return WriterOutput(
             value: LaTeXDocument(body: body.isEmpty ? "" : body + "\n", files: renderer.files),
@@ -117,6 +124,7 @@ private struct LaTeXRenderer {
     let document: SemanticDocument
     let artifacts: ArtifactStore
     let isThemed: Bool
+    let codeTokenizer: CodeTokenizer?
     private(set) var diagnostics: [SemanticDiagnostic] = []
     private(set) var files: [(path: String, data: Data)] = []
     private var filePaths: [Data: String] = [:]
@@ -134,8 +142,9 @@ private struct LaTeXRenderer {
     private var range: MarkdownByteRange?
     private var cursor = ArtifactCursor()
 
-    init(document: SemanticDocument, artifacts: ArtifactStore, isThemed: Bool) {
+    init(document: SemanticDocument, artifacts: ArtifactStore, isThemed: Bool, codeTokenizer: CodeTokenizer?) {
         self.isThemed = isThemed
+        self.codeTokenizer = codeTokenizer
         self.document = document
         self.artifacts = artifacts
         for (index, heading) in document.headings.enumerated() where labels[heading.anchor] == nil {
@@ -176,8 +185,8 @@ private struct LaTeXRenderer {
                 parts.append(try quote(title: nil, children, depth: depth))
             case .alert(let kind, let children):
                 parts.append(try quote(title: kind.title, kind: kind, children, depth: depth))
-            case .code(_, let literal):
-                parts.append(code(literal.droppingFinalLineEnding))
+            case .code(let language, let literal):
+                parts.append(code(literal.droppingFinalLineEnding, language: language))
             case .math(let tex):
                 let request = ArtifactRequest.math(tex: tex, display: true)
                 let occurrence = cursor.next(request)
@@ -232,8 +241,9 @@ private struct LaTeXRenderer {
     }
 
     /// Code as `verbatim`, or as typewriter text where `verbatim` cannot stand.
-    private mutating func code(_ literal: String) -> String {
+    private mutating func code(_ literal: String, language: String? = nil) -> String {
         let clean = sanitized(literal)
+        if let runs = CodeRun.runs(of: clean, language: language, tokenizer: codeTokenizer) { return code(runs) }
         // Compare bytes: TeX ends `verbatim` at these bytes even where a combining mark follows.
         if !isMoving, Array(clean.utf8).firstRange(of: Array("\\end{verbatim}".utf8)) == nil {
             return "\\begin{verbatim}\n\(clean)\n\\end{verbatim}"
@@ -242,6 +252,25 @@ private struct LaTeXRenderer {
             "\\texttt{\(escape(String($0)).replacingOccurrences(of: " ", with: "\\ "))}"
         }
         return "{\\ttfamily\\raggedright " + lines.joined(separator: "\\\\\n") + "\\par}"
+    }
+
+    /// Code with the commands of a theme around its words. A command ends with its line.
+    private mutating func code(_ runs: [CodeRun]) -> String {
+        var lines = [""]
+        for run in runs {
+            for (index, part) in run.text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+                if index > 0 { lines.append("") }
+                if part.isEmpty { continue }
+                let text =
+                    isMoving
+                    ? escape(String(part)).replacingOccurrences(of: " ", with: "\\ ") : LaTeXText.escapeVerbatim(part)
+                lines[lines.count - 1] += run.kind.map { "\\doccode\($0.rawValue){\(text)}" } ?? text
+            }
+        }
+        if isMoving {
+            return "{\\ttfamily\\raggedright " + lines.map { "\\texttt{\($0)}" }.joined(separator: "\\\\\n") + "\\par}"
+        }
+        return "\\begin{verbatim}[commandchars=\\\\\\{\\}]\n" + lines.joined(separator: "\n") + "\n\\end{verbatim}"
     }
 
     private mutating func list(_ marker: SemanticListMarker, _ items: [SemanticListItem], depth: Int) throws
@@ -478,6 +507,20 @@ private struct LaTeXRenderer {
 /// LaTeX text escaping.
 enum LaTeXText {
     /// Text with every character LaTeX treats as markup written as a command.
+    /// Text for a `verbatim` whose command characters are the backslash and braces.
+    static func escapeVerbatim(_ value: some StringProtocol) -> String {
+        var result = ""
+        for scalar in value.unicodeScalars {
+            switch scalar {
+            case "\\": result += "\\textbackslash{}"
+            case "{": result += "\\{"
+            case "}": result += "\\}"
+            default: result.unicodeScalars.append(scalar)
+            }
+        }
+        return result
+    }
+
     static func escape(_ value: String) -> String {
         var result = ""
         var previous: Unicode.Scalar?

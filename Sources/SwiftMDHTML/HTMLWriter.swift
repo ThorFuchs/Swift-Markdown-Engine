@@ -83,17 +83,21 @@ public struct HTMLOptions: Sendable {
     public var mathFormats: [Artifact.Format]
     /// Highlights fenced code.
     public var codeHighlighter: CodeHighlighter?
+    /// Marks the words of fenced code with `<span class="code-keyword">` and so on, the classes of a Swift-Styles
+    /// theme. ``codeHighlighter`` comes first.
+    public var codeTokenizer: CodeTokenizer?
 
     /// Creates options.
     public init(
         rawHTML: HTMLRawPolicy = .escape, resourceLinking: HTMLResourceLinking = .files(prefix: "assets/"),
         mathFormats: [Artifact.Format] = [.svg, .mathML, .png, .jpeg],
-        codeHighlighter: CodeHighlighter? = nil
+        codeHighlighter: CodeHighlighter? = nil, codeTokenizer: CodeTokenizer? = nil
     ) {
         self.rawHTML = rawHTML
         self.resourceLinking = resourceLinking
         self.mathFormats = mathFormats
         self.codeHighlighter = codeHighlighter
+        self.codeTokenizer = codeTokenizer
     }
 }
 
@@ -251,8 +255,15 @@ private struct HTMLRenderer {
     private mutating func code(_ literal: String, language: String?) -> String {
         let code = literal.droppingFinalLineEnding
         let className = language.map { " class=\"language-\(escape($0))\"" } ?? ""
-        let content = options.codeHighlighter?(code, language) ?? escape(code)
+        let content = options.codeHighlighter?(code, language) ?? marked(code, language: language) ?? escape(code)
         return "<pre><code\(className)>\(content)</code></pre>"
+    }
+
+    private mutating func marked(_ code: String, language: String?) -> String? {
+        CodeRun.runs(of: code, language: language, tokenizer: options.codeTokenizer)?.map { run in
+            let text = escape(run.text)
+            return run.kind.map { "<span class=\"code-\($0.rawValue)\">\(text)</span>" } ?? text
+        }.joined()
     }
 
     private mutating func list(_ marker: SemanticListMarker, tight: Bool, _ items: [SemanticListItem], depth: Int)
