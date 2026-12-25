@@ -131,6 +131,7 @@ var targets: [Target] = [
         "MarkdownSemantics", "SwiftMDTypst",
         .product(name: "SwiftMathML", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
         .product(name: "SwiftMathTypst", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
+        .product(name: "SwiftMathOMML", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
     ]),
     // Finds the words of code for exported documents: Swift-Highlight.
     .target(name: "MarkdownEngineHighlight", dependencies: [

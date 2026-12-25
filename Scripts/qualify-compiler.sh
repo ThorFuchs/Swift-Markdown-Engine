@@ -20,7 +20,7 @@ rm -rf "$out"
 swift build --product swift-markdown >/dev/null
 bin="$(swift build --show-bin-path)/swift-markdown"
 input=Examples/Qualification.md
-targets=html,pdf,epub,typst,docx,odt,text,trace,manifest
+targets=html,pdf,epub,typst,odt,text,trace,manifest
 
 if [[ "$(uname)" == "Darwin" ]]; then
   "$bin" build "$input" --out "$out" --target "$targets" --strict 2> "$out.log" || { cat "$out.log" >&2; exit 1; }
@@ -29,7 +29,7 @@ else
   # Without backends only diagrams may be missing: 5 diagrams, nothing else.
   unexpected="$(grep -E '^(warning|error) ' "$out.log" | grep -vE 'missing-capability|diagram-as-source' || true)"
   if [[ -n "$unexpected" ]]; then echo "unexpected diagnostics:" >&2; echo "$unexpected" >&2; exit 1; fi
-  # Each missing diagram once per writer family that falls back (Word, ODT), deduplicated by location.
+  # Each missing diagram once per writer that falls back, deduplicated by location.
   test "$(grep 'diagram-as-source' "$out.log" | grep -o '@[0-9]*\.\.[0-9]*' | sort -u | wc -l)" -eq 5
 fi
 cat "$out.log"
@@ -69,6 +69,12 @@ fi
 if [[ -n "${TYPST_BIN:-}" ]]; then "$TYPST_BIN" compile "$out/main.typ" "$out/typst-cli.pdf"; fi
 # EPUB and DOCX through independent readers.
 if [[ -n "${EPUBCHECK_JAR:-}" ]]; then java -jar "$EPUBCHECK_JAR" "$out/document.epub"; fi
+# Word: a preview of its own, because Office Math has no column rule for the array. That is the only loss.
+"$bin" build "$input" --out "$out.docx" --target docx 2> "$out.docx.log"
+cat "$out.docx.log"
+test "$(grep -c '^warning math-approximated' "$out.docx.log")" -eq 1 || fail "DOCX reports the array's rule"
+if grep -q 'math-as-source' "$out.docx.log"; then fail "DOCX writes every formula as an equation"; fi
+cp "$out.docx/document.docx" "$out/document.docx"
 test "$(unzip -p "$out/document.docx" word/document.xml | grep -o '<m:oMath>' | wc -l)" -ge 10 || fail "DOCX equations"
 if command -v pandoc >/dev/null; then
   pandoc "$out/document.docx" -t markdown > "$out/docx-readback.md"

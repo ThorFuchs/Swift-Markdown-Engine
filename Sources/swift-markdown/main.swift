@@ -73,7 +73,7 @@ if !flag("--no-math") {
     providers.append(math)
     mathContext = math
     typstMath = SwiftMathTypstRenderer.renderer()
-    converters.append(MathMLToOMML.converter)
+    converters.append(SwiftMathOMMLConverter.converter())
     stylesheets.append(SwiftMathMLProvider.pageStylesheet)
 }
 #endif

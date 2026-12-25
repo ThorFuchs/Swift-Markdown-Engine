@@ -350,7 +350,7 @@ import Testing
         let snapshot = try DocumentSnapshot.read(
             source, revision: DocumentRevision(1), profile: .viewMarkdownV1, options: .publication, counters: counters)
         let request = CompilationRequest(
-            source: source, options: .publication, providers: [math, diagrams], converters: [MathMLToOMML.converter],
+            source: source, options: .publication, providers: [math, diagrams], converters: [SwiftMathOMMLConverter.converter()],
             pdf: PDFRenderer(name: "Recorder", version: "1") { _, _ in PDFRendering(pdf: Array("%PDF-".utf8), pageCount: 1) })
         let parts = await Compiler.buildTargets(
             snapshot, request: request, targets: [.docx, .pdf, .html, .typst, .epub], rasterConverters: [Self.rasterDouble],

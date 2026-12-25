@@ -33,6 +33,13 @@ public struct OccurrenceID: Sendable, Hashable, CustomStringConvertible {
     public let block: BlockID
     /// Zero-based position among the block's occurrences, in source order.
     public let ordinal: Int
+
+    package init(revision: DocumentRevision, block: BlockID, ordinal: Int) {
+        self.revision = revision
+        self.block = block
+        self.ordinal = ordinal
+    }
+
     public var description: String { "\(revision)/\(block)#\(ordinal)" }
 }
 
@@ -285,7 +292,13 @@ public struct DocumentSnapshot: Sendable {
 
     /// The occurrences of one block.
     public func occurrences(in block: BlockID) -> [Occurrence] {
-        occurrences.filter { $0.id.block == block }
+        // Occurrences are listed block by block in block order.
+        var start = 0
+        for descriptor in blocks {
+            if descriptor.id == block { return Array(occurrences[start..<(start + descriptor.occurrenceCount)]) }
+            start += descriptor.occurrenceCount
+        }
+        return []
     }
 
     /// The descriptor of a block.

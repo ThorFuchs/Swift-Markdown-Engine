@@ -35,13 +35,16 @@ public enum SemanticTrace {
             line += " fields=" + frontMatter.fields.map(\.key).joined(separator: ",")
             lines.append(line)
         }
+        var start = 0
         for block in snapshot.blocks {
+            let occurrences = snapshot.occurrences[start..<(start + block.occurrenceCount)]
+            start += block.occurrenceCount
             var line = "block \(block.index) \(block.kind.rawValue)"
             if detail.contains(.identities) { line += " id=\(block.id)" }
             if detail.contains(.spans) { line += " span=\(block.span.lowerBound)..\(block.span.upperBound)" }
             line += " lines=\(block.lineCount) digest=\(block.contentDigest.prefix(16))"
             lines.append(line)
-            for occurrence in snapshot.occurrences(in: block.id) {
+            for occurrence in occurrences {
                 var entry = "  occ \(block.index).\(occurrence.id.ordinal) \(occurrence.kind.name)"
                 switch occurrence.kind {
                 case .heading(let level, _): entry += " level=\(level)"

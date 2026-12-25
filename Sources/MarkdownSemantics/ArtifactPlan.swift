@@ -243,9 +243,18 @@ public struct ArtifactPlan: Sendable {
     public let keys: [OccurrenceID: RenderKey]
     /// The math context of every math occurrence.
     public let contexts: [OccurrenceID: MathContext]
+    /// Position of each key in ``entries``.
+    private let positions: [RenderKey: Int]
+
+    init(entries: [Entry], keys: [OccurrenceID: RenderKey], contexts: [OccurrenceID: MathContext]) {
+        self.entries = entries
+        self.keys = keys
+        self.contexts = contexts
+        positions = Dictionary(uniqueKeysWithValues: entries.enumerated().map { ($0.element.job.key, $0.offset) })
+    }
 
     /// The entry for a key.
-    public func entry(_ key: RenderKey) -> Entry? { entries.first { $0.job.key == key } }
+    public func entry(_ key: RenderKey) -> Entry? { positions[key].map { entries[$0] } }
 
     /// Plans the rich occurrences of a snapshot.
     ///
@@ -315,6 +324,25 @@ public struct ArtifactPlan: Sendable {
     }
 }
 
+/// What an ``ArtifactConverter`` made of an artifact.
+public struct ArtifactConversion: Sendable, Hashable {
+    /// The bytes in the target format.
+    public let data: [UInt8]
+    /// Whether the target format shows everything. A degraded conversion is
+    /// left out under strict publication and reported in a preview.
+    public let fidelity: RenderedArtifact.Fidelity
+    /// Differences in spacing or size that lose no content. They are
+    /// reported as warnings and never block publication.
+    public let notes: [String]
+
+    /// Creates a conversion.
+    public init(data: [UInt8], fidelity: RenderedArtifact.Fidelity = .exact, notes: [String] = []) {
+        self.data = data
+        self.fidelity = fidelity
+        self.notes = notes
+    }
+}
+
 /// A deterministic conversion between artifact formats, for example
 /// Presentation MathML to Office Math. Applied when a frozen build is
 /// written, so one render serves several targets.
@@ -325,14 +353,36 @@ public struct ArtifactConverter: Sendable {
     public let to: String
     /// Name and version, recorded in build manifests.
     public let identity: ProviderIdentity
-    /// The conversion; nil when the input has no faithful form in the target.
+    /// The conversion of the bytes alone; nil when the input has no faithful
+    /// form in the target, and always for a converter that needs the job.
     public let convert: @Sendable ([UInt8]) -> [UInt8]?
+    private let convertRendered: @Sendable (RenderedArtifact, ArtifactJob) -> ArtifactConversion?
 
-    /// Creates a converter.
+    /// Creates a converter that needs only the bytes.
     public init(from: String, to: String, identity: ProviderIdentity, convert: @escaping @Sendable ([UInt8]) -> [UInt8]?) {
         self.from = from
         self.to = to
         self.identity = identity
         self.convert = convert
+        convertRendered = { artifact, _ in convert(artifact.data).map { ArtifactConversion(data: $0) } }
+    }
+
+    /// Creates a converter that also reads what was rendered: the TeX or
+    /// diagram source and the math definitions in effect. A target that is
+    /// written from the source keeps what the rendered format cannot say.
+    public init(
+        from: String, to: String, identity: ProviderIdentity,
+        convertRendered: @escaping @Sendable (RenderedArtifact, ArtifactJob) -> ArtifactConversion?
+    ) {
+        self.from = from
+        self.to = to
+        self.identity = identity
+        convert = { _ in nil }
+        self.convertRendered = convertRendered
+    }
+
+    /// Converts a rendered artifact; nil when it has no faithful form in the target.
+    public func convert(_ artifact: RenderedArtifact, of job: ArtifactJob) -> ArtifactConversion? {
+        convertRendered(artifact, job)
     }
 }

@@ -142,7 +142,7 @@ import Testing
         let build = try await Compiler.build(
             CompilationRequest(
                 source: SourceText(markdown), parameters: RenderParameters(appearance: appearance),
-                providers: [math, LaTeXThemeTests.Pictures()], mathContext: math, converters: [MathMLToOMML.converter],
+                providers: [math, LaTeXThemeTests.Pictures()], mathContext: math, converters: [SwiftMathOMMLConverter.converter()],
                 theme: theme))
         return Data(try #require(try build.write(target).files.first).data)
     }

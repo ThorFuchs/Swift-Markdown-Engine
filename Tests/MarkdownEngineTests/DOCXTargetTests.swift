@@ -8,6 +8,7 @@ import MarkdownEngineMath
 import MarkdownSemantics
 import SwiftMD
 import SwiftMDTestSupport
+import Synchronization
 import Testing
 
 /// Raster diagram renderer for the DOCX path. A test double.
@@ -41,7 +42,7 @@ struct RasterDiagramDouble: ArtifactProvider {
         let build = try await Compiler.build(
             CompilationRequest(
                 source: try SourceText(bytes: Pilot.bytes), providers: [math] + providers, mathContext: math,
-                converters: converters ? [MathMLToOMML.converter] : [], policy: policy))
+                converters: converters ? [SwiftMathOMMLConverter.converter()] : [], policy: policy))
         let output = try build.write(.docx)
         var files: [String: String] = [:]
         if let docx = output.files.first(where: { $0.path == "document.docx" }) {
@@ -60,7 +61,7 @@ struct RasterDiagramDouble: ArtifactProvider {
         #expect(body.contains("xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\""))
         #expect(body.components(separatedBy: "<m:oMath>").count - 1 == 3, "two inline uses and one display")
         #expect(body.components(separatedBy: "<m:oMathPara>").count - 1 == 1)
-        #expect(body.contains("<m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e>"))
+        #expect(body.contains("<m:sSup><m:e><m:r><m:rPr><m:sty m:val=\"i\"/></m:rPr><m:t>x</m:t></m:r></m:e>"))
         #expect(body.contains("<m:f><m:num>"))
         #expect(!body.contains("x^2$ and"), "no TeX source for converted math")
         #expect(body.contains("$x^2$ stays literal."))
@@ -120,4 +121,75 @@ struct RasterDiagramDouble: ArtifactProvider {
     let png = try #require(artifacts.first { $0.format == .png })
     #expect(svg.size == ArtifactSize(width: 320, height: 40))
     #expect(png.size == svg.size)
+}
+
+/// Word equations written from the TeX and its definitions, not from MathML.
+@Suite struct OfficeMathFromTeXTests {
+    func word(_ markdown: String, policy: PublicationPolicy = .preview) async throws -> (body: String, output: BuildOutput) {
+        let math = SwiftMathMLProvider()
+        let build = try await Compiler.build(
+            CompilationRequest(
+                source: SourceText(markdown), providers: [math], mathContext: math,
+                converters: [SwiftMathOMMLConverter.converter()], policy: policy))
+        let output = try build.write(.docx)
+        let docx = try #require(output.files.first { $0.path == "document.docx" })
+        return (try #require(TestSupport.text(Data(docx.data), "word/document.xml")), output)
+    }
+
+    @Test func eachUseHasTheDefinitionsAtItsPlace() async throws {
+        let (body, output) = try await word(
+            #"""
+            $\gdef\size{a}\size$ then $\size+1$ then $\gdef\size{b}\size$ then $\size+1$
+
+            """#, policy: .strict)
+        #expect(output.diagnostics.filter { $0.severity == .error }.isEmpty, "\(output.diagnostics)")
+        let equations = body.components(separatedBy: "<m:oMath>").dropFirst().map { $0.components(separatedBy: "</m:oMath>")[0] }
+        try #require(equations.count == 4)
+        #expect(equations[1].contains("<m:t>a") && !equations[1].contains("<m:t>b"))
+        #expect(equations[3].contains("<m:t>b") && !equations[3].contains("<m:t>a"))
+    }
+
+    @Test func aLossIsReportedAndRefusedByStrict() async throws {
+        // Office Math matrices have no rules.
+        let source = "Text $\\begin{array}{c|c} a & b \\end{array}$ end.\n"
+        let (preview, reported) = try await word(source)
+        #expect(preview.contains("<m:oMath>"))
+        let warning = try #require(reported.diagnostics.first { $0.code == "math-approximated" })
+        #expect(warning.severity == .warning && warning.span?.lowerBound == 5 && warning.occurrence != nil, "\(warning)")
+        let (strict, refused) = try await word(source, policy: .strict)
+        #expect(!strict.contains("<m:oMath>"))
+        #expect(refused.diagnostics.contains { $0.code == "math-approximated" && $0.severity == .error })
+    }
+
+    @Test(arguments: [#"\sin\!x"#, #"a \mathrel{x+y} b"#, #"\big( x \big)"#])
+    func spacingAndSizesAreNotedButNeverBlock(tex: String) async throws {
+        let (body, output) = try await word("Text $\(tex)$ end.\n", policy: .strict)
+        #expect(body.contains("<m:oMath>"))
+        #expect(Set(output.diagnostics.map(\.code)) == ["conversion-note"], "\(output.diagnostics)")
+        #expect(output.diagnostics.allSatisfy { $0.severity == .warning })
+    }
+
+    @Test func anEquationNumberStaysVisible() async throws {
+        let (body, output) = try await word("$$\nE = mc^2 \\tag{3}\n$$\n", policy: .strict)
+        #expect(body.contains("(3)</m:t></m:r></m:oMath>"), "\(body.suffix(900))")
+        #expect(output.diagnostics.filter { $0.severity == .error }.isEmpty, "\(output.diagnostics)")
+    }
+
+    @Test func otherTargetsRunNoOfficeMathConversion() async throws {
+        let calls = Mutex(0)
+        let counting = ArtifactConverter(
+            from: "application/mathml+xml", to: "application/omml+xml",
+            identity: ProviderIdentity(name: "Counting", version: "1", isTestDouble: true)
+        ) { (_: RenderedArtifact, _: ArtifactJob) in
+            calls.withLock { $0 += 1 }
+            return nil
+        }
+        let build = try await Compiler.build(
+            CompilationRequest(
+                source: SourceText("$x$ and $x$ and $y$\n"), providers: [MathDouble()], converters: [counting]))
+        for target in [OutputTarget.html, .epub, .odt, .latex, .typst] { _ = try build.write(target) }
+        #expect(calls.withLock { $0 } == 0)
+        _ = try build.write(.docx)
+        #expect(calls.withLock { $0 } == 2, "once for each formula, not for each use")
+    }
 }
