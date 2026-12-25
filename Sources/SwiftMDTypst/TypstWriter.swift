@@ -99,6 +99,11 @@ public struct TypstWriter: Sendable {
     /// of footnote `K`. Ask Typst for the positions of these two labels.
     public var marksBlocks = false
 
+    /// The title block and the table of contents before the text. The lines of the title block look up
+    /// `document-title`, `document-subtitle` and `document-byline` in the Typst state of the theme. The contents
+    /// are Typst's own `outline`.
+    public var opening: DocumentOpening?
+
     /// Creates a writer with a simple converter.
     ///
     /// - Parameter mathConverter: Converts TeX to native Typst math.
@@ -137,10 +142,12 @@ public struct TypstWriter: Sendable {
         -> WriterOutput<TypstDocument>
     {
         var renderer = TypstRenderer(
-            document: document, artifacts: artifacts, math: math, macros: macros, marksBlocks: marksBlocks)
+            document: document, artifacts: artifacts, math: math, macros: macros, marksBlocks: marksBlocks,
+            hasContents: opening?.contents != nil)
         let body = try renderer.blocks(document.blocks, depth: 0)
+        let parts = [opening.map { renderer.opening($0) } ?? "", body].filter { !$0.isEmpty }
         let value = TypstDocument(
-            body: body.isEmpty ? "" : body + "\n", files: renderer.files,
+            body: parts.isEmpty ? "" : parts.joined(separator: "\n\n") + "\n", files: renderer.files,
             headings: document.headings, preamble: preamble)
         return WriterOutput(value: value, diagnostics: document.diagnostics + renderer.diagnostics)
     }
@@ -160,6 +167,9 @@ private struct TypstRenderer {
     /// Footnotes written as notes of their own, rather than inside another.
     private var nativeFootnotes: Set<Int> = []
     private var insideNote = false
+    /// Whether the document has a table of contents.
+    private let hasContents: Bool
+    private var isInListedHeading = false
     private let anchors: Set<String>
     /// The block being written, for diagnostics.
     private var range: MarkdownByteRange?
@@ -167,14 +177,56 @@ private struct TypstRenderer {
 
     init(
         document: SemanticDocument, artifacts: ArtifactStore, math: TypstWriter.MathRenderer?,
-        macros: [String: String], marksBlocks: Bool
+        macros: [String: String], marksBlocks: Bool, hasContents: Bool
     ) {
+        self.hasContents = hasContents
         self.marksBlocks = marksBlocks
         self.document = document
         self.artifacts = artifacts
         self.math = math
         self.macros = macros
         anchors = Set(document.headings.map(\.anchor))
+    }
+
+    // MARK: Opening
+
+    mutating func opening(_ opening: DocumentOpening) -> String {
+        var parts: [String] = []
+        let looks: [DocumentOpening.Line: (text: String, below: String)] = [
+            .title: ("size: 2em, weight: \"bold\"", "1em"), .subtitle: ("size: 1.25em", "1em"), .byline: (":", "2em"),
+        ]
+        let lines = opening.lines
+        if !lines.isEmpty {
+            parts.append(
+                """
+                #let md-title-line(element, look, below, body) = context {
+                  let style = (block: (:), text: (:), par: (:), align: start) + md-style(element)
+                  block(..((width: 100%, below: below) + style.block), {
+                    set text(..(look + style.text))
+                    set par(..style.par)
+                    align(style.align, body)
+                  })
+                }
+                """)
+        }
+        for (line, text) in lines {
+            let look = looks[line] ?? (":", "1em")
+            parts.append(
+                "#md-title-line(\"document-\(line.rawValue)\", (\(look.text)), \(look.below), \(literal(text)))")
+        }
+        if let contents = opening.contents, !contents.headings(of: document).isEmpty {
+            let title = contents.title.isEmpty ? "none" : literal(contents.title)
+            // Typst repeats the content of a heading in its entry. The state tells the footnotes there to stay out.
+            parts.append(
+                """
+                #{
+                  state("md-outline", false).update(true)
+                  outline(title: \(title), depth: \(contents.depth))
+                  state("md-outline", false).update(false)
+                }
+                """)
+        }
+        return parts.joined(separator: "\n\n")
     }
 
     // MARK: Blocks
@@ -196,7 +248,9 @@ private struct TypstRenderer {
                 parts.append(try self.inlines(inlines, depth: depth + 1))
             case .heading(let level, let anchor, let inlines):
                 let level = level.clampedHeadingLevel
+                isInListedHeading = hasContents && !insideNote
                 let content = try self.inlines(inlines, depth: depth + 1)
+                isInListedHeading = false
                 if anchor.isEmpty {
                     parts.append(String(repeating: "=", count: level) + " " + content)
                 } else if anchor.utf8.allSatisfy(isPlainLabelByte) {
@@ -388,7 +442,10 @@ private struct TypstRenderer {
         // footnotes first referenced there are part of the note.
         if insideNote || writtenFootnotes.contains(number) {
             return !insideNote && nativeFootnotes.contains(number)
-                ? "#footnote(<md:footnote-\(number)>);" : "#super[\(number)];"
+                ? isInListedHeading
+                    ? "#context if not state(\"md-outline\", false).get() { footnote(<md:footnote-\(number)>) };"
+                    : "#footnote(<md:footnote-\(number)>);"
+                : "#super[\(number)];"
         }
         let blocks = document.noteBlocks(number, written: &writtenFootnotes)
         nativeFootnotes.insert(number)
@@ -403,7 +460,8 @@ private struct TypstRenderer {
             ? Self.mark("footnote", number, edge: "start") + "#[" + content + "]"
                 + Self.mark("footnote", number, edge: "end")
             : content
-        return "#footnote[\(note)]<md:footnote-\(number)>"
+        let footnote = "#footnote[\(note)]<md:footnote-\(number)>"
+        return isInListedHeading ? "#context if not state(\"md-outline\", false).get() [\(footnote)];" : footnote
     }
 
     /// Typst math from the host, threading macros from formula to formula.

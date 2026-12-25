@@ -45,7 +45,7 @@ import Testing
         """#
 
     /// The theme of the office tests, with or without colors for the words.
-    static func theme(words: Bool = true) throws -> ResolvedTheme {
+    static func theme(words: Bool = true, adding styles: [ThemeRoleStyle] = []) throws -> ResolvedTheme {
         try ResolvedTheme(
             StyleTheme(
                 name: "Words",
@@ -71,7 +71,7 @@ import Testing
                             ThemeRoleStyle(role: .codeString, foregroundRef: "color/string"),
                             ThemeRoleStyle(role: .codeNumber, foregroundRef: "color/number"),
                             ThemeRoleStyle(role: .codeComment, text: .init(slant: .italic)),
-                        ] : [])))
+                        ] : []) + styles))
     }
 
     static func files(

@@ -15,6 +15,8 @@ public struct LaTeXDocument: Sendable {
     public let body: String
     /// Pictures the body includes, by path relative to the main file.
     public let files: [(path: String, data: Data)]
+    /// The commands that set the title block, or empty without ``LaTeXWriter/opening``.
+    public let titleBlock: String
 
     /// The packages the body needs, for a preamble of its own.
     public static let packages = """
@@ -52,7 +54,7 @@ public struct LaTeXDocument: Sendable {
         \(preamble)\\title{\(LaTeXText.escape(title))}
         \\date{}
         \\begin{document}
-        \\maketitle
+        \(titleBlock.isEmpty ? "\\maketitle" : titleBlock)
 
         \(body)
         \\end{document}
@@ -95,10 +97,16 @@ public struct LaTeXWriter: Sendable {
     /// package of Swift-Styles 0.4 or later, so it does nothing with plain ``elements``.
     public var codeTokenizer: CodeTokenizer?
 
+    /// The title block and the table of contents before the text. ``LaTeXDocument/article(title:paper:preamble:)``
+    /// writes the title block; the contents stand at the start of the body. LaTeX fills them in its second run.
+    /// With themed ``elements`` the title block needs the package of Swift-Styles 0.5 or later.
+    public var opening: DocumentOpening?
+
     /// Creates a writer.
-    public init(elements: Elements = .plain, codeTokenizer: CodeTokenizer? = nil) {
+    public init(elements: Elements = .plain, codeTokenizer: CodeTokenizer? = nil, opening: DocumentOpening? = nil) {
         self.elements = elements
         self.codeTokenizer = codeTokenizer
+        self.opening = opening
     }
 
     /// Writes a document.
@@ -109,10 +117,13 @@ public struct LaTeXWriter: Sendable {
     {
         var renderer = LaTeXRenderer(
             document: document, artifacts: artifacts, isThemed: elements == .themed,
-            codeTokenizer: elements == .themed ? codeTokenizer : nil)
-        let body = try renderer.blocks(document.blocks, depth: 0)
+            codeTokenizer: elements == .themed ? codeTokenizer : nil, contents: opening?.contents)
+        let blocks = try renderer.blocks(document.blocks, depth: 0)
+        let body = [renderer.tableOfContents(), blocks].filter { !$0.isEmpty }.joined(separator: "\n\n")
         return WriterOutput(
-            value: LaTeXDocument(body: body.isEmpty ? "" : body + "\n", files: renderer.files),
+            value: LaTeXDocument(
+                body: body.isEmpty ? "" : body + "\n", files: renderer.files,
+                titleBlock: opening.map { renderer.titleBlock($0) } ?? ""),
             diagnostics: document.diagnostics + renderer.diagnostics)
     }
 }
@@ -125,6 +136,10 @@ private struct LaTeXRenderer {
     let artifacts: ArtifactStore
     let isThemed: Bool
     let codeTokenizer: CodeTokenizer?
+    /// The table of contents, nil if no heading has an entry.
+    private let contents: TableOfContents?
+    /// The words of the entries by anchor.
+    private let entries: [String: String]
     private(set) var diagnostics: [SemanticDiagnostic] = []
     private(set) var files: [(path: String, data: Data)] = []
     private var filePaths: [Data: String] = [:]
@@ -142,7 +157,13 @@ private struct LaTeXRenderer {
     private var range: MarkdownByteRange?
     private var cursor = ArtifactCursor()
 
-    init(document: SemanticDocument, artifacts: ArtifactStore, isThemed: Bool, codeTokenizer: CodeTokenizer?) {
+    init(
+        document: SemanticDocument, artifacts: ArtifactStore, isThemed: Bool, codeTokenizer: CodeTokenizer?,
+        contents: TableOfContents?
+    ) {
+        let headings = contents?.headings(of: document) ?? []
+        self.contents = headings.isEmpty ? nil : contents
+        entries = Dictionary(uniqueKeysWithValues: headings.map { ($0.anchor, $0.entryText) })
         self.isThemed = isThemed
         self.codeTokenizer = codeTokenizer
         self.document = document
@@ -150,6 +171,30 @@ private struct LaTeXRenderer {
         for (index, heading) in document.headings.enumerated() where labels[heading.anchor] == nil {
             labels[heading.anchor] = "md-heading-\(index + 1)"
         }
+    }
+
+    // MARK: Opening
+
+    /// The commands for the lines of a title block. The article class has no subtitle.
+    func titleBlock(_ opening: DocumentOpening) -> String {
+        let lines = opening.lines.map { (line: $0.line, text: LaTeXText.escape($0.text)) }
+        guard !lines.isEmpty else { return "" }
+        if isThemed { return lines.map { "\\doc\($0.line.rawValue){\($0.text)}" }.joined(separator: "\n") }
+        let looks: [DocumentOpening.Line: String] = [
+            .title: "\\LARGE\\bfseries", .subtitle: "\\large", .byline: "\\normalsize",
+        ]
+        return "\\begin{center}\n"
+            + lines.map { "{\(looks[$0.line] ?? "") \($0.text)\\par}" }.joined(separator: "\n\\medskip\n")
+            + "\n\\end{center}"
+    }
+
+    func tableOfContents() -> String {
+        guard let contents else { return "" }
+        // The class counts its levels from the section and has none for the sixth.
+        return "\\setcounter{tocdepth}{\(min(contents.depth, 5))}\n"
+            + "\\renewcommand\\contentsname{\(LaTeXText.escape(contents.title))}\n"
+            // Without the frames that hyperref draws around links.
+            + "{\\hypersetup{hidelinks}\\tableofcontents}"
     }
 
     // MARK: Blocks
@@ -180,7 +225,12 @@ private struct LaTeXRenderer {
                 ][level - 1]
                 // Starred headings set no counter, so the label needs an anchor of its own.
                 let label = labels[anchor].map { "\\phantomsection\\label{\($0)}\n" } ?? ""
-                parts.append("\(label)\\\(command)*{\(try self.inlines(inlines, depth: depth + 1))}")
+                // Starred headings have no entry of their own either.
+                let entry =
+                    level > 5 || insideNote
+                    ? ""
+                    : entries[anchor].map { "\\addcontentsline{toc}{\(command)}{\(LaTeXText.escape($0))}\n" } ?? ""
+                parts.append("\(label)\(entry)\\\(command)*{\(try self.inlines(inlines, depth: depth + 1))}")
             case .quote(let children):
                 parts.append(try quote(title: nil, children, depth: depth))
             case .alert(let kind, let children):

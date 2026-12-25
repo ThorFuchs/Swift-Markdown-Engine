@@ -73,3 +73,16 @@ private func masters(_ data: Data) -> [String] {
         #expect(throws: ODTError.invalidOptions) { try write("Text.", pages) }
     }
 }
+
+@Test func anOpeningStandsBeforeTheChapters() throws {
+    func write(_ markdown: String) throws -> Data {
+        let opening = DocumentOpening(title: "T", contents: TableOfContents())
+        return try ODTWriter(options: ODTOptions(pages: pages(), opening: opening))
+            .write(try SemanticDocument(markdown: markdown), title: "T").value
+    }
+    #expect(masters(try write("# One\n")) == ["Text", "Chapter"])
+    #expect(masters(try write("Before.\n\n# One\n")) == ["Text", "Chapter"])
+    #expect(masters(try write("")) == ["Text"])
+    let content = TestSupport.text(try write("# One\n"), "content.xml") ?? ""
+    #expect(TestSupport.isWellFormedXML(Data(content.utf8)) && content.contains("style:position=\"200.00pt\""))
+}

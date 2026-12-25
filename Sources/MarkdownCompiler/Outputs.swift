@@ -86,11 +86,11 @@ extension FrozenBuild {
         }
     }
 
-    /// Document metadata: the front matter's `title`, `author`,
+    /// Document metadata: the front matter's `title`, `subtitle`, `author`,
     /// `language` and `date`, overridden by the request's metadata.
     public var documentMetadata: [String: String] {
         var result = snapshot.frontMatter?.metadata ?? [:]
-        for key in ["title", "author", "language", "date"] {
+        for key in ["title", "subtitle", "author", "language", "date"] {
             if let value = metadata[key], !value.isEmpty { result[key] = value }
         }
         return result
@@ -105,6 +105,19 @@ extension FrozenBuild {
     /// The document language: metadata `language`, else `en`.
     public var language: String { documentMetadata["language"] ?? "en" }
 
+    /// What stands before the text: the title block from the metadata and the table of contents.
+    var opening: DocumentOpening? {
+        guard titleBlock || contents != nil else { return nil }
+        var opening = DocumentOpening(contents: contents)
+        if titleBlock {
+            let metadata = documentMetadata
+            opening.title = metadata["title"]
+            opening.subtitle = metadata["subtitle"]
+            opening.byline = [metadata["author"], metadata["date"]].compactMap { $0 }.joined(separator: " · ")
+        }
+        return opening
+    }
+
     /// Writes one target. Writing never parses or renders again.
     public func write(_ target: OutputTarget) throws -> BuildOutput {
         let (store, bindingDiagnostics) = artifactStore()
@@ -112,7 +125,7 @@ extension FrozenBuild {
         let mode: ThemeMode = parameters.appearance == .dark ? .dark : .light
         switch target {
         case .html:
-            let options = HTMLOptions(mathFormats: [.mathML, .svg, .png, .jpeg], codeTokenizer: codeTokenizer)
+            let options = HTMLOptions(mathFormats: [.mathML, .svg, .png, .jpeg], codeTokenizer: codeTokenizer, opening: opening)
             let themed = theme.map { [CSSThemeProjector.stylesheet(for: $0, mode: mode)] } ?? []
             let page = try HTMLWriter(options: options).page(
                 snapshot.semantic, title: title, language: language,
@@ -125,7 +138,7 @@ extension FrozenBuild {
         case .epub:
             let themed = theme.map { [CSSThemeProjector.epubStylesheet(for: $0)] } ?? []
             let options = EPUBOptions(
-                html: HTMLOptions(mathFormats: [.mathML, .svg, .png, .jpeg], codeTokenizer: codeTokenizer),
+                html: HTMLOptions(mathFormats: [.mathML, .svg, .png, .jpeg], codeTokenizer: codeTokenizer, opening: opening),
                 stylesheet: ([EPUBWriter.defaultStylesheet] + themed + stylesheets).joined(separator: "\n"),
                 includesSource: true)
             let metadata = EPUBMetadata(
@@ -164,7 +177,7 @@ extension FrozenBuild {
             let options = DOCXOptions(
                 paper: pageSetup.paper == .letter ? .letter : .a4, bodyFontSize: pageSetup.bodyFontSize,
                 headingPageBreak: pageSetup.headingPageBreak,
-                theme: theme.map { DOCXTheme(DOCXThemeProjector.parts(for: $0, mode: mode)) })
+                theme: theme.map { DOCXTheme(DOCXThemeProjector.parts(for: $0, mode: mode)) }, opening: opening)
             let docx = try DOCXWriter(options: options, codeTokenizer: codeTokenizer).write(snapshot.semantic, title: title, artifacts: store)
             return BuildOutput(
                 files: [OutputFile(path: "document.docx", data: Array(docx.value))],
@@ -173,14 +186,14 @@ extension FrozenBuild {
             let options = ODTOptions(
                 paper: pageSetup.paper == .letter ? .letter : .a4, bodyFontSize: pageSetup.bodyFontSize,
                 headingPageBreak: pageSetup.headingPageBreak,
-                theme: theme.map { ODTTheme(ODTThemeProjector.parts(for: $0, mode: mode)) })
+                theme: theme.map { ODTTheme(ODTThemeProjector.parts(for: $0, mode: mode)) }, opening: opening)
             let odt = try ODTWriter(options: options, codeTokenizer: codeTokenizer).write(snapshot.semantic, title: title, artifacts: store)
             return BuildOutput(
                 files: [OutputFile(path: "document.odt", data: Array(odt.value))],
                 diagnostics: base + engineDiagnostics(odt.diagnostics))
         case .latex:
             let package = theme.map { LaTeXThemeProjector.package(for: $0) }
-            let latex = try LaTeXWriter(elements: package == nil ? .plain : .themed, codeTokenizer: codeTokenizer)
+            let latex = try LaTeXWriter(elements: package == nil ? .plain : .themed, codeTokenizer: codeTokenizer, opening: opening)
                 .write(snapshot.semantic, artifacts: store)
             let article = latex.value.article(
                 title: title, paper: pageSetup.paper == .letter ? .letter : .a4,
@@ -212,7 +225,9 @@ extension FrozenBuild {
     func typstProject(_ store: ArtifactStore) throws -> (
         main: String, files: [(path: String, data: [UInt8])], diagnostics: [SemanticDiagnostic]
     ) {
-        let typst = try TypstWriter(math: typstMath).write(snapshot.semantic, artifacts: store)
+        var writer = TypstWriter(math: typstMath)
+        writer.opening = opening
+        let typst = try writer.write(snapshot.semantic, artifacts: store)
         var preamble: [String] = []
         let meta = documentMetadata
         var documentFields = ["title: \(Self.typstString(title))"]

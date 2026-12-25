@@ -48,6 +48,23 @@ extension HTMLWriter {
         .footnotes { margin-top: 2em; border-top: 1px solid rgba(127, 127, 127, 0.4); font-size: 0.9em; }
         """
 
+    /// Rules for the opening of a document, which come before a page's own style sheet.
+    package static func openingStylesheet(for opening: DocumentOpening?) -> String {
+        guard opening != nil else { return "" }
+        return """
+            .document-title { font-size: 2.5em; font-weight: 700; line-height: 1.2; margin: 0 0 0.3em; }
+            .document-subtitle { font-size: 1.25em; line-height: 1.3; margin: 0 0 0.6em; }
+            .document-byline { opacity: 0.75; margin: 0 0 2em; }
+            .contents { margin: 0 0 2em; }
+            .contents-title { font-size: 1.4em; font-weight: 700; margin: 0 0 0.5em; }
+            .contents ol { list-style: none; margin: 0; padding: 0; }
+            .contents ol ol { padding-left: 1.2em; }
+            .contents a { color: inherit; text-decoration: none; }
+            .contents a.contents-chapter { font-weight: 700; }
+
+            """
+    }
+
     /// Writes a standalone page.
     ///
     /// - Parameters:
@@ -79,7 +96,7 @@ extension HTMLWriter {
         }
         let lang = XMLText.escape(cleanLanguage)
         // `</` would end the style element early; CSS never needs it.
-        let css = stylesheet.replacingOccurrences(of: "</", with: "<\\/")
+        let css = (Self.openingStylesheet(for: options.opening) + stylesheet).replacingOccurrences(of: "</", with: "<\\/")
         let html =
             "<!DOCTYPE html>\n<html xmlns=\"http://www.w3.org/1999/xhtml\" lang=\"\(lang)\" xml:lang=\"\(lang)\">\n"
             + "<head>\n<meta charset=\"utf-8\"/>\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>\n"
