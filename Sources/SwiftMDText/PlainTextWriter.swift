@@ -82,7 +82,7 @@ private struct PlainTextRenderer {
 
     mutating func blocks(_ blocks: [SemanticBlock], tight: Bool = false) throws -> String {
         var parts: [String] = []
-        for block in blocks {
+        for block in blocks where !block.isPageMark {
             try Task.checkCancellation()
             switch block.content {
             case .paragraph(let inlines):
@@ -177,6 +177,8 @@ private struct PlainTextRenderer {
         var result = ""
         for inline in inlines {
             switch inline {
+            case .html(let value) where PageMark.isMark(value):
+                break
             case .text(let value), .code(let value), .html(let value):
                 result += value
             case .emphasis(let children), .strong(let children), .strikethrough(let children):

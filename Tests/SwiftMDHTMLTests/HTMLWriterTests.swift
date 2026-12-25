@@ -236,3 +236,17 @@ private final class Recorder: @unchecked Sendable {
             == "<figure class=\"diagram\"><img src=\"assets/image-0001.svg\" alt=\"mermaid\" class=\"diagram\"/></figure>"
     )
 }
+
+@Test func partsAreSections() throws {
+    let document = try SemanticDocument(
+        markdown: "A\n\n<!-- page: landscape -->\n\nB\n\n<!-- page: end -->\n\nC\n")
+    for policy in [HTMLRawPolicy.escape, .omit, .filter(.init(identifier: "all") { html, _ in html })] {
+        let output = try HTMLWriter(options: HTMLOptions(rawHTML: policy)).body(document)
+        #expect(output.value.html == "<p>A</p>\n<section class=\"page-landscape\">\n<p>B</p>\n</section>\n<p>C</p>")
+        #expect(output.value.blocks.count == document.blocks.count && output.diagnostics.isEmpty)
+    }
+    let page = String(decoding: try HTMLWriter().page(document, title: "T").value, as: UTF8.self)
+    #expect(page.contains("@page page-landscape { size: landscape; }"))
+    let plain = String(decoding: try HTMLWriter().page(SemanticDocument(markdown: "A"), title: "T").value, as: UTF8.self)
+    #expect(!plain.contains("page-landscape"))
+}

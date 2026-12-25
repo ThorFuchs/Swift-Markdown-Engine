@@ -183,3 +183,19 @@ func alertsAndTasksTakeTheValuesOfATheme(markdown: String, entry: String) throws
     let plain = try TypstWriter(math: nil).write(try SemanticDocument(markdown: markdown)).value.body
     #expect(!plain.contains("metadata"))
 }
+
+@Test func partsStandOnTheirPages() throws {
+    let markdown = "A\n\n<!-- page: landscape -->\n\n# B\n\n<!-- page: end -->\n\n<!-- page: index -->\n\nC\n\n<!-- page: end -->\n"
+    let document = try SemanticDocument(markdown: markdown)
+    var writer = TypstWriter()
+    #expect(
+        try writer.write(document).value.body
+            == "A\n\n#page(flipped: true)[\n= B <b>\n]\n\n#page(columns: 2)[\nC\n]\n")
+    writer.pageParts = .pageStyle(chapterLevel: 1)
+    writer.marksBlocks = true
+    let body = try writer.write(document).value.body
+    #expect(body.contains("#page-landscape(chapter: true)[\n#metadata((block: 2, edge: \"start\"))"))
+    #expect(body.contains("#page-index[\n#metadata((block: 5, edge: \"start\"))"))
+    // A mark of its own would fill a page.
+    #expect(!body.contains("block: 1,") && !body.contains("block: 3,"))
+}

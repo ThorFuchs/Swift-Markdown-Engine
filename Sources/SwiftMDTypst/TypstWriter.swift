@@ -104,6 +104,10 @@ public struct TypstWriter: Sendable {
     /// are Typst's own `outline`.
     public var opening: DocumentOpening?
 
+    /// How a ``PagePart`` starts: with `#page` and its arguments, or with `page-landscape` and `page-index` of a page
+    /// style's module, which the host imports. Such a document must not stand in a block or box.
+    public var pageParts = PagePartCommands.plain
+
     /// Creates a writer with a simple converter.
     ///
     /// - Parameter mathConverter: Converts TeX to native Typst math.
@@ -144,7 +148,7 @@ public struct TypstWriter: Sendable {
         var renderer = TypstRenderer(
             document: document, artifacts: artifacts, math: math, macros: macros, marksBlocks: marksBlocks,
             hasContents: opening?.contents != nil)
-        let body = try renderer.blocks(document.blocks, depth: 0)
+        let body = try renderer.runs(pageParts)
         let parts = [opening.map { renderer.opening($0) } ?? "", body].filter { !$0.isEmpty }
         let value = TypstDocument(
             body: parts.isEmpty ? "" : parts.joined(separator: "\n\n") + "\n", files: renderer.files,
@@ -229,14 +233,33 @@ private struct TypstRenderer {
         return parts.joined(separator: "\n\n")
     }
 
+    // MARK: Pages
+
+    /// The document's blocks, with a function around each part that has pages of its own.
+    mutating func runs(_ commands: PagePartCommands) throws -> String {
+        try document.pageRuns.map { run in
+            let body = try blocks(Array(document.blocks[run.blocks]), depth: 0, offset: run.blocks.lowerBound)
+            guard let kind = run.kind else { return body }
+            let function =
+                switch (commands, kind) {
+                case (.plain, .landscape): "page(flipped: true)"
+                case (.plain, .index): "page(columns: 2)"
+                case (.pageStyle(let level), _):
+                    "page-\(kind.rawValue)" + (document.starts(run, withHeadingOf: level) ? "(chapter: true)" : "")
+                }
+            return "#\(function)[\n\(body)\n]"
+        }.joined(separator: "\n\n")
+    }
+
     // MARK: Blocks
 
-    mutating func blocks(_ blocks: [SemanticBlock], depth: Int) throws -> String {
+    /// - Parameter offset: The position of the first block in the document.
+    mutating func blocks(_ blocks: [SemanticBlock], depth: Int, offset: Int = 0) throws -> String {
         guard depth <= 64 else { throw TypstError.nestingTooDeep }
         var parts: [String] = []
         let outer = cursor.block
         defer { cursor.restore(outer) }
-        for (index, block) in blocks.enumerated() {
+        for (index, block) in zip(offset..., blocks) where !block.isPageMark {
             try Task.checkCancellation()
             let marked = marksBlocks && depth == 0 && !insideNote
             if marked { parts.append(Self.mark("block", index, edge: "start")) }
@@ -427,6 +450,8 @@ private struct TypstRenderer {
                 result += " "
             case .lineBreak:
                 result += "#linebreak();"
+            case .html(let literal) where PageMark.isMark(literal):
+                break
             case .html(let literal):
                 report(.htmlAsText, "Raw HTML is written as code.")
                 result += "#raw(\(self.literal(literal)));"

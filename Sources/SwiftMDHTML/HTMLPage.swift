@@ -65,6 +65,19 @@ extension HTMLWriter {
             """
     }
 
+    /// Pages for the parts of a document that have their own when it is printed. A page style comes after them.
+    private static func partStylesheet(for document: SemanticDocument) -> String {
+        guard !document.pageParts.isEmpty else { return "" }
+        return """
+            @page page-landscape { size: landscape; }
+            @media print {
+              .page-landscape { page: page-landscape; break-before: page; break-after: page; }
+              .page-index { page: page-index; break-before: page; break-after: page; column-count: 2; column-fill: auto; }
+            }
+
+            """
+    }
+
     /// Writes a standalone page.
     ///
     /// - Parameters:
@@ -96,7 +109,7 @@ extension HTMLWriter {
         }
         let lang = XMLText.escape(cleanLanguage)
         // `</` would end the style element early; CSS never needs it.
-        let css = (Self.openingStylesheet(for: options.opening) + stylesheet).replacingOccurrences(of: "</", with: "<\\/")
+        let css = (Self.openingStylesheet(for: options.opening) + Self.partStylesheet(for: document) + stylesheet).replacingOccurrences(of: "</", with: "<\\/")
         let html =
             "<!DOCTYPE html>\n<html xmlns=\"http://www.w3.org/1999/xhtml\" lang=\"\(lang)\" xml:lang=\"\(lang)\">\n"
             + "<head>\n<meta charset=\"utf-8\"/>\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>\n"

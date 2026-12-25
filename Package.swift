@@ -64,7 +64,9 @@ let gfm = Target.Dependency.product(name: "SwiftGFM", package: "Swift-GFM")
 
 var targets: [Target] = [
     // MARK: Swift-MD
-    .target(name: "SwiftMD", dependencies: [gfm, .product(name: "ZIPFormat", package: "Swift-ZIP")]),
+    // The comments that mark pages, read the same way by the exports and the native views.
+    .target(name: "MarkdownPageMarks"),
+    .target(name: "SwiftMD", dependencies: ["MarkdownPageMarks", gfm, .product(name: "ZIPFormat", package: "Swift-ZIP")]),
     .target(name: "SwiftMDHTML", dependencies: ["SwiftMD", gfm]),
     .target(name: "SwiftMDTypst", dependencies: ["SwiftMD", gfm]),
     .target(name: "SwiftMDEPUB", dependencies: ["SwiftMD", "SwiftMDHTML"]),
@@ -85,7 +87,7 @@ var targets: [Target] = [
 
     // MARK: SwiftUI-MD, portable
     .target(name: "SwiftUIMDCore", dependencies: [
-        gfm,
+        "MarkdownPageMarks", gfm,
         // The shared role and property vocabulary; Foundation only.
         .product(name: "DocumentStyles", package: "Swift-Styles"),
     ]),

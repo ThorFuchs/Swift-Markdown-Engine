@@ -118,7 +118,7 @@ public struct HTMLResource: Sendable, Hashable {
 
 /// The HTML of one top-level block, for views that show blocks one by one.
 public struct HTMLBlock: Sendable, Hashable {
-    /// The block's HTML.
+    /// The block's HTML. It is empty for a comment that marks a ``PagePart``.
     public let html: String
     /// The block's UTF-8 byte range in ``SemanticDocument/source``.
     public let byteRange: MarkdownByteRange?
@@ -134,10 +134,17 @@ public struct HTMLBody: Sendable {
     public let footnotes: String
     /// The pictures referenced as files; empty with ``HTMLResourceLinking/embedded``.
     public let resources: [HTMLResource]
+    /// The runs of blocks with and without pages of their own.
+    let runs: [SemanticDocument.PageRun]
 
-    /// The opening and the blocks, followed by the footnotes.
+    /// The opening and the blocks, followed by the footnotes. The blocks of a ``PagePart`` stand in a `section` with
+    /// the class `page-landscape` or `page-index`, the names that page styles from Swift-Styles use too.
     public var html: String {
-        (opening.isEmpty ? "" : opening + "\n") + blocks.map(\.html).joined(separator: "\n") + (footnotes.isEmpty ? "" : "\n" + footnotes)
+        let text = runs.map { run in
+            let content = blocks[run.blocks].map(\.html).filter { !$0.isEmpty }.joined(separator: "\n")
+            return run.kind.map { "<section class=\"page-\($0.rawValue)\">\n\(content)\n</section>" } ?? content
+        }
+        return (opening.isEmpty ? "" : opening + "\n") + text.joined(separator: "\n") + (footnotes.isEmpty ? "" : "\n" + footnotes)
     }
 }
 
@@ -174,7 +181,8 @@ public struct HTMLWriter: Sendable {
                     byteRange: block.byteRange))
         }
         let footnotes = try renderer.footnoteSection()
-        let body = HTMLBody(opening: opening, blocks: blocks, footnotes: footnotes, resources: renderer.resources)
+        let body = HTMLBody(
+            opening: opening, blocks: blocks, footnotes: footnotes, resources: renderer.resources, runs: document.pageRuns)
         return WriterOutput(value: body, diagnostics: document.diagnostics + renderer.diagnostics)
     }
 }
@@ -226,7 +234,7 @@ private struct HTMLRenderer {
         var parts: [String] = []
         let outer = cursor.block
         defer { cursor.restore(outer) }
-        for block in blocks {
+        for block in blocks where !block.isPageMark {
             try Task.checkCancellation()
             if let blockRange = block.byteRange { range = blockRange }
             cursor.enter(block)
@@ -418,6 +426,8 @@ private struct HTMLRenderer {
                 result += "\n"
             case .lineBreak:
                 result += "<br/>\n"
+            case .html(let literal) where PageMark.isMark(literal):
+                break
             case .html(let literal):
                 result += rawHTML(literal, block: false) ?? ""
             }

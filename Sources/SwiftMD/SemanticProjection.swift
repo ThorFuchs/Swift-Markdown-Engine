@@ -58,7 +58,8 @@ extension SemanticDocument {
         let footnotes = try projector.footnotes()
         self.init(
             source: document.source, blocks: blocks, footnotes: footnotes,
-            diagnostics: document.mathDiagnostics.map(SemanticDiagnostic.init(math:)))
+            diagnostics: document.mathDiagnostics.map(SemanticDiagnostic.init(math:))
+                + PageMarkCheck(blocks: blocks, footnotes: footnotes).diagnostics)
     }
 }
 

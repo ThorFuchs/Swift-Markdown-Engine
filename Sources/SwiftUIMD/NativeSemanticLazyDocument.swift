@@ -21,7 +21,7 @@ struct NativeSemanticLazyDocument: View {
     var body: some View {
         if let document = request.prepared {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(document.blocks) { block in
+                ForEach(document.blocks.filter { !$0.isPageMark }) { block in
                     row(block, in: document)
                         .id(NativeSemanticAnchor(blockID: block.id))
                 }
