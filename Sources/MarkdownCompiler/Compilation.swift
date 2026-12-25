@@ -45,16 +45,18 @@ public struct CompilationRequest: Sendable {
     /// Trusted CSS added to HTML and EPUB pages, such as
     /// `SwiftMathMLProvider.pageStylesheet` for the MathML it renders.
     public var stylesheets: [String]
-    /// The theme of HTML, EPUB, LaTeX, DOCX and ODT. In HTML and EPUB its
+    /// The theme of HTML, EPUB, Typst, PDF, LaTeX, DOCX and ODT. In HTML and EPUB its
     /// rules go between the writer's default CSS and ``stylesheets``. A book
     /// has light and dark, and the reading system picks one; every other
     /// document shows the appearance of ``parameters``. LaTeX gets a
     /// `theme.sty` and then needs LuaLaTeX. In DOCX and ODT the theme
     /// becomes the named styles, and its text size replaces that of
-    /// ``pageSetup``. Typst and PDF don't read the theme yet.
+    /// ``pageSetup``. Typst gets a `theme.typ`, and PDF is typeset with it.
+    /// Fonts are named, not embedded: give the PDF renderer the files.
     public var theme: ResolvedTheme?
     /// Finds the words of fenced code, for example `SwiftHighlightTokenizer.tokenizer` of MarkdownEngineHighlight.
     /// HTML, EPUB, LaTeX, DOCX and ODT use it when the ``theme`` sets one of the roles `code.keyword` to `code.name`.
+    /// Typst finds the words itself.
     /// Otherwise the output stays the same.
     public var codeTokenizer: CodeTokenizer?
     /// Whether title, subtitle, author and date stand before the text. They come from the front matter and
