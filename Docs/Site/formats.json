@@ -36,6 +36,7 @@
                "The header row of a table repeats on every page.",
                "Diagrams are pictures with a vector original where the renderer gives one."],
      "limits": ["The files are checked with LibreOffice and Pandoc, not with Microsoft Word itself.",
+                "LibreOffice draws the formulas of a Word file in black, also on dark paper. The pictures here therefore show the light file.",
                 "Page numbers in the table of contents appear once Word has updated it.",
                 "Office math has no rules in arrays and no fixed bracket sizes. A strict build refuses such a formula."],
      "formulas": "Native equations", "diagrams": "PNG and SVG", "footnotes": "Native", "look": "Light or dark", "platforms": "All",

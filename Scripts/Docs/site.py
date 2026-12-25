@@ -302,7 +302,10 @@ class Site:
     # -- Markup ---------------------------------------------------------------
     def picture(self, path, alt, lazy=True, link=None):
         """A light and a dark photograph; `path` holds {mode}."""
-        light, dark = (path.format(mode=mode) + '.webp' for mode in MODES)
+        # LibreOffice sets the formulas of a Word file in black, whatever the paper. Word pictures
+        # therefore show the light file on a dark page too; formats.json says so.
+        modes = ('light', 'light') if '/docx-' in path else MODES
+        light, dark = (path.format(mode=mode) + '.webp' for mode in modes)
         for name in (light, dark):
             if name not in self.sizes:
                 raise SiteError(f'the picture {name} is missing')
