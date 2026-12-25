@@ -4,7 +4,7 @@ import MarkdownCommandLine
 import MarkdownCompiler
 import MarkdownSemantics
 import Testing
-@testable import swift_markdown
+@testable import MarkdownCLI
 
 /// The command line as a contract: what scripts may rely on from 1.0 on.
 @Suite struct CommandLineTests {
