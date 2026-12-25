@@ -59,9 +59,14 @@ public struct ODTWriter: Sendable {
     /// The settings used for every document.
     public let options: ODTOptions
 
+    /// Finds the words of fenced code, which then get the text styles `CodeKeyword` and so on of the theme.
+    /// It needs a theme from Swift-Styles 0.4 or later and does nothing without one.
+    public let codeTokenizer: CodeTokenizer?
+
     /// Creates a writer.
-    public init(options: ODTOptions = ODTOptions()) {
+    public init(options: ODTOptions = ODTOptions(), codeTokenizer: CodeTokenizer? = nil) {
         self.options = options
+        self.codeTokenizer = options.theme == nil ? nil : codeTokenizer
     }
 
     /// Writes a document.
@@ -81,7 +86,8 @@ public struct ODTWriter: Sendable {
             throw ODTError.invalidOptions
         }
         var renderer = ODTRenderer(
-            document: document, artifacts: artifacts, theme: options.theme, headingPageBreak: options.headingPageBreak,
+            document: document, artifacts: artifacts, theme: options.theme, codeTokenizer: codeTokenizer,
+            headingPageBreak: options.headingPageBreak,
             textWidth: options.pages?.columnWidth ?? defaultTextWidth)
         let body =
             try options.pages.map { try renderer.pages($0) }
@@ -170,6 +176,7 @@ private struct ODTRenderer {
     let document: SemanticDocument
     let artifacts: ArtifactStore
     let theme: ODTTheme?
+    let codeTokenizer: CodeTokenizer?
     let headingPageBreak: Bool
     private(set) var diagnostics: [SemanticDiagnostic] = []
     private(set) var pictures: [(path: String, format: Artifact.Format, data: Data)] = []
@@ -201,7 +208,7 @@ private struct ODTRenderer {
     private var cursor = ArtifactCursor()
 
     init(
-        document: SemanticDocument, artifacts: ArtifactStore, theme: ODTTheme?, headingPageBreak: Bool,
+        document: SemanticDocument, artifacts: ArtifactStore, theme: ODTTheme?, codeTokenizer: CodeTokenizer?, headingPageBreak: Bool,
         textWidth: Double
     ) {
         self.document = document
@@ -209,6 +216,7 @@ private struct ODTRenderer {
         maximumWidth = textWidth
         self.artifacts = artifacts
         self.theme = theme
+        self.codeTokenizer = codeTokenizer
         self.headingPageBreak = headingPageBreak
         anchors = Set(document.headings.map(\.anchor).filter { !$0.isEmpty })
     }
@@ -344,9 +352,9 @@ private struct ODTRenderer {
                 }
                 result += "<text:p text:style-name=\"\(title)\">\(escape(kind.title))</text:p>"
                 result += try self.blocks(children, context: alert, depth: depth + 1)
-            case .code(_, let literal):
+            case .code(let language, let literal):
                 result +=
-                    "<text:p text:style-name=\"\(style("Code", in: context))\">\(text(literal.droppingFinalLineEnding))</text:p>"
+                    "<text:p text:style-name=\"\(style("Code", in: context))\">\(code(literal.droppingFinalLineEnding, language: language))</text:p>"
             case .math(let tex):
                 result += figure(
                     .math(tex: tex, display: true), fallback: tex, as: .mathAsSource, label: "math", context: context)
@@ -819,8 +827,21 @@ private struct ODTRenderer {
         "<text:span text:style-name=\"\(style)\">\(content)</text:span>"
     }
 
+    private mutating func code(_ literal: String, language: String?) -> String {
+        guard let runs = CodeRun.runs(of: literal, language: language, tokenizer: codeTokenizer) else {
+            return text(literal)
+        }
+        return runs.map { run in
+            let content = text(run.text, isContinued: true)
+            return run.kind.map { span("Code" + $0.rawValue.capitalized, content) } ?? content
+        }.joined()
+    }
+
     /// Escaped text with ODF whitespace elements, so readers keep spaces, tabs and breaks.
-    private mutating func text(_ value: String) -> String {
+    ///
+    /// - Parameter isContinued: Whether other text may stand before the value. Readers join a space at its start
+    ///   with one before it, so it becomes an element.
+    private mutating func text(_ value: String, isContinued: Bool = false) -> String {
         let clean = sanitized(value)
         var result = ""
         var chunk = ""
@@ -832,7 +853,7 @@ private struct ODTRenderer {
             }
             if spaces > 0 {
                 // A single space between words stays plain text.
-                result += spaces == 1 ? " " : "<text:s text:c=\"\(spaces)\"/>"
+                result += spaces == 1 && !(isContinued && result.isEmpty) ? " " : "<text:s text:c=\"\(spaces)\"/>"
                 spaces = 0
             }
         }

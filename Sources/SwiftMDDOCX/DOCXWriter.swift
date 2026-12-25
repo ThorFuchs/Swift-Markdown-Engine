@@ -61,9 +61,14 @@ public struct DOCXWriter: Sendable {
     /// The settings used for every document.
     public let options: DOCXOptions
 
+    /// Finds the words of fenced code, which then get the character styles `CodeKeyword` and so on of the theme.
+    /// It needs a theme from Swift-Styles 0.4 or later and does nothing without one.
+    public let codeTokenizer: CodeTokenizer?
+
     /// Creates a writer.
-    public init(options: DOCXOptions = DOCXOptions()) {
+    public init(options: DOCXOptions = DOCXOptions(), codeTokenizer: CodeTokenizer? = nil) {
         self.options = options
+        self.codeTokenizer = options.theme == nil ? nil : codeTokenizer
     }
 
     /// Writes a document.
@@ -84,7 +89,8 @@ public struct DOCXWriter: Sendable {
         }
         let page = options.paper == .letter ? (width: 12240, height: 15840) : (width: 11906, height: 16838)
         var renderer = DOCXRenderer(
-            document: document, artifacts: artifacts, theme: options.theme, headingPageBreak: options.headingPageBreak,
+            document: document, artifacts: artifacts, theme: options.theme, codeTokenizer: codeTokenizer,
+            headingPageBreak: options.headingPageBreak,
             textWidth: options.pages?.columnWidth ?? Double(page.width - 2 * OOXML.margin) / 20)
         let section =
             "<w:sectPr><w:pgSz w:w=\"\(page.width)\" w:h=\"\(page.height)\"/><w:pgMar w:top=\"\(OOXML.margin)\""
@@ -225,6 +231,11 @@ private struct Relationship {
 }
 
 /// Run properties, written in the order the schema requires.
+extension CodeRun.Kind {
+    /// The character style of a theme.
+    fileprivate var styleName: String { "Code" + rawValue.capitalized }
+}
+
 private struct RunStyle {
     var characterStyle: String?
     var code = false
@@ -268,6 +279,7 @@ private struct DOCXRenderer {
     let document: SemanticDocument
     let artifacts: ArtifactStore
     let theme: DOCXTheme?
+    let codeTokenizer: CodeTokenizer?
     let headingPageBreak: Bool
     let textWidth: Double
     private(set) var diagnostics: [SemanticDiagnostic] = []
@@ -292,12 +304,13 @@ private struct DOCXRenderer {
     private var cursor = ArtifactCursor()
 
     init(
-        document: SemanticDocument, artifacts: ArtifactStore, theme: DOCXTheme?, headingPageBreak: Bool,
+        document: SemanticDocument, artifacts: ArtifactStore, theme: DOCXTheme?, codeTokenizer: CodeTokenizer?, headingPageBreak: Bool,
         textWidth: Double
     ) {
         self.document = document
         self.artifacts = artifacts
         self.theme = theme
+        self.codeTokenizer = codeTokenizer
         self.headingPageBreak = headingPageBreak
         self.textWidth = textWidth
         maximumWidth = textWidth
@@ -422,8 +435,8 @@ private struct DOCXRenderer {
                         + indent(context, style: title),
                     runs: run(kind.title, style: RunStyle()))
                 result += try self.blocks(children, context: alert, depth: depth + 1)
-            case .code(_, let literal):
-                result += code(literal.droppingFinalLineEnding, context: context)
+            case .code(let language, let literal):
+                result += code(literal.droppingFinalLineEnding, language: language, context: context)
             case .math(let tex):
                 let request = ArtifactRequest.math(tex: tex, display: true)
                 let occurrence = cursor.next(request)
@@ -520,8 +533,11 @@ private struct DOCXRenderer {
         return equation.replacing(/<m:r>(<m:rPr>.*?<\/m:rPr>)?/) { "<m:r>\($0.output.1 ?? "")\(run)" }
     }
 
-    private mutating func code(_ literal: String, context: ParagraphContext) -> String {
-        paragraphXML(style: "Code", extra: indent(context, style: "Code"), runs: run(literal, style: RunStyle()))
+    private mutating func code(_ literal: String, language: String? = nil, context: ParagraphContext) -> String {
+        let runs = CodeRun.runs(of: literal, language: language, tokenizer: codeTokenizer) ?? [CodeRun(literal)]
+        return paragraphXML(
+            style: "Code", extra: indent(context, style: "Code"),
+            runs: runs.map { run($0.text, style: RunStyle(characterStyle: $0.kind?.styleName)) }.joined())
     }
 
     /// A supplied Office Math element, written as a native equation. Only a

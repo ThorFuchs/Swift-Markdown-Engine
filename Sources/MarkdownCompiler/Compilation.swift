@@ -3,6 +3,7 @@ import DocumentStyles
 @_exported import MarkdownArtifacts
 import MarkdownSemantics
 import SwiftGFM
+import SwiftMD
 import SwiftMDTypst
 
 /// Everything a build freezes before it starts.
@@ -52,6 +53,10 @@ public struct CompilationRequest: Sendable {
     /// becomes the named styles, and its text size replaces that of
     /// ``pageSetup``. Typst and PDF don't read the theme yet.
     public var theme: ResolvedTheme?
+    /// Finds the words of fenced code, for example `SwiftHighlightTokenizer.tokenizer` of MarkdownEngineHighlight.
+    /// HTML, EPUB, LaTeX, DOCX and ODT use it when the ``theme`` sets one of the roles `code.keyword` to `code.name`.
+    /// Otherwise the output stays the same.
+    public var codeTokenizer: CodeTokenizer?
     /// Typesets the Typst project as PDF for ``OutputTarget/pdf``, for
     /// example Swift-Typst via MarkdownEnginePDF. Without it the PDF target
     /// fails with ``PDFRenderingError/unavailable``.
@@ -68,7 +73,8 @@ public struct CompilationRequest: Sendable {
         mathContext: (any MathContextProvider)? = nil, typstMath: TypstWriter.MathRenderer? = nil,
         converters: [ArtifactConverter] = [], preferredFormats: [String] = ["application/mathml+xml", "image/svg+xml", "image/png"],
         policy: PublicationPolicy = .preview, budget: ResourceBudget = .unlimited, metadata: [String: String] = [:],
-        stylesheets: [String] = [], theme: ResolvedTheme? = nil, pdf: PDFRenderer? = nil, pageSetup: PageSetup = PageSetup()
+        stylesheets: [String] = [], theme: ResolvedTheme? = nil, pdf: PDFRenderer? = nil, pageSetup: PageSetup = PageSetup(),
+        codeTokenizer: CodeTokenizer? = nil
     ) {
         self.source = source
         self.profile = profile
@@ -85,8 +91,16 @@ public struct CompilationRequest: Sendable {
         self.metadata = metadata
         self.stylesheets = stylesheets
         self.theme = theme
+        self.codeTokenizer = codeTokenizer
         self.pdf = pdf
         self.pageSetup = pageSetup
+    }
+}
+
+extension ResolvedTheme {
+    /// Whether the theme sets a role for single words of code.
+    fileprivate var stylesCodeWords: Bool {
+        assignedProperties.contains { $0.key.isCodeToken && !$0.value.isEmpty }
     }
 }
 
@@ -140,6 +154,8 @@ public struct FrozenBuild: Sendable {
     public let stylesheets: [String]
     /// Theme of the HTML and EPUB pages, frozen with the build.
     public let theme: ResolvedTheme?
+    /// Finds the words of code, nil if the theme doesn't style them.
+    public let codeTokenizer: CodeTokenizer?
     /// Page setup of the office and LaTeX targets, frozen with the build.
     public let pageSetup: PageSetup
     /// Counter values when the build was frozen.
@@ -234,7 +250,8 @@ public enum Compiler {
             snapshot: snapshot, policy: request.policy, parameters: request.parameters,
             providers: request.providers.map(\.identity), mathContextProvider: request.mathContext?.identity,
             metadata: request.metadata, typstMath: request.typstMath, converters: request.converters,
-            pdf: request.pdf, stylesheets: request.stylesheets, theme: request.theme, pageSetup: request.pageSetup, counters: counters.snapshot,
+            pdf: request.pdf, stylesheets: request.stylesheets, theme: request.theme,
+            codeTokenizer: request.theme?.stylesCodeWords == true ? request.codeTokenizer : nil, pageSetup: request.pageSetup, counters: counters.snapshot,
             inputProblems: inputProblems, resolution: resolution)
     }
 
