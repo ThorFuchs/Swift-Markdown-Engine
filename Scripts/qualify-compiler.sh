@@ -78,7 +78,7 @@ cp "$out.docx/document.docx" "$out/document.docx"
 test "$(unzip -p "$out/document.docx" word/document.xml | grep -o '<m:oMath>' | wc -l)" -ge 10 || fail "DOCX equations"
 if command -v pandoc >/dev/null; then
   pandoc "$out/document.docx" -t markdown > "$out/docx-readback.md"
-  grep -qF '\frac{\partial u}{\partial t}' "$out/docx-readback.md" || fail "DOCX equation read back"
+  grep -qF '\frac{\partial\mathit{u}}{\partial\mathit{t}}' "$out/docx-readback.md" || fail "DOCX equation read back"
   if grep -q 'title: Wärmeleitung' "$out/docx-readback.md"; then fail "YAML leaked into DOCX"; fi
 fi
 # ODT: every formula an editable MathML object; LibreOffice opens it.

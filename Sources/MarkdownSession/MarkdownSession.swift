@@ -340,6 +340,23 @@ public actor MarkdownSession {
         return try commit(SourceText(validated: updated), provisionalTail: false, expectedOrder: expected)
     }
 
+    /// Runs an edit and what must succeed with it. When either throws, the
+    /// revision from before is current again, with its number and identities.
+    func undoingOnFailure<Value>(_ body: () throws -> Value) throws -> Value {
+        let before = snapshot
+        let active = activeBlock
+        do {
+            return try body()
+        } catch {
+            if let before, before.revision != snapshot?.revision {
+                bytes = before.source.bytes
+                install(before, provisionalTail: false)
+                activeBlock = active
+            }
+            throw error
+        }
+    }
+
     /// Shows a block as editable source, or none.
     public func activate(_ block: BlockID?) { activeBlock = block }
 
@@ -536,6 +553,7 @@ public actor MarkdownSession {
 
     /// Makes `next` current and reports the change from the snapshot shown
     /// before, or from the confirmed one while a stream had no preview.
+    @discardableResult
     private func install(_ next: DocumentSnapshot, provisionalTail: Bool) -> BlockDelta {
         let shown = snapshot ?? confirmed
         let previous = shown

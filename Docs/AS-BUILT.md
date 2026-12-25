@@ -65,7 +65,7 @@ CLI depend on no UI target.
 | MarkdownCompiler | `CompilationRequest` (source, profile, options, parameters, providers, math context, policy, budget, metadata) · `Compiler.build` → `FrozenBuild` (`results`, `blockingProblems`, `write(_ target)`, `artifactStore()`) · `OutputTarget` html, text, trace, manifest · `Publisher.publish` (staging directory, one rename; strict refuses atomically) · `MediaCatalog` |
 | MarkdownSession | `actor MarkdownSession`: `open`, `beginStream`/`append`/`finish`, `apply(SourceEdit(base:range:replacement:))`, `activate`, `setParameters`, `blockPlan(visible:prefetch:)` → `LazyBlockPlan`, `requestRender` → `RenderTicket`, `deliver` → `DeliveryOutcome`, `freeze` · `BlockDelta` |
 | MarkdownEngineMath | `SwiftMathMLProvider`: a real `ArtifactProvider` and `MathContextProvider` (Presentation MathML; macros from the engine's own `\gdef` semantics) |
-| swift-markdown | `trace <file>` · `build <file> --out <dir> [--target html,pdf,epub,typst,docx,text,trace,manifest] [--strict] [--width] [--no-math] [--max-renders]` · `plan <file> [--visible a..b] [--prefetch n]` |
+| swift-markdown (`mdc`) | `build`, `check`, `trace`, `plan`, `stream`, `capabilities`, `completions`; see `mdc help` and the [README](../README.md) |
 
 ## One source-to-output trace
 
@@ -224,7 +224,7 @@ each writes from the same frozen snapshot and artifact store.
 |---|---|---|---|
 | EPUB (`--target epub`) | SwiftMathML MathML | SVG from the provider | EPUBCheck 5.2.1: 0 errors, 0 warnings |
 | Typst (`--target typst`) | SwiftMathTypst native Typst math | named assets in the project | Typst 0.15.1 compiles without warnings |
-| DOCX (`--target docx`) | MathML converted to Office Math (`MathMLToOMML`, an `ArtifactConverter`) | PNG or JPEG, SVG with a raster fallback | pandoc 3.1.3 reads the equations back as TeX; LibreOffice 24.2 imports them as formula objects |
+| DOCX (`--target docx`) | Office Math from the TeX (`SwiftMathOMMLConverter`; `MathMLToOMML` for formulas that exist only as MathML) | PNG or JPEG, SVG with a raster fallback | pandoc 3.1.3 reads the equations back as TeX; LibreOffice 24.2 imports them as formula objects |
 | PDF (`--target pdf`) | the Typst project's native math | the Typst project's assets | typeset in process by Swift-Typst 1.7.0 (Typst 0.15.1, trait `PDF`); poppler reads title and text |
 | ODT (`--target odt`) | MathML as embedded ODF formula objects (`Object<n>/content.xml`, editable in LibreOffice Math); pictures when only a picture was supplied | PNG or JPEG, SVG | LibreOffice 24.2 opens it and lays every formula out (PDF export read back with poppler) |
 | LaTeX (`--target latex`) | TeX where every command is standard LaTeX or amsmath, otherwise TeX as code (`math-as-source`) | source as code (`diagram-as-source`) | no TeX engine in CI; the article structure, title and formulas are checked as text |

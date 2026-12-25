@@ -97,4 +97,24 @@ extension MarkdownSession {
         nativeCache = preparation
         return preparation
     }
+
+    /// Applies an edit and prepares its revision in one step. When the new
+    /// text cannot be prepared, for example because it has more nodes than
+    /// ``MarkdownPreparer/maximumNodes``, the edit is not applied either.
+    package func apply(_ edit: SourceEdit, preparingWith preparer: MarkdownPreparer) throws -> NativePreparation? {
+        try undoingOnFailure {
+            try apply(edit)
+            return try nativePreparation(using: preparer)
+        }
+    }
+
+    /// The same for a structural edit.
+    package func apply(_ edit: StructuralEdit, base: DocumentRevision, preparingWith preparer: MarkdownPreparer) throws
+        -> NativePreparation?
+    {
+        try undoingOnFailure {
+            try apply(edit, base: base)
+            return try nativePreparation(using: preparer)
+        }
+    }
 }

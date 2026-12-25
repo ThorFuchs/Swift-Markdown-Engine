@@ -40,6 +40,8 @@ var products: [Product] = [
     .library(name: "MarkdownEngineHighlight", targets: ["MarkdownEngineHighlight"]),
     .library(name: "MarkdownEnginePDF", targets: ["MarkdownEnginePDF"]),
     .executable(name: "swift-markdown", targets: ["swift-markdown"]),
+    // The short name of the same tool.
+    .executable(name: "mdc", targets: ["swift-markdown"]),
 ]
 
 // Platform packages are accepted up to their next major version, also below 1.0. A narrower range or a pin would
@@ -158,7 +160,10 @@ var targets: [Target] = [
         .product(
             name: "SwiftTypst", package: "Swift-Typst", condition: .when(platforms: [.macOS, .linux], traits: ["PDF"])),
     ]),
+    // Commands, options, help, completions and exit status as data; no document code.
+    .target(name: "MarkdownCommandLine"),
     .executableTarget(name: "swift-markdown", dependencies: [
+        "MarkdownCommandLine",
         "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "MarkdownEngineDiagrams",
         "MarkdownEnginePDF", "SwiftMDTypst",
         .product(name: "DiagramEngines", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
@@ -166,6 +171,7 @@ var targets: [Target] = [
     .testTarget(name: "MarkdownEngineTests", dependencies: [
         "MarkdownSemantics", "MarkdownCompiler", "MarkdownSession", "MarkdownEngineMath", "MarkdownEngineDiagrams",
         "MarkdownEngineHighlight", "MarkdownEnginePDF", "MarkdownSessionEditing", "SwiftUIMDEditorCore",
+        "MarkdownCommandLine", "swift-markdown",
         "SwiftMD", "SwiftUIMDCore", "SwiftUIMDDocumentStyles", "SwiftMDTestSupport", gfm,
         .product(name: "DocumentStyles", package: "Swift-Styles"),
         .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),

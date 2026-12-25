@@ -12,19 +12,43 @@
 [![Swift 6.4](https://img.shields.io/badge/Swift-6.4-orange.svg)](https://www.swift.org)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-A shared Markdown compiler for command-line builds, native readers and block editors. The first implementation will bring the semantic writers and the native presentation layer into one Swift package.
+A shared Markdown compiler for command-line builds, native readers and block editors. It writes HTML, EPUB, PDF, Typst, LaTeX, Word and OpenDocument from one parse, and the same semantic model drives SwiftUI views and a block editor.
 
-The package brings the Swift-MD writers and the SwiftUI-MD presentation layer together under their existing module names, and adds one semantic snapshot for both execution paths: `MarkdownCompiler` with the `swift-markdown` CLI for complete, reproducible builds, and `MarkdownSession` for readers and block editors. The migration is in progress; [Swift-MD](https://github.com/ThorFuchs/Swift-MD) and [SwiftUI-MD](https://github.com/ThorFuchs/SwiftUI-MD) stay the released packages until consumers qualify this one.
+The package continues [Swift-MD](https://github.com/ThorFuchs/Swift-MD) and [SwiftUI-MD](https://github.com/ThorFuchs/SwiftUI-MD) under their module names. One semantic snapshot serves both execution paths: `MarkdownCompiler` for complete, reproducible builds, and `MarkdownSession` for readers and block editors.
+
+## Command line
+
+The tool is called `mdc`; `swift-markdown` is its long name.
 
 ```sh
-swift run swift-markdown build Examples/Pilot.md --out /tmp/pilot   # preview: missing artwork falls back to source
-swift run swift-markdown build Examples/Pilot.md --out /tmp/pilot --strict
-swift run swift-markdown trace Examples/Pilot.md
-swift run swift-markdown build Examples/Qualification.md --out /tmp/doc --target html,pdf,epub,typst,docx,odt,latex --paper a4
-Scripts/qualify-compiler.sh /tmp/qualification   # every target, checked by independent readers
+swift run mdc build Examples/Pilot.md -o /tmp/pilot            # missing pictures fall back to their source
+swift run mdc build Examples/Pilot.md -o /tmp/pilot --strict   # writes nothing unless everything is exact
+swift run mdc check Examples/Pilot.md --diagnostics json       # what a strict build would refuse
+swift run mdc build Examples/Qualification.md -o /tmp/doc --target html,pdf,epub,typst,docx,odt,latex --paper a4
+swift run mdc help build
+Scripts/qualify-compiler.sh /tmp/qualification                 # every target, checked by independent readers
 ```
 
-- [Architecture and migration criteria](Docs/Architecture.md)
+`-` reads standard input. `mdc completions bash|zsh|fish` prints completions, and `mdc capabilities` describes every
+command and option as JSON.
+
+| Exit status | Meaning |
+|---|---|
+| 0 | Done |
+| 1 | `check` found problems |
+| 2 | Wrong call |
+| 3 | A strict build was refused, nothing was written |
+| 4 | The PDF could not be typeset, nothing was written |
+| 5 | The source is not a readable document |
+| 6 | A limit was reached, nothing was written |
+| 7 | A file could not be read or written |
+| 70 | Internal error |
+| 130 | Cancelled |
+
+## Documentation
+
+
+- [Architecture](Docs/Architecture.md)
 - [Contributor brief and first runnable example](AGENTS.md)
 - [Markdown pilot input](Examples/Pilot.md)
 - [As built: target graph, interfaces, measured counts and open boundaries](Docs/AS-BUILT.md)
