@@ -30,7 +30,9 @@ Scripts/qualify-compiler.sh /tmp/qualification                 # every target, c
 ```
 
 `-` reads standard input. `mdc completions bash|zsh|fish` prints completions, and `mdc capabilities` describes every
-command and option as JSON.
+command, option and exit status as JSON. With `--diagnostics json` every message is one line of JSON on standard error
+with at least `kind`, `version` and `code`; an error that stops the run also has its exit `status`. Both
+formats follow the ones of `jnc` from [Swift-JSON](https://github.com/ThorFuchs/Swift-JSON).
 
 | Exit status | Meaning |
 |---|---|
@@ -45,8 +47,25 @@ command and option as JSON.
 | 70 | Internal error |
 | 130 | Cancelled |
 
-## Documentation
+## Stability
 
+From 1.0.0 on the package follows [semantic versioning](https://semver.org): the public API, the commands and options of
+`mdc`, its exit status and its JSON formats break only with a new major version. New members and new JSON fields can come
+with any version.
+
+Two products are excepted, because their API shows types of
+[Swift-Diagram-Engine](https://github.com/ThorFuchs/Swift-Diagram-Engine), which is below 1.0:
+
+- `MarkdownEngineDiagrams`
+- `SwiftUIMDDiagrams`
+
+They can change with a minor version until Swift-Diagram-Engine reaches 1.0.
+
+Candidates such as `1.0.0-rc.1` are prereleases. The `DocumentStyles` types that `MarkdownCompiler`, `SwiftUIMDCore` and
+`SwiftUIMDDocumentStyles` show come from [Swift-Styles](https://github.com/ThorFuchs/Swift-Styles), and can still change
+until 1.0.0.
+
+## Documentation
 
 - [Architecture](Docs/Architecture.md)
 - [Three small programs to start from](Examples/QuickStart/Sources)

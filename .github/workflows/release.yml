@@ -2,7 +2,8 @@
 #
 # To release, merge a pull request that changes VERSION, once its checks are green. On the
 # push to main this workflow creates the tag on that commit and a GitHub release with the section of
-# CHANGELOG.md for the version. If the tag exists, it does nothing.
+# CHANGELOG.md for the version. If the tag exists, it does nothing. A candidate such as 1.0.0-rc.1
+# becomes a prerelease: SwiftPM picks it only for a requirement that names a prerelease itself.
 #
 # A release that a workflow creates starts no other workflow, so the last step starts
 # docs-site.yml, which publishes the documentation of the newest stable release.
@@ -40,8 +41,8 @@ jobs:
         run: |
           set -euo pipefail
           version=$(tr -d '[:space:]' < VERSION)
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error file=VERSION::'$version' is not a version such as 0.1.0"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?$ ]]; then
+            echo "::error file=VERSION::'$version' is not a version such as 0.1.0 or 1.0.0-rc.1"
             exit 1
           fi
           if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$version" > /dev/null 2>&1; then
@@ -53,7 +54,9 @@ jobs:
             echo "::error file=CHANGELOG.md::There is no section for $version"
             exit 1
           fi
-          gh release create "$version" --target "$GITHUB_SHA" --title "$version" --notes-file "$RUNNER_TEMP/notes.md"
+          kind=()
+          if [[ "$version" == *-rc.* ]]; then kind=(--prerelease); fi
+          gh release create "$version" --target "$GITHUB_SHA" --title "$version" --notes-file "$RUNNER_TEMP/notes.md" "${kind[@]}"
           # The site shows the newest stable release, so a candidate leaves it alone.
           [[ "$version" == *-* ]] || echo "stable=true" >> "$GITHUB_OUTPUT"
       - name: Build and publish the documentation site

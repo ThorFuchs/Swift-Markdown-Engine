@@ -226,7 +226,7 @@ each writes from the same frozen snapshot and artifact store.
 | Typst (`--target typst`) | SwiftMathTypst native Typst math | named assets in the project | Typst 0.15.1 compiles without warnings |
 | DOCX (`--target docx`) | Office Math from the TeX (`SwiftMathOMMLConverter`; `MathMLToOMML` for formulas that exist only as MathML) | PNG or JPEG, SVG with a raster fallback | pandoc 3.1.3 reads the equations back as TeX; LibreOffice 24.2 imports them as formula objects |
 | PDF (`--target pdf`) | the Typst project's native math | the Typst project's assets | typeset in process by Swift-Typst 1.7.0 (Typst 0.15.1, trait `PDF`); poppler reads title and text |
-| ODT (`--target odt`) | MathML as embedded ODF formula objects (`Object<n>/content.xml`, editable in LibreOffice Math); pictures when only a picture was supplied | PNG or JPEG, SVG | LibreOffice 24.2 opens it and lays every formula out (PDF export read back with poppler) |
+| ODT (`--target odt`) | MathML as embedded ODF formula objects (`Object<n>/content.xml`, editable in LibreOffice Math); pictures when only a picture was supplied | PNG or JPEG, SVG | LibreOffice 24.2 opens it and lays every formula out (PDF export read back with poppler). `OfficeMathML` completes the MathML for it: operands, bracket pairs, accents as plain signs |
 | LaTeX (`--target latex`) | TeX where every command is standard LaTeX or amsmath, otherwise TeX as code (`math-as-source`) | source as code (`diagram-as-source`) | no TeX engine in CI; the article structure, title and formulas are checked as text |
 
 ODT and LaTeX (2026-12-20) moved from the host's own writer calls into the compiler. Both read the frozen build

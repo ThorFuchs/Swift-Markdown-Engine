@@ -25,6 +25,22 @@ package enum ExitStatus: Int32, CaseIterable, Sendable {
     /// Interrupted.
     case cancelled = 130
 
+    /// The `code` of the last line that `--diagnostics json` writes.
+    package var code: String {
+        switch self {
+        case .success: "success"
+        case .negative: "problems"
+        case .usage: "usage"
+        case .refused: "refused"
+        case .typesetting: "typesetting"
+        case .source: "source"
+        case .limit: "limit"
+        case .inputOutput: "inputOutput"
+        case .internalError: "internal"
+        case .cancelled: "cancelled"
+        }
+    }
+
     package var meaning: String {
         switch self {
         case .success: "success"
@@ -227,7 +243,14 @@ package struct CommandLineContract: Sendable {
 
     // MARK: Machine-readable description
 
+    /// Has the shape of `jnc capabilities --json`. Version 1 only gains
+    /// members; renaming or removing one needs a new version.
     private struct Capabilities: Encodable {
+        struct Executable: Encodable {
+            let name: String
+            let aliases: [String]
+            let version: String
+        }
         struct Option: Encodable {
             let name: String
             let aliases: [String]
@@ -244,22 +267,20 @@ package struct CommandLineContract: Sendable {
             let options: [Option]
         }
         struct Status: Encodable {
-            let code: Int32
+            let status: Int32
             let meaning: String
         }
-        let schema = 1
-        let name: String
-        let aliases: [String]
-        let version: String
+        let version = 1
+        let executable: Executable
         let commands: [Command]
-        let exitStatus: [Status]
+        let exitStatuses: [Status]
     }
 
     package func capabilities() throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let value = Capabilities(
-            name: name, aliases: aliases, version: version,
+            executable: .init(name: name, aliases: aliases, version: version),
             commands: commands.map { command in
                 .init(
                     name: command.name, summary: command.summary, operands: command.operands,
@@ -270,7 +291,7 @@ package struct CommandLineContract: Sendable {
                             summary: $0.summary)
                     })
             },
-            exitStatus: ExitStatus.allCases.map { .init(code: $0.rawValue, meaning: $0.meaning) })
+            exitStatuses: ExitStatus.allCases.map { .init(status: $0.rawValue, meaning: $0.meaning) })
         return String(decoding: try encoder.encode(value), as: UTF8.self) + "\n"
     }
 

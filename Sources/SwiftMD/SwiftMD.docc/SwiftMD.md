@@ -57,4 +57,3 @@ results to a writer in an ``ArtifactStore``.
 
 - ``WriterOutput``
 - ``SemanticDiagnostic``
-- ``StoredZIPArchive``
