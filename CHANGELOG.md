@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc.1
+
+The first candidate for 1.0. Apps can test it; other packages stay on 0.5 until the final version. The API
+follows semantic versioning from 1.0.0 on, except for the products that the README names under Stability.
 
 ### Added
 
