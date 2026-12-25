@@ -222,7 +222,7 @@ import Testing
         let source = SourceText("Use $\\gdef\\w{a}$ $\\w+1$, then $\\gdef\\w{b}$ $\\w+1$ and $\\w+1$.\n")
         let build = try await Compiler.build(
             CompilationRequest(
-                source: source, providers: [math], mathContext: math, converters: [MathMLToOMML.converter],
+                source: source, providers: [math], mathContext: math, converters: [SwiftMathOMMLConverter.converter()],
                 policy: .strict))
         let uses = build.snapshot.occurrences.filter { $0.payload == "\\w+1" }
         #expect(uses.count == 3)

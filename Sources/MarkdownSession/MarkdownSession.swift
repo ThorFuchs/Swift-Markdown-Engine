@@ -340,6 +340,23 @@ public actor MarkdownSession {
         return try commit(SourceText(validated: updated), provisionalTail: false, expectedOrder: expected)
     }
 
+    /// Runs an edit and what must succeed with it. When either throws, the
+    /// revision from before is current again, with its number and identities.
+    func undoingOnFailure<Value>(_ body: () throws -> Value) throws -> Value {
+        let before = snapshot
+        let active = activeBlock
+        do {
+            return try body()
+        } catch {
+            if let before, before.revision != snapshot?.revision {
+                bytes = before.source.bytes
+                install(before, provisionalTail: false)
+                activeBlock = active
+            }
+            throw error
+        }
+    }
+
     /// Shows a block as editable source, or none.
     public func activate(_ block: BlockID?) { activeBlock = block }
 
@@ -377,7 +394,10 @@ public actor MarkdownSession {
         var prefetchJobs: [ArtifactJob] = []
         var seen = Set<RenderKey>()
         let prefetchRange = visible.upperBound..<(visible.upperBound + max(0, prefetch))
+        var start = 0
         for descriptor in snapshot.blocks {
+            let occurrences = snapshot.occurrences[start..<(start + descriptor.occurrenceCount)]
+            start += descriptor.occurrenceCount
             let action: LazyBlockPlan.Action
             if descriptor.id == activeBlock, let text = source(of: descriptor.id) {
                 action = .source(text)
@@ -390,7 +410,7 @@ public actor MarkdownSession {
             }
             result.append((descriptor, action))
             guard action == .render || action == .prefetch else { continue }
-            for occurrence in snapshot.occurrences(in: descriptor.id) {
+            for occurrence in occurrences {
                 guard let key = plan.keys[occurrence.id], cache[key] == nil, seen.insert(key).inserted,
                     let entry = plan.entry(key)
                 else { continue }
@@ -446,7 +466,7 @@ public actor MarkdownSession {
             counters.record(.staleResultRejected)
             return .rejectedStale("no document")
         }
-        let bound = snapshot.occurrences.filter { plan.keys[$0.id] == current.job.key }.map(\.id)
+        let bound = plan.entry(current.job.key)?.occurrences ?? []
         guard !bound.isEmpty else {
             counters.record(.staleResultRejected)
             return .rejectedStale("no occurrence of \(snapshot.revision) needs this result")
@@ -533,6 +553,7 @@ public actor MarkdownSession {
 
     /// Makes `next` current and reports the change from the snapshot shown
     /// before, or from the confirmed one while a stream had no preview.
+    @discardableResult
     private func install(_ next: DocumentSnapshot, provisionalTail: Bool) -> BlockDelta {
         let shown = snapshot ?? confirmed
         let previous = shown
@@ -545,11 +566,11 @@ public actor MarkdownSession {
         var cancelled: [RenderTicket] = []
         var carried: [UInt64: RenderTicket] = [:]
         for (request, ticket) in outstanding {
-            let slot = next.occurrences.first {
-                $0.id.block == ticket.occurrence.block && $0.id.ordinal == ticket.occurrence.ordinal
-            }
-            if let slot, newPlan.keys[slot.id] == ticket.job.key {
-                carried[request] = RenderTicket(request: request, occurrence: slot.id, job: ticket.job)
+            // The plan has a key for exactly the slots that need artwork.
+            let slot = OccurrenceID(
+                revision: next.revision, block: ticket.occurrence.block, ordinal: ticket.occurrence.ordinal)
+            if newPlan.keys[slot] == ticket.job.key {
+                carried[request] = RenderTicket(request: request, occurrence: slot, job: ticket.job)
             } else {
                 cancelled.append(ticket)
             }

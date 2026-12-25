@@ -35,9 +35,11 @@ public actor SessionEditorBackend: MarkdownStructuralEditorBackend {
 
     /// The session's current revision, prepared for the editor.
     public func currentRevision() async throws -> MarkdownBlockEditorRevision {
-        guard let preparation = try await session.nativePreparation(using: preparer) else {
-            throw SessionEditorBackendError.noDocument
-        }
+        try handOut(await session.nativePreparation(using: preparer))
+    }
+
+    private func handOut(_ preparation: NativePreparation?) throws -> MarkdownBlockEditorRevision {
+        guard let preparation else { throw SessionEditorBackendError.noDocument }
         // The editor computes byte ranges from its blocks, so it gets the
         // fresh document of this revision; the identities come from the
         // session's reconciliation.
@@ -53,9 +55,10 @@ public actor SessionEditorBackend: MarkdownStructuralEditorBackend {
         guard let snapshot = await session.snapshot else { throw SessionEditorBackendError.noDocument }
         let source = snapshot.source
         let range = source.originalRange(ofParserRange: edit.utf8Range)
-        try await session.apply(
-            SourceEdit(base: handedOut.revision, range: range, replacement: Self.lineEndings(edit.replacement, source)))
-        return try await currentRevision()
+        return try handOut(
+            await session.apply(
+                SourceEdit(base: handedOut.revision, range: range, replacement: Self.lineEndings(edit.replacement, source)),
+                preparingWith: preparer))
     }
 
     /// Moves, duplicates and deletes by intent (`StructuralEdit`): the
@@ -70,8 +73,7 @@ public actor SessionEditorBackend: MarkdownStructuralEditorBackend {
         case .duplicate(let run): .duplicate(run.map(BlockID.init))
         case .delete(let run): .delete(run.map(BlockID.init))
         }
-        try await session.apply(structural, base: handedOut.revision)
-        return try await currentRevision()
+        return try handOut(await session.apply(structural, base: handedOut.revision, preparingWith: preparer))
     }
 
     /// LF in editor text becomes the document's own line ending.

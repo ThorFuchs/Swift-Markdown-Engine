@@ -120,7 +120,10 @@ extension FrozenBuild {
 
     /// Writes one target. Writing never parses or renders again.
     public func write(_ target: OutputTarget) throws -> BuildOutput {
-        let (store, bindingDiagnostics) = artifactStore()
+        // Office Math is only for Word; no other writer reads it.
+        let officeMath = "application/omml+xml"
+        let formats = target == .docx ? nil : Set(converters.map(\.to)).subtracting([officeMath])
+        let (store, bindingDiagnostics) = resolution.artifactStore(convertingTo: formats)
         let base = diagnostics + bindingDiagnostics
         let mode: ThemeMode = parameters.appearance == .dark ? .dark : .light
         switch target {

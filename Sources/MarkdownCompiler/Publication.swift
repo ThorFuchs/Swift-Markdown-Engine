@@ -57,6 +57,7 @@ public enum Publisher {
     {
         var files: [OutputFile] = []
         var diagnostics: [EngineDiagnostic] = []
+        var seen = Set<EngineDiagnostic>()
         var blocking: [EngineDiagnostic] = []
         for (build, targets) in parts {
             for target in targets {
@@ -68,7 +69,7 @@ public enum Publisher {
                     throw PublicationError.fileSystem("writer \(target.rawValue) failed: \(error)")
                 }
                 files += output.files
-                for diagnostic in output.diagnostics where !diagnostics.contains(diagnostic) {
+                for diagnostic in output.diagnostics where seen.insert(diagnostic).inserted {
                     diagnostics.append(diagnostic)
                     if build.policy == .strict, diagnostic.severity == .error { blocking.append(diagnostic) }
                 }
@@ -79,7 +80,22 @@ public enum Publisher {
         return diagnostics
     }
 
-    /// Writes files to a staging directory and renames it into place.
+    /// What stands in `directory` and is no output of a build, sorted.
+    /// ``publish(_:to:)`` replaces the whole directory, so a host that lets a
+    /// person choose it asks first when this is not empty.
+    ///
+    /// - Throws: The file system's error when `directory` exists and cannot be listed.
+    public static func unrelatedEntries(in directory: URL) throws -> [String] {
+        guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
+        let outputs: Set<String> = [
+            "index.html", "document.epub", "main.typ", "theme.typ", "document.docx", "document.txt", "trace.txt",
+            "build-manifest.json", "document.pdf", "document.odt", "document.tex", "theme.sty", "assets",
+        ]
+        return try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { !outputs.contains($0) }.sorted()
+    }
+
+    /// Writes files to a staging directory and renames it into place. An
+    /// existing `directory` is replaced with everything in it.
     public static func commit(_ files: [OutputFile], to directory: URL) throws {
         let manager = FileManager.default
         let parent = directory.deletingLastPathComponent()

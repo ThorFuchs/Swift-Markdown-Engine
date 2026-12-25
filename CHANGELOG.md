@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The command line has the short name `mdc`, and a contract that scripts can rely on: `--help` and `help <command>`,
+  `--version`, `capabilities` as JSON, `completions` for bash, zsh and fish, `-` for standard input, `--` to end the
+  options, `-o`, and `--diagnostics json`. `check` reports what a strict build would refuse and writes nothing. The
+  README lists the exit status.
+- `SwiftMathOMMLConverter` writes Word equations from the TeX with the definitions in effect at their place, with Swift
+  Math Engine's `OMMLEngine`. It says what Office Math cannot show, with the position in the source.
+- `ArtifactConverter(from:to:identity:convertRendered:)` also gets the job, and returns an `ArtifactConversion` with its
+  fidelity and notes. `ArtifactResolution.artifactStore(convertingTo:)` runs only the conversions a writer reads.
+- `Publisher.unrelatedEntries(in:)` names the files in a directory that no build wrote.
+- `markdownEngineVersion`.
+
+### Changed
+
+- The command line refuses unknown options and wrong values with exit status 2. It ignored them before. A file that
+  cannot be read gives 7 instead of 1, a source that is not UTF-8 gives 5.
+- `build` refuses a directory that holds other files, because a build replaces the whole directory. `--force` allows it.
+- The command line takes Word equations from `SwiftMathOMMLConverter`. A strict DOCX build now refuses a formula that
+  Word cannot show completely, such as an array with rules. `MathMLToOMML` dropped the rules without a word.
+
+### Fixed
+
+- Writing a long document with many formulas took time that grew with the square of its length. 19,000 formulas and
+  headings in 1,000 sections: 50 s before, 0.2 s now (debug build).
+- An edit in the block editor that made the document too large to show left the session on the new text, and every edit
+  after it failed. The edit is now refused as a whole.
+
 ## 0.5.0
 
 ### Added

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // A thin command line over the same API a library client uses.
 import Foundation
+import MarkdownCommandLine
 import MarkdownCompiler
 import MarkdownEngineDiagrams
 import MarkdownEngineMath
@@ -9,57 +10,143 @@ import MarkdownSemantics
 import MarkdownSession
 import SwiftMD
 import SwiftMDTypst
+import Synchronization
 #if canImport(DiagramEngines)
 import DiagramEngines
 import DiagramRuntime
 #endif
 
-let usage = """
-    usage: swift-markdown trace <file>
-           swift-markdown build <file> --out <dir> [--target html,pdf,epub,typst,docx,odt,latex,text,trace,manifest] [--strict]
-                                [--width <points>] [--no-math] [--no-diagrams] [--dark-variants] [--max-renders <n>]
-                                [--paper a4|letter] [--title-block] [--contents <levels>]
-           swift-markdown plan <file> [--visible <first>..<end>] [--prefetch <n>] [--width <points>]
-           swift-markdown stream <file> [--chunk <bytes>] [--updates every|batched]
+/// Errors and diagnostics go to standard error only, as text or as one JSON object per line.
+struct Reporter {
+    var isJSON = false
+    var source: SourceText?
 
-    Meaning, for every command:
-           [--semantics standard|publication] [--math-languages a,b] [--diagram-languages a,b]
-           [--front-matter on|off]
-    trace and build default to publication (YAML front matter is metadata),
-    plan to standard, as an interactive session does. The effective options
-    are written to standard error.
+    private struct Line: Encodable {
+        let type: String
+        let severity: String?
+        let code: String?
+        let message: String
+        let span: [Int]?
+        let line: Int?
+    }
 
-    Builds parse once, resolve every artifact, then publish atomically. With
-    --strict nothing is written unless every formula, diagram and image has an
-    exact artifact. Leading YAML front matter (title, author, lang) is read
-    as metadata; --title-block writes it before the text, --contents a table
-    of contents. The pdf target typesets the Typst project in process
-    (trait PDF). Counters are written to standard error.
-    """
+    private func write(_ text: String) { FileHandle.standardError.write(Data((text + "\n").utf8)) }
 
-func fail(_ message: String, code: Int32 = 2) -> Never {
-    FileHandle.standardError.write(Data((message + "\n").utf8))
-    exit(code)
+    private func write(_ line: Line) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        if let data = try? encoder.encode(line) { write(String(decoding: data, as: UTF8.self)) }
+    }
+
+    func report(_ diagnostics: [EngineDiagnostic]) {
+        guard isJSON else {
+            for diagnostic in diagnostics { write(diagnostic.description) }
+            return
+        }
+        for diagnostic in diagnostics {
+            let line = diagnostic.span.flatMap { span in
+                source.map { $0.bytes.prefix(span.lowerBound).reduce(1) { $0 + ($1 == 0x0A ? 1 : 0) } }
+            }
+            write(Line(
+                type: "diagnostic", severity: diagnostic.severity.rawValue, code: diagnostic.code, message: diagnostic.message,
+                span: diagnostic.span.map { [$0.lowerBound, $0.upperBound] }, line: line))
+        }
+    }
+
+    /// What the run did, such as `counters parse=1`.
+    func note(_ type: String, _ message: String) {
+        if isJSON {
+            write(Line(type: type, severity: nil, code: nil, message: message, span: nil, line: nil))
+        } else {
+            write("\(type) \(message)")
+        }
+    }
+
+    func fail(_ message: String, _ status: ExitStatus) -> Never {
+        if isJSON {
+            write(Line(type: "failure", severity: "error", code: "exit-\(status.rawValue)", message: message, span: nil, line: nil))
+        } else {
+            write(message)
+        }
+        exit(status.rawValue)
+    }
 }
 
+var reporter = Reporter()
 let allArguments = Array(CommandLine.arguments.dropFirst())
-guard allArguments.count >= 2 else { fail(usage) }
-let command = allArguments[0]
-let path = allArguments[1]
-let arguments = Array(allArguments.dropFirst(2))
-
-nonisolated func option(_ name: String) -> String? {
-    guard let index = arguments.firstIndex(of: name), index + 1 < arguments.count else { return nil }
-    return arguments[index + 1]
+switch allArguments.first {
+case nil:
+    reporter.fail(contract.help, .usage)
+case "--help", "-h", "help":
+    if let name = allArguments.dropFirst().first {
+        guard let command = contract.command(name) else { reporter.fail("unknown command \(name)", .usage) }
+        print(contract.help(for: command), terminator: "")
+    } else {
+        print(contract.help, terminator: "")
+    }
+    exit(0)
+case "--version":
+    switch Array(allArguments.dropFirst()) {
+    case []: print("\(contract.name) \(contract.version)")
+    case ["--json"]: print("{\"name\":\"\(contract.name)\",\"version\":\"\(contract.version)\"}")
+    default: reporter.fail("--version takes only --json", .usage)
+    }
+    exit(0)
+default:
+    if let command = contract.command(allArguments[0]),
+        allArguments.dropFirst().prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" })
+    {
+        print(contract.help(for: command), terminator: "")
+        exit(0)
+    }
 }
-nonisolated func flag(_ name: String) -> Bool { arguments.contains(name) }
 
+let invocation: Invocation
+do {
+    invocation = try contract.parse(allArguments)
+} catch {
+    reporter.fail("\(error)\nSee \(contract.name) help.", .usage)
+}
+let command = invocation.command
+reporter.isJSON = invocation.value("--diagnostics") == "json"
+
+nonisolated func flag(_ name: String) -> Bool { invocation.has(name) }
+
+/// A number an option gives, at least `minimum`.
+@MainActor func number(_ name: String, minimum: Int) -> Int? {
+    invocation.value(name).map {
+        guard let value = Int($0), value >= minimum else { reporter.fail("\(name) takes a number from \(minimum), not \($0)", .usage) }
+        return value
+    }
+}
+
+switch command {
+case "capabilities":
+    do { print(try contract.capabilities(), terminator: "") } catch { reporter.fail("\(error)", .internalError) }
+    exit(0)
+case "completions":
+    print(contract.completions(for: invocation.operands[0]) ?? "", terminator: "")
+    exit(0)
+default: break
+}
+
+/// The document's path, nil for standard input.
+let path = invocation.operands[0] == "-" ? nil : invocation.operands[0]
+let directory = path.map { URL(fileURLWithPath: $0).deletingLastPathComponent() }
+    ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
+let bytes: Data
+do {
+    bytes = try path.map { try Data(contentsOf: URL(fileURLWithPath: $0)) } ?? FileHandle.standardInput.readToEnd() ?? Data()
+} catch {
+    reporter.fail("cannot read \(path ?? "standard input"): \(error.localizedDescription)", .inputOutput)
+}
 let source: SourceText
 do {
-    source = try SourceText(bytes: try Data(contentsOf: URL(fileURLWithPath: path)))
+    source = try SourceText(bytes: bytes)
 } catch {
-    fail("cannot read \(path): \(error)", code: 1)
+    reporter.fail("cannot read \(path ?? "standard input"): \(error)", .source)
 }
+reporter.source = source
 
 var providers: [any ArtifactProvider] = []
 var mathContext: (any MathContextProvider)?
@@ -73,7 +160,7 @@ if !flag("--no-math") {
     providers.append(math)
     mathContext = math
     typstMath = SwiftMathTypstRenderer.renderer()
-    converters.append(MathMLToOMML.converter)
+    converters.append(SwiftMathOMMLConverter.converter())
     stylesheets.append(SwiftMathMLProvider.pageStylesheet)
 }
 #endif
@@ -86,30 +173,75 @@ if !flag("--no-diagrams") {
     #endif
 }
 #endif
-let parameters = RenderParameters(width: option("--width").flatMap(Double.init))
+let width = invocation.value("--width").map {
+    guard let value = Double($0), value > 0, value.isFinite else { reporter.fail("--width takes points, not \($0)", .usage) }
+    return value
+}
+let parameters = RenderParameters(width: width)
 
-/// The semantic options for a command: its default preset, then explicit flags.
-func semanticOptions(default preset: SemanticOptions) -> SemanticOptions {
-    var options: SemanticOptions
-    switch option("--semantics") {
-    case nil: options = preset
-    case "standard": options = .standard
-    case "publication": options = .publication
-    case let other?: fail("unknown semantics \(other)")
-    }
-    func list(_ value: String) -> Set<String> { Set(value.split(separator: ",").map(String.init)) }
-    if let value = option("--math-languages") { options.mathLanguages = list(value) }
-    if let value = option("--diagram-languages") { options.diagramLanguages = list(value) }
-    switch option("--front-matter") {
-    case nil: break
-    case "on": options.frontMatter = true
-    case "off": options.frontMatter = false
-    case let other?: fail("--front-matter takes on or off, not \(other)")
-    }
-    FileHandle.standardError.write(Data("options \(options.identity)\n".utf8))
+/// The semantic options for a command: its default preset, then explicit options.
+@MainActor func semanticOptions(default preset: SemanticOptions) -> SemanticOptions {
+    var options: SemanticOptions =
+        switch invocation.value("--semantics") {
+        case "standard": .standard
+        case "publication": .publication
+        default: preset
+        }
+    if let languages = invocation.list("--math-languages") { options.mathLanguages = Set(languages) }
+    if let languages = invocation.list("--diagram-languages") { options.diagramLanguages = Set(languages) }
+    if let state = invocation.value("--front-matter") { options.frontMatter = state == "on" }
+    reporter.note("options", options.identity)
     return options
 }
 let counters = EngineCounters()
+
+/// The PDF renderer, and why it failed: `Publisher` reports only that a writer did.
+let typesettingFailure = Mutex<PDFRenderingError?>(nil)
+let pdfRenderer = SwiftTypstPDFRenderer.renderer().map { renderer in
+    PDFRenderer(name: renderer.name, version: renderer.version) { main, files in
+        do {
+            return try renderer.render(main, files)
+        } catch {
+            let failure = error as? PDFRenderingError ?? .failed(String(describing: error))
+            typesettingFailure.withLock { $0 = failure }
+            throw failure
+        }
+    }
+}
+
+/// The request of `build` and `check`.
+@MainActor func request(isStrict: Bool) -> CompilationRequest {
+    CompilationRequest(
+        source: source, options: semanticOptions(default: .publication), parameters: parameters,
+        alternateAppearances: flag("--dark-variants") ? [.dark] : [], providers: providers, mathContext: mathContext,
+        typstMath: typstMath, converters: converters, policy: isStrict ? .strict : .preview,
+        budget: ResourceBudget(maximumRenders: number("--max-renders", minimum: 0)),
+        metadata: ["input": path.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "-"],
+        stylesheets: stylesheets, pdf: pdfRenderer,
+        pageSetup: PageSetup(paper: invocation.value("--paper") == "letter" ? .letter : .a4),
+        titleBlock: flag("--title-block"),
+        contents: number("--contents", minimum: 1).map { TableOfContents(levels: $0) })
+}
+
+/// Builds every target the call names.
+@MainActor func builds(_ request: CompilationRequest) async throws -> [(build: FrozenBuild, targets: [OutputTarget])] {
+    var names = Set<String>()
+    let targets = (invocation.list("--target") ?? ["html", "text", "trace", "manifest"])
+        .filter { names.insert($0).inserted }.compactMap(OutputTarget.init)
+    if targets.contains(.pdf), request.pdf == nil { throw PDFRenderingError.unavailable }
+    var request = request
+    let snapshot = try DocumentSnapshot.read(
+        source, revision: DocumentRevision(1), profile: request.profile, options: request.options, counters: counters)
+    // Images beside the document; the CLI is the host that admits them.
+    request.providers.append(LocalMedia.catalog(for: snapshot, in: directory))
+    return await Compiler.buildTargets(
+        snapshot, request: request, targets: targets, rasterConverters: rasterConverters, counters: counters)
+}
+
+/// The status of a strict build or a check that found `problems`.
+func status(of problems: [EngineDiagnostic], otherwise status: ExitStatus) -> ExitStatus {
+    problems.contains { $0.code == "budget-exhausted" } ? .limit : status
+}
 
 switch command {
 case "trace":
@@ -117,51 +249,68 @@ case "trace":
         let snapshot = try DocumentSnapshot.read(
             source, revision: DocumentRevision(1), profile: .viewMarkdownV1,
             options: semanticOptions(default: .publication), counters: counters)
-        print(SemanticTrace.render(snapshot), terminator: "")
+        let trace = SemanticTrace.render(snapshot)
+        if let output = invocation.value("--output") {
+            do { try Data(trace.utf8).write(to: URL(fileURLWithPath: output), options: .atomic) } catch {
+                reporter.fail("cannot write \(output): \(error.localizedDescription)", .inputOutput)
+            }
+        } else {
+            print(trace, terminator: "")
+        }
     } catch {
-        fail("cannot read source: \(error)", code: 1)
+        reporter.fail("cannot read the document: \(error)", .source)
     }
 
 case "build":
-    guard let out = option("--out") else { fail(usage) }
-    let targets = (option("--target") ?? "html,text,trace,manifest").split(separator: ",").map {
-        guard let target = OutputTarget(rawValue: String($0)) else { fail("unknown target \($0)") }
-        return target
-    }
-    let request = CompilationRequest(
-        source: source, options: semanticOptions(default: .publication), parameters: parameters, alternateAppearances: flag("--dark-variants") ? [.dark] : [],
-        providers: providers, mathContext: mathContext,
-        typstMath: typstMath, converters: converters, policy: flag("--strict") ? .strict : .preview,
-        budget: ResourceBudget(maximumRenders: option("--max-renders").flatMap(Int.init)),
-        metadata: ["input": URL(fileURLWithPath: path).lastPathComponent],
-        stylesheets: stylesheets, pdf: SwiftTypstPDFRenderer.renderer(),
-        pageSetup: PageSetup(paper: option("--paper").map {
-            guard let paper = PageSetup.Paper(rawValue: $0) else { fail("unknown paper \($0)") }
-            return paper
-        } ?? .a4),
-        titleBlock: flag("--title-block"),
-        contents: option("--contents").map {
-            guard let levels = Int($0), (1...6).contains(levels) else { fail("--contents takes 1 to 6, not \($0)") }
-            return TableOfContents(levels: levels)
-        })
+    guard let out = invocation.value("--output") else { reporter.fail("build needs --output <directory>", .usage) }
+    let destination = URL(fileURLWithPath: out).standardizedFileURL
     do {
-        var request = request
-        let snapshot = try DocumentSnapshot.read(
-            source, revision: DocumentRevision(1), profile: request.profile, options: request.options, counters: counters)
-        // Images beside the document; the CLI is the host that admits them.
-        request.providers.append(
-            LocalMedia.catalog(for: snapshot, in: URL(fileURLWithPath: path).deletingLastPathComponent()))
-        let parts = await Compiler.buildTargets(
-            snapshot, request: request, targets: targets, rasterConverters: rasterConverters, counters: counters)
-        let diagnostics = try Publisher.publish(parts, to: URL(fileURLWithPath: out))
-        for diagnostic in diagnostics { FileHandle.standardError.write(Data("\(diagnostic)\n".utf8)) }
-        print("published \(targets.map(\.rawValue).joined(separator: ",")) to \(out)")
+        let others = try Publisher.unrelatedEntries(in: destination)
+        guard others.isEmpty || flag("--force") else {
+            reporter.fail(
+                "\(out) holds other files, which a build would remove: \(others.prefix(3).joined(separator: ", "))"
+                    + (others.count > 3 ? " and \(others.count - 3) more" : "") + ". Choose another directory or use --force.",
+                .usage)
+        }
+        let parts = try await builds(request(isStrict: flag("--strict")))
+        reporter.report(try Publisher.publish(parts, to: destination))
+        print("published \(invocation.value("--target") ?? "html,text,trace,manifest") to \(out)")
     } catch let error as PDFRenderingError {
-        fail(error.description, code: 3)
+        reporter.fail(error.description, .typesetting)
+    } catch PublicationError.incomplete(let problems) {
+        reporter.report(problems)
+        reporter.fail("Strict publication refused, \(problems.count) problem(s). Nothing was written.", status(of: problems, otherwise: .refused))
+    } catch PublicationError.cancelled {
+        reporter.fail("cancelled", .cancelled)
     } catch let error as PublicationError {
-        fail(error.description, code: 3)
+        if let failure = typesettingFailure.withLock({ $0 }) { reporter.fail(failure.description, .typesetting) }
+        reporter.fail(error.description, .inputOutput)
+    } catch let error as SnapshotError {
+        reporter.fail("cannot read the document: \(error)", .source)
     } catch {
-        fail("build failed: \(error)", code: 1)
+        reporter.fail("build failed: \(error)", .internalError)
+    }
+
+case "check":
+    do {
+        var seen = Set<EngineDiagnostic>()
+        var found: [EngineDiagnostic] = []
+        for (build, targets) in try await builds(request(isStrict: true)) {
+            for target in targets {
+                for diagnostic in try build.write(target).diagnostics where seen.insert(diagnostic).inserted { found.append(diagnostic) }
+            }
+        }
+        reporter.report(found)
+        let problems = found.filter { $0.severity == .error }
+        reporter.note("counters", counters.summary)
+        guard problems.isEmpty else { exit(status(of: problems, otherwise: .negative).rawValue) }
+        exit(0)
+    } catch let error as PDFRenderingError {
+        reporter.fail(error.description, .typesetting)
+    } catch let error as SnapshotError {
+        reporter.fail("cannot read the document: \(error)", .source)
+    } catch {
+        reporter.fail("check failed: \(error)", .internalError)
     }
 
 case "plan":
@@ -171,12 +320,19 @@ case "plan":
     do {
         try await session.open(source)
     } catch {
-        fail("cannot open source: \(error)", code: 1)
+        reporter.fail("cannot read the document: \(error)", .source)
     }
-    let bounds = (option("--visible") ?? "0..3").components(separatedBy: "..").compactMap { Int($0) }
-    let visible = bounds.count == 2 ? bounds[0]..<bounds[1] : 0..<3
-    guard let plan = await session.blockPlan(visible: visible, prefetch: option("--prefetch").flatMap(Int.init) ?? 2)
-    else { fail("no plan", code: 1) }
+    var visible = 0..<3
+    if let value = invocation.value("--visible") {
+        // `0..3` and `0..<3` mean the same.
+        let bounds = value.replacingOccurrences(of: "..<", with: "..").components(separatedBy: "..").map { Int($0) }
+        guard bounds.count == 2, let first = bounds[0], let end = bounds[1], first >= 0, first <= end else {
+            reporter.fail("--visible takes first..<end, not \(value)", .usage)
+        }
+        visible = first..<end
+    }
+    guard let plan = await session.blockPlan(visible: visible, prefetch: number("--prefetch", minimum: 0) ?? 2)
+    else { reporter.fail("no plan", .internalError) }
     print("lazy block plan \(plan.revision)")
     for (descriptor, action) in plan.blocks {
         let name: String
@@ -192,14 +348,8 @@ case "plan":
 
 case "stream":
     // Feeds the file to a session in chunks and reports what it cost.
-    let chunk = option("--chunk").flatMap(Int.init) ?? 8192
-    guard chunk > 0 else { fail("--chunk must be positive") }
-    let updates: StreamUpdates
-    switch option("--updates") ?? "every" {
-    case "every": updates = .everyChunk
-    case "batched": updates = .batched(growth: 1)
-    case let other: fail("unknown updates \(other)")
-    }
+    let chunk = number("--chunk", minimum: 1) ?? 8192
+    let updates: StreamUpdates = invocation.value("--updates") == "batched" ? .batched(growth: 1) : .everyChunk
     let session = MarkdownSession(
         options: semanticOptions(default: .standard), parameters: parameters, counters: counters,
         streamUpdates: updates)
@@ -223,7 +373,7 @@ case "stream":
         try await session.finish()
         parsedBytes += bytes.count
     } catch {
-        fail("stream failed: \(error)", code: 1)
+        reporter.fail("stream failed: \(error)", .source)
     }
     let total = clock.now - start
     func milliseconds(_ duration: Duration?) -> String {
@@ -238,11 +388,11 @@ case "stream":
         peak = line.split(separator: " ", omittingEmptySubsequences: true).dropFirst().first.map(String.init) ?? peak
     }
     print(
-        "stream bytes=\(source.bytes.count) chunk=\(chunk) updates=\(option("--updates") ?? "every") "
+        "stream bytes=\(source.bytes.count) chunk=\(chunk) updates=\(invocation.value("--updates") ?? "every") "
             + "previews=\(previews) parsedBytes=\(parsedBytes) firstPlanMs=\(milliseconds(firstPlan)) "
             + "totalMs=\(milliseconds(total)) peakKiB=\(peak)")
 
 default:
-    fail(usage)
+    reporter.fail("\(command) is not implemented", .internalError)
 }
-FileHandle.standardError.write(Data("counters \(counters.summary)\n".utf8))
+reporter.note("counters", counters.summary)

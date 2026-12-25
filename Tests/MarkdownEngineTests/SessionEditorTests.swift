@@ -63,6 +63,30 @@ import Testing
         #expect(model.source(of: rows[3]) == "# Beta")
     }
 
+    /// More nodes than the editor can show: the edit is refused as a whole and editing goes on.
+    @Test func anEditOverTheNodeLimitLeavesTheSessionUnchanged() async throws {
+        let (session, _, model) = try await editor(Array(Self.text.utf8))
+        let rows = model.rows.map(\.id)
+        model.perform(.activate(rows[2], .end))
+        model.draft = String(repeating: "*a* ", count: MarkdownPreparer.maximumNodes / 3)
+        model.perform(.leaveContent)
+        await model.settle()
+        guard case .commitFailed = model.lastError else {
+            Issue.record("the edit was accepted: \(String(describing: model.lastError))")
+            return
+        }
+        let kept = try #require(await session.snapshot)
+        #expect(kept.revision == DocumentRevision(1) && kept.source.bytes == Array(Self.text.utf8))
+        #expect(model.rows.map(\.id) == rows)
+        model.dismissError()
+        model.draft = "Alpha text, short."
+        model.perform(.leaveContent)
+        await model.settle()
+        #expect(model.lastError == nil)
+        #expect(await session.snapshot?.source.parserText.contains("Alpha text, short.") == true)
+        #expect(model.rows.map(\.id) == rows)
+    }
+
     @Test func anInsertedBlockTakesTheSessionsNewIdentity() async throws {
         let (session, _, model) = try await editor(Array(Self.text.utf8))
         let rows = model.rows.map(\.id)

@@ -281,7 +281,7 @@ import SwiftMathML
         let math = SwiftMathMLProvider()
         let request = CompilationRequest(
             source: source, options: .publication, providers: [math, DiagramDouble()], mathContext: math,
-            converters: [MathMLToOMML.converter],
+            converters: [SwiftMathOMMLConverter.converter()],
             pageSetup: PageSetup(paper: .letter, bodyFontSize: 12, headingPageBreak: true))
         let parts = await Compiler.buildTargets(snapshot, request: request, targets: [.docx, .odt, .latex], counters: counters)
         #expect(counters.count(.parse) == 1, "one parse for every target")

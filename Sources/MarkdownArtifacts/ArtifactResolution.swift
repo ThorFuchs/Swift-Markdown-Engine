@@ -151,42 +151,56 @@ public struct ArtifactResolution: Sendable {
     /// artifact than an equal spelling is reported and left to the writer's
     /// fallback.
     public func artifactStore() -> (store: ArtifactStore, diagnostics: [EngineDiagnostic]) {
+        artifactStore(convertingTo: nil)
+    }
+
+    /// The same store for a writer that reads only some converted formats:
+    /// conversions to any other format are not run. Rendered artifacts are
+    /// always bound. Pass nil to run every conversion.
+    ///
+    /// A conversion that loses something is left out under strict
+    /// publication. The diagnostics name every use of it, with the code
+    /// `math-approximated` for formulas and `fidelity` for the rest;
+    /// `conversion-note` marks a difference that loses no content.
+    public func artifactStore(convertingTo formats: Set<String>?) -> (
+        store: ArtifactStore, diagnostics: [EngineDiagnostic]
+    ) {
         var store = ArtifactStore()
         var diagnostics: [EngineDiagnostic] = []
-        let blocks = positionedBlocks()
-        var keysByRequest: [ArtifactRequest: Set<RenderKey>] = [:]
-        var firstKey: [ArtifactRequest: RenderKey] = [:]
+        let blocks = BlockIndex(snapshot)
+        var artwork = Artwork(resolution: self, formats: formats)
+        // The first use of each request, and whether another use needs a different artifact.
+        var uses: [ArtifactRequest: (key: RenderKey, occurrence: OccurrenceID, isAmbiguous: Bool)] = [:]
         var counts: [MarkdownByteRange: [ArtifactRequest: Int]] = [:]
         var unbound: [(Occurrence, ArtifactRequest)] = []
         for occurrence in snapshot.occurrences {
             guard let request = Self.request(for: occurrence), let key = plan.keys[occurrence.id] else { continue }
-            keysByRequest[request, default: []].insert(key)
-            if firstKey[request] == nil { firstKey[request] = key }
-            // The innermost block: the shortest range that contains the occurrence.
-            let container = occurrence.span.flatMap { span in
-                blocks.filter { $0.original.lowerBound <= span.lowerBound && span.upperBound <= $0.original.upperBound }
-                    .min { $0.original.count < $1.original.count }
+            if let first = uses[request] {
+                if first.key != key { uses[request]!.isAmbiguous = true }
+            } else {
+                uses[request] = (key, occurrence.id, false)
             }
-            guard let container else {
+            let bound = artwork.all(for: occurrence.id, main: key)
+            for remark in bound.remarks {
+                let code = remark.isLoss ? (Self.isMath(occurrence.kind) ? "math-approximated" : "fidelity") : "conversion-note"
+                diagnostics.append(
+                    EngineDiagnostic(
+                        code: code, severity: remark.isLoss && policy == .strict ? .error : .warning,
+                        message: remark.message, span: occurrence.span, occurrence: occurrence.id))
+            }
+            guard let container = occurrence.span.flatMap(blocks.innermost) else {
                 unbound.append((occurrence, request))
                 continue
             }
-            let ordinal = counts[container.parser, default: [:]][request, default: 0]
-            counts[container.parser, default: [:]][request] = ordinal + 1
-            let place = ArtifactOccurrence(request: request, block: container.parser, ordinal: ordinal)
-            for artifact in artifacts(for: key) + variantArtifacts(for: occurrence.id, main: key) {
-                store.add(artifact, for: place)
-            }
+            let ordinal = counts[container, default: [:]][request, default: 0]
+            counts[container, default: [:]][request] = ordinal + 1
+            let place = ArtifactOccurrence(request: request, block: container, ordinal: ordinal)
+            for artifact in bound.artifacts { store.add(artifact, for: place) }
         }
-        for (request, keys) in keysByRequest where keys.count == 1 {
-            for artifact in artifacts(for: keys.first!) { store.add(artifact, for: request) }
-            if let occurrence = snapshot.occurrences.first(where: { plan.keys[$0.id] == keys.first! }) {
-                for artifact in variantArtifacts(for: occurrence.id, main: keys.first!) {
-                    store.add(artifact, for: request)
-                }
-            }
+        for (request, use) in uses where !use.isAmbiguous {
+            for artifact in artwork.all(for: use.occurrence, main: use.key).artifacts { store.add(artifact, for: request) }
         }
-        for (occurrence, request) in unbound where (keysByRequest[request]?.count ?? 0) > 1 {
+        for (occurrence, request) in unbound where uses[request]?.isAmbiguous == true {
             diagnostics.append(
                 EngineDiagnostic(
                     code: "occurrence-binding-ambiguous", severity: .error,
@@ -197,61 +211,136 @@ public struct ArtifactResolution: Sendable {
         return (store, diagnostics)
     }
 
-    /// The appearance variants of one occurrence whose key differs from
-    /// the main plan's, marked with their appearance.
-    private func variantArtifacts(for occurrence: OccurrenceID, main: RenderKey) -> [Artifact] {
-        variants.sorted { $0.key.rawValue < $1.key.rawValue }.flatMap { appearance, variant -> [Artifact] in
-            guard let key = variant.keys[occurrence], key != main else { return [] }
-            return artifacts(for: key, appearance: appearance == .dark ? .dark : .light)
+    /// The writer artifacts of each render key, converted once however often the key is used.
+    private struct Artwork {
+        typealias Remark = (message: String, isLoss: Bool)
+        typealias Bound = (artifacts: [Artifact], remarks: [Remark])
+        private struct Slot: Hashable {
+            let key: RenderKey
+            let appearance: ArtifactAppearance?
+        }
+
+        let resolution: ArtifactResolution
+        let variants: [(appearance: ArtifactAppearance, plan: ArtifactPlan)]
+        let converters: [ArtifactConverter]
+        private var made: [Slot: Bound] = [:]
+
+        init(resolution: ArtifactResolution, formats: Set<String>?) {
+            self.resolution = resolution
+            variants = resolution.variants.sorted { $0.key.rawValue < $1.key.rawValue }
+                .map { ($0.key == .dark ? .dark : .light, $0.value) }
+            converters = resolution.converters.filter { formats?.contains($0.to) ?? true }
+        }
+
+        /// The artifacts of one use: the main plan's, then the appearance
+        /// variants whose key differs from it, marked with their appearance.
+        mutating func all(for occurrence: OccurrenceID, main: RenderKey) -> Bound {
+            var result = artifacts(for: main, in: resolution.plan, appearance: nil)
+            for variant in variants {
+                guard let key = variant.plan.keys[occurrence], key != main else { continue }
+                let more = artifacts(for: key, in: variant.plan, appearance: variant.appearance)
+                result.artifacts += more.artifacts
+                result.remarks += more.remarks
+            }
+            return result
+        }
+
+        /// The result for one render key and its conversions.
+        private mutating func artifacts(for key: RenderKey, in plan: ArtifactPlan, appearance: ArtifactAppearance?) -> Bound {
+            let slot = Slot(key: key, appearance: appearance)
+            if let bound = made[slot] { return bound }
+            let bound = make(key, in: plan, appearance: appearance)
+            made[slot] = bound
+            return bound
+        }
+
+        private func make(_ key: RenderKey, in plan: ArtifactPlan, appearance: ArtifactAppearance?) -> Bound {
+            let isStrict = resolution.policy == .strict
+            guard case .success(let artifact)? = resolution.results[key] else { return ([], []) }
+            if case .degraded = artifact.fidelity, isStrict { return ([], []) }
+            let size = artifact.size.map { ArtifactSize(width: $0.width, height: $0.height) }
+            func written(_ data: [UInt8], _ format: String) -> Artifact {
+                Artifact(
+                    data: Data(data), format: Artifact.Format(rawValue: format), size: size,
+                    baseline: artifact.baseline, appearance: appearance)
+            }
+            var artifacts = [written(artifact.data, artifact.format)]
+            var remarks: [Remark] = []
+            // A conversion is the same picture or formula in another format, so
+            // it keeps the frame and baseline: a raster made from a vector
+            // drawing at twice its size is still placed at the drawing's size.
+            for converter in converters where converter.from == artifact.format {
+                guard let job = plan.entry(key)?.job, let converted = converter.convert(artifact, of: job) else { continue }
+                if case .degraded(let reason) = converted.fidelity {
+                    remarks.append((reason, true))
+                    if isStrict { continue }
+                }
+                remarks += converted.notes.map { ($0, false) }
+                artifacts.append(written(converted.data, converter.to))
+            }
+            return (artifacts, remarks)
         }
     }
 
-    /// The writer artifacts for one render key: the result and its conversions.
-    private func artifacts(for key: RenderKey, appearance: ArtifactAppearance? = nil) -> [Artifact] {
-        guard case .success(let artifact)? = results[key] else { return [] }
-        if case .degraded = artifact.fidelity, policy == .strict { return [] }
-        let size = artifact.size.map { ArtifactSize(width: $0.width, height: $0.height) }
-        var result = [
-            Artifact(
-                data: Data(artifact.data), format: Artifact.Format(rawValue: artifact.format),
-                size: size, baseline: artifact.baseline, appearance: appearance)
-        ]
-        // A conversion is the same picture or formula in another format, so
-        // it keeps the frame and baseline: a raster made from a vector
-        // drawing at twice its size is still placed at the drawing's size.
-        for converter in converters where converter.from == artifact.format {
-            if let converted = converter.convert(artifact.data) {
-                result.append(
-                    Artifact(
-                        data: Data(converted), format: Artifact.Format(rawValue: converter.to), size: size,
-                        baseline: artifact.baseline, appearance: appearance))
+    /// Finds the innermost semantic block around a use. Blocks nest or lie
+    /// apart, so the last block that starts at or before a position and the
+    /// blocks around it are the only candidates.
+    private struct BlockIndex {
+        /// Parser range (what writers see), original range (what occurrences
+        /// use) and the block around it.
+        private var blocks: [(parser: MarkdownByteRange, original: Range<Int>, parent: Int?)] = []
+
+        /// Every semantic block with a position, footnotes included.
+        init(_ snapshot: DocumentSnapshot) {
+            var found: [(parser: MarkdownByteRange, original: Range<Int>)] = []
+            func visit(_ blocks: [SemanticBlock]) {
+                for block in blocks {
+                    if let range = block.byteRange {
+                        found.append(
+                            (range, snapshot.source.originalRange(ofParserRange: range.lowerBound..<range.upperBound)))
+                    }
+                    switch block.content {
+                    case .quote(let children), .alert(_, let children): visit(children)
+                    case .list(_, _, let items): for item in items { visit(item.blocks) }
+                    default: break
+                    }
+                }
+            }
+            visit(snapshot.semantic.blocks)
+            for footnote in snapshot.semantic.footnotes { visit(footnote.blocks) }
+            // Outer before inner. Of two equal ranges the one visited first counts as the inner one.
+            let order = found.indices.sorted { lhs, rhs in
+                let (left, right) = (found[lhs].original, found[rhs].original)
+                if left.lowerBound != right.lowerBound { return left.lowerBound < right.lowerBound }
+                if left.upperBound != right.upperBound { return left.upperBound > right.upperBound }
+                return lhs > rhs
+            }
+            for index in order {
+                let block = found[index]
+                var parent = blocks.indices.last
+                while let candidate = parent, blocks[candidate].original.upperBound < block.original.upperBound {
+                    parent = blocks[candidate].parent
+                }
+                blocks.append((block.parser, block.original, parent))
             }
         }
-        return result
+
+        func innermost(_ span: Range<Int>) -> MarkdownByteRange? {
+            var low = 0
+            var high = blocks.count
+            while low < high {
+                let middle = (low + high) / 2
+                if blocks[middle].original.lowerBound <= span.lowerBound { low = middle + 1 } else { high = middle }
+            }
+            var candidate = low > 0 ? low - 1 : nil
+            while let index = candidate, blocks[index].original.upperBound < span.upperBound {
+                candidate = blocks[index].parent
+            }
+            return candidate.map { blocks[$0].parser }
+        }
     }
 
-    /// Every semantic block with a position, footnotes included, with its
-    /// parser range (what writers see) and its original range (what
-    /// occurrences use).
-    private func positionedBlocks() -> [(parser: MarkdownByteRange, original: Range<Int>)] {
-        var result: [(parser: MarkdownByteRange, original: Range<Int>)] = []
-        func visit(_ blocks: [SemanticBlock]) {
-            for block in blocks {
-                if let range = block.byteRange {
-                    result.append(
-                        (range, snapshot.source.originalRange(ofParserRange: range.lowerBound..<range.upperBound)))
-                }
-                switch block.content {
-                case .quote(let children), .alert(_, let children): visit(children)
-                case .list(_, _, let items): for item in items { visit(item.blocks) }
-                default: break
-                }
-            }
-        }
-        visit(snapshot.semantic.blocks)
-        for footnote in snapshot.semantic.footnotes { visit(footnote.blocks) }
-        return result
-    }
+    private static func isMath(_ kind: Occurrence.Kind) -> Bool { kind == .inlineMath || kind == .displayMath }
 
     static func request(for occurrence: Occurrence) -> ArtifactRequest? {
         switch occurrence.kind {
