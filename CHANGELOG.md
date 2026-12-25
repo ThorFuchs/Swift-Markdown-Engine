@@ -32,6 +32,8 @@
   headings in 1,000 sections: 50 s before, 0.2 s now (debug build).
 - An edit in the block editor that made the document too large to show left the session on the new text, and every edit
   after it failed. The edit is now refused as a whole.
+- LibreOffice lost parts of the formulas in an ODT, or showed `¿`: the `=` that begins a line of `aligned`, signs such as
+  `x^+`, accents such as `\hat{x}`, `|x|`, `[0,1)`, and whole formulas with `\bigl( … \bigr)`. `cases` got a second brace.
 
 ## 0.5.0
 

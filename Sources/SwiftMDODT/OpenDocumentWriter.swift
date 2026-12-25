@@ -805,6 +805,7 @@ private struct ODTRenderer {
         if !math.hasPrefix("<math xmlns=") {
             math = "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"" + math.dropFirst("<math".count)
         }
+        math = OfficeMathML.complete(math)
         if let look = theme?.mathProperties[inline ? "InlineMath" : "DisplayMath"], !look.isEmpty {
             math = Self.styled(math, look)
         }
