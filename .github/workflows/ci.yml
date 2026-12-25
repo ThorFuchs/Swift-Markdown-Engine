@@ -18,9 +18,10 @@ defaults:
     shell: bash
 
 concurrency:
-  # A newer commit of a pull request replaces the older run. Runs on main are never cancelled.
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
-  cancel-in-progress: true
+  # A newer commit of a pull request replaces the older run. On main a running check finishes,
+  # and of the waiting ones only the newest stays, so merges don't queue up on the Mac runners.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   linux:
