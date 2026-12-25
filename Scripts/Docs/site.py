@@ -488,7 +488,8 @@ class Site:
                           for label, text in shown)
         notes = ''.join(f'<li><code>{esc(code)}</code> {esc(message)}</li>' for code, message in self.reports(f'syntax/{name}/light'))
         messages = f'\n        <div class="messages"><strong>The build reports</strong><ul>{notes}</ul></div>' if notes else ''
-        paper = ' paper' if item.get('picture') else ''
+        width, height = self.sizes[f'syntax/{name}/light.webp']
+        paper = ' paper' if item.get('picture') and height > width else ''
         return f'''    <article class="syntax" id="{name}" aria-labelledby="{name}-title">
       <div>
         <h3 id="{name}-title">{esc(item["title"])}</h3>
