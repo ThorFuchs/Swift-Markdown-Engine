@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.0
+
+### Added
+
+- `CompilationRequest.theme` styles the Typst and PDF targets as well, in the appearance of the request. The Typst
+  project gets a `theme.typ` that `main.typ` applies. Without a theme both stay the same.
+  `SwiftTypstPDFRenderer.renderer(fonts:)` takes font files for the PDF, such as those of the theme. A family that is
+  missing there is replaced and reported as `pdf-warning`.
+
+### Changed
+
+- A host that sets `CompilationRequest.theme` and adds a theme module to the Typst output itself must drop its own.
+
+### Known limits
+
+- In dark mode the line above the footnotes of a Typst or PDF document needs Swift-Styles 0.6.1. It is black with an
+  older version.
+
 ## 0.4.0
 
 ### Added
@@ -12,10 +30,6 @@
   alerts, code, lists, tables, footnotes and formulas use named styles that can be changed in Word or LibreOffice.
   Without a theme the files stay the same. `DOCXOptions.theme` and `ODTOptions.theme` do it without the compiler and
   go together with `pages`, which then sets the paper. Fonts are named, not embedded.
-- `CompilationRequest.theme` styles the Typst and PDF targets as well, in the appearance of the request. The Typst
-  project gets a `theme.typ` that `main.typ` applies. Without a theme both stay the same.
-  `SwiftTypstPDFRenderer.renderer(fonts:)` takes font files for the PDF, such as those of the theme. A family that is
-  missing there is replaced and reported as `pdf-warning`.
 - Keywords, strings, numbers, comments and names in code follow the theme's roles `code.keyword` to `code.name` in
   HTML, EPUB, LaTeX, DOCX and ODT. The caller passes `SwiftHighlightTokenizer.tokenizer` of the new product
   `MarkdownEngineHighlight`, or a tokenizer of its own, as `CompilationRequest.codeTokenizer`. Without it, or with a
@@ -41,7 +55,6 @@
 ### Changed
 
 - Swift-Styles is required from 0.5.0.
-- A host that sets `CompilationRequest.theme` and adds a theme module to the Typst output itself must drop its own.
 
 ### Fixed
 
