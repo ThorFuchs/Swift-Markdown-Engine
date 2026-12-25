@@ -45,7 +45,13 @@ import Testing
     @Test func helpCapabilitiesAndCompletionsNameEveryOption() throws {
         let json = try #require(
             JSONSerialization.jsonObject(with: Data(contract.capabilities().utf8)) as? [String: Any])
-        #expect(json["version"] as? String == markdownEngineVersion && json["schema"] as? Int == 1)
+        // The names that `jnc` of Swift-JSON 2.1 uses.
+        #expect(json["version"] as? Int == 1)
+        #expect((json["executable"] as? [String: Any])?["version"] as? String == markdownEngineVersion)
+        let statuses = try #require(json["exitStatuses"] as? [[String: Any]])
+        #expect(statuses.compactMap { $0["status"] as? Int } == ExitStatus.allCases.map { Int($0.rawValue) })
+        #expect(statuses.allSatisfy { $0["meaning"] is String })
+        #expect(Set(ExitStatus.allCases.map(\.code)).count == ExitStatus.allCases.count)
         #expect((json["commands"] as? [Any])?.count == contract.commands.count)
         for command in contract.commands {
             #expect(contract.help.contains("  \(command.name) "))
@@ -73,14 +79,25 @@ import Testing
         #expect(try Publisher.unrelatedEntries(in: directory) == [])
         try Data([0x43]).write(to: directory.appendingPathComponent("notes.md"))
         #expect(try Publisher.unrelatedEntries(in: directory) == ["notes.md"])
+        // A folder of the same name can hold a person's own pictures.
+        let images = directory.appendingPathComponent("images")
+        try FileManager.default.createDirectory(at: images, withIntermediateDirectories: false)
+        try Data([0x44]).write(to: images.appendingPathComponent("image-0001.png"))
+        try Data([0x44]).write(to: images.appendingPathComponent("holiday.png"))
+        #expect(try Publisher.unrelatedEntries(in: directory) == ["images/holiday.png", "notes.md"])
     }
 
     /// Every output has a name that ``Publisher/unrelatedEntries(in:)`` knows.
     @Test func everyTargetWritesKnownNames() async throws {
-        let build = try await Compiler.build(CompilationRequest(source: SourceText("# T\n\nText.\n")))
+        let source = DocumentCompilerTests.qualification
+        let snapshot = try DocumentSnapshot.read(
+            source, revision: DocumentRevision(1), profile: .viewMarkdownV1, options: .publication)
+        let media = LocalMedia.catalog(for: snapshot, in: DocumentCompilerTests.qualificationURL.deletingLastPathComponent())
+        let build = try await Compiler.build(CompilationRequest(source: source, options: .publication, providers: [media]))
         var files: [OutputFile] = []
         for target in OutputTarget.allCases where target != .pdf { files += try build.write(target).files }
         files.append(OutputFile(path: "document.pdf", data: []))
+        #expect(files.contains { $0.path.hasPrefix("assets/") } && files.contains { $0.path.hasPrefix("images/") })
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("out-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
         try Publisher.commit(files, to: directory)

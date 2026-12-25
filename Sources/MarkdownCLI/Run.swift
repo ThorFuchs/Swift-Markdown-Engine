@@ -17,17 +17,22 @@ import DiagramRuntime
 #endif
 
 /// Errors and diagnostics go to standard error only, as text or as one JSON object per line.
+/// Every object has `kind`, `version` and `code`, as the lines of `jnc` have.
 private struct Reporter {
     var isJSON = false
     var source: SourceText?
 
     private struct Line: Encodable {
-        let type: String
-        let severity: String?
-        let code: String?
+        /// `diagnostic`, or `report` for what the run did.
+        let kind: String
+        let version = 1
+        let code: String
+        var severity: String?
         let message: String
-        let span: [Int]?
-        let line: Int?
+        var span: [Int]?
+        var line: Int?
+        /// The exit status, on the line that ends the run.
+        var status: Int32?
     }
 
     private func write(_ text: String) { FileHandle.standardError.write(Data((text + "\n").utf8)) }
@@ -48,23 +53,23 @@ private struct Reporter {
                 source.map { $0.bytes.prefix(span.lowerBound).reduce(1) { $0 + ($1 == 0x0A ? 1 : 0) } }
             }
             write(Line(
-                type: "diagnostic", severity: diagnostic.severity.rawValue, code: diagnostic.code, message: diagnostic.message,
+                kind: "diagnostic", code: diagnostic.code, severity: diagnostic.severity.rawValue, message: diagnostic.message,
                 span: diagnostic.span.map { [$0.lowerBound, $0.upperBound] }, line: line))
         }
     }
 
     /// What the run did, such as `counters parse=1`.
-    func note(_ type: String, _ message: String) {
+    func note(_ code: String, _ message: String) {
         if isJSON {
-            write(Line(type: type, severity: nil, code: nil, message: message, span: nil, line: nil))
+            write(Line(kind: "report", code: code, message: message))
         } else {
-            write("\(type) \(message)")
+            write("\(code) \(message)")
         }
     }
 
     func fail(_ message: String, _ status: ExitStatus) -> Never {
         if isJSON {
-            write(Line(type: "failure", severity: "error", code: "exit-\(status.rawValue)", message: message, span: nil, line: nil))
+            write(Line(kind: "diagnostic", code: status.code, severity: "error", message: message, status: status.rawValue))
         } else {
             write(message)
         }
@@ -90,6 +95,10 @@ private let pdfRenderer = SwiftTypstPDFRenderer.renderer().map { renderer in
 @MainActor package func runMarkdownCommandLine() async {
     var reporter = Reporter()
     let allArguments = Array(CommandLine.arguments.dropFirst())
+    // A wrong call is reported in the format it asks for.
+    let beforeOperands = allArguments.prefix { $0 != "--" }
+    reporter.isJSON = beforeOperands.contains("--diagnostics=json")
+        || zip(beforeOperands, beforeOperands.dropFirst()).contains { $0 == "--diagnostics" && $1 == "json" }
     switch allArguments.first {
     case nil:
         reporter.fail(contract.help, .usage)

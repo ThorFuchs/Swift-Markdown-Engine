@@ -89,9 +89,18 @@ public enum Publisher {
         guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
         let outputs: Set<String> = [
             "index.html", "document.epub", "main.typ", "theme.typ", "document.docx", "document.txt", "trace.txt",
-            "build-manifest.json", "document.pdf", "document.odt", "document.tex", "theme.sty", "assets",
+            "build-manifest.json", "document.pdf", "document.odt", "document.tex", "theme.sty",
         ]
-        return try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { !outputs.contains($0) }.sorted()
+        let manager = FileManager.default
+        return try manager.contentsOfDirectory(atPath: directory.path).flatMap { entry -> [String] in
+            if outputs.contains(entry) { return [] }
+            // The pictures of the Typst and the LaTeX target. A person's own
+            // folder can have the same name, so its files decide.
+            guard entry == "assets" || entry == "images",
+                let files = try? manager.contentsOfDirectory(atPath: directory.appendingPathComponent(entry).path)
+            else { return [entry] }
+            return files.filter { $0.wholeMatch(of: /image-[0-9]{4,}\.[a-z]+/) == nil }.map { "\(entry)/\($0)" }
+        }.sorted()
     }
 
     /// Writes files to a staging directory and renames it into place. An
