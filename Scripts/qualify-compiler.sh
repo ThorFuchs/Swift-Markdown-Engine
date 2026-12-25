@@ -88,6 +88,8 @@ if command -v soffice >/dev/null; then
   soffice "-env:UserInstallation=file://$profile" --headless --convert-to pdf --outdir "$out.odt-check" "$out/document.odt" >/dev/null 2>&1
   rm -rf "$profile"
   pdftotext "$out.odt-check/document.pdf" - | grep -q 'Randbedingungen' || fail "LibreOffice reads the ODT"
+  # The sign it shows where a formula lacks something.
+  if pdftotext "$out.odt-check/document.pdf" - | grep -q '¿'; then fail "LibreOffice reads every formula of the ODT"; fi
 fi
 # LaTeX: a preview of its own, because LaTeX writes the array with a column rule as code.
 "$bin" build "$input" --out "$out.latex" --target latex 2> "$out.latex.log"

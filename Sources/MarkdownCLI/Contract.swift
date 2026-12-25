@@ -11,7 +11,8 @@ private let semantics = [
     OptionSpecification("--front-matter", value: "state", choices: ["on", "off"], "Overrides the preset."),
 ]
 private let messages = OptionSpecification(
-    "--diagnostics", value: "format", choices: ["text", "json"], "Messages on standard error: text or one JSON object per line.")
+    "--diagnostics", value: "format", choices: ["human", "json"],
+    "Messages on standard error: text or one JSON object per line. Default: human.")
 private let artwork = [
     OptionSpecification("--no-math", "Renders no formulas."),
     OptionSpecification("--no-diagrams", "Renders no diagrams."),

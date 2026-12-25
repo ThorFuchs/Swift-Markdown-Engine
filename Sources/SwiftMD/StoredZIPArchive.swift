@@ -6,4 +6,4 @@ import ZIPFormat
 ///
 /// Entries are stored without compression, in the given order, with fixed
 /// timestamps, so equal input always gives equal bytes.
-public typealias StoredZIPArchive = ZIPFormat.StoredZIPArchive
+package typealias StoredZIPArchive = ZIPFormat.StoredZIPArchive
