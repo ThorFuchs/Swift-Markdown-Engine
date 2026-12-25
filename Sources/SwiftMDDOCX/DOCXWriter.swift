@@ -25,21 +25,25 @@ public struct DOCXOptions: Sendable, Hashable {
 
     /// The paper size.
     public var paper: Paper
-    /// The body font size in points, 8–24.
+    /// The body font size in points, 8–24. A ``theme`` has its own.
     public var bodyFontSize: Int
     /// Whether every heading starts a new page.
     public var headingPageBreak: Bool
     /// The pages, instead of ``paper`` with one-inch margins.
     public var pages: DOCXPages?
+    /// The look of the document, instead of the writer's own styles.
+    public var theme: DOCXTheme?
 
     /// Creates options.
     public init(
-        paper: Paper = .a4, bodyFontSize: Int = 11, headingPageBreak: Bool = false, pages: DOCXPages? = nil
+        paper: Paper = .a4, bodyFontSize: Int = 11, headingPageBreak: Bool = false, pages: DOCXPages? = nil,
+        theme: DOCXTheme? = nil
     ) {
         self.paper = paper
         self.bodyFontSize = bodyFontSize
         self.headingPageBreak = headingPageBreak
         self.pages = pages
+        self.theme = theme
     }
 }
 
@@ -73,12 +77,14 @@ public struct DOCXWriter: Sendable {
     public func write(_ document: SemanticDocument, title: String, artifacts: ArtifactStore = .empty) throws
         -> WriterOutput<Data>
     {
-        guard (8...24).contains(options.bodyFontSize), options.pages?.isValid ?? true else {
+        guard (8...24).contains(options.bodyFontSize), options.pages?.isValid ?? true,
+            options.theme?.isValid ?? true
+        else {
             throw DOCXError.invalidOptions
         }
         let page = options.paper == .letter ? (width: 12240, height: 15840) : (width: 11906, height: 16838)
         var renderer = DOCXRenderer(
-            document: document, artifacts: artifacts,
+            document: document, artifacts: artifacts, theme: options.theme, headingPageBreak: options.headingPageBreak,
             textWidth: options.pages?.columnWidth ?? Double(page.width - 2 * OOXML.margin) / 20)
         let section =
             "<w:sectPr><w:pgSz w:w=\"\(page.width)\" w:h=\"\(page.height)\"/><w:pgMar w:top=\"\(OOXML.margin)\""
@@ -88,7 +94,9 @@ public struct DOCXWriter: Sendable {
             try options.pages.map { try renderer.sections($0) }
             ?? renderer.blocks(document.blocks, context: .body, depth: 0) + section
         let documentXML =
-            OOXML.header + "<w:document \(OOXML.namespaces)>\(options.pages?.background ?? "")<w:body>" + body
+            OOXML.header
+            + "<w:document \(OOXML.namespaces)>\(options.pages?.background ?? options.theme?.background ?? "")<w:body>"
+            + body
             + "</w:body></w:document>"
         let hasFootnotes = !renderer.footnotes.isEmpty
         let hasNumbering = !renderer.lists.isEmpty
@@ -139,7 +147,8 @@ public struct DOCXWriter: Sendable {
             + "<Application>Swift-MD</Application></Properties>"
         // Word writes this compatibility mode; without it, it assumes Word 2007.
         let settings =
-            OOXML.header + "<w:settings \(OOXML.namespaces)>" + (options.pages?.settings ?? "")
+            OOXML.header + "<w:settings \(OOXML.namespaces)>"
+            + (options.pages?.settings ?? options.theme?.settings ?? "")
             + (hasFootnotes ? "<w:footnotePr><w:footnote w:id=\"-1\"/><w:footnote w:id=\"0\"/></w:footnotePr>" : "")
             + "<w:compat><w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\""
             + " w:val=\"15\"/></w:compat></w:settings>"
@@ -149,7 +158,8 @@ public struct DOCXWriter: Sendable {
             ("docProps/core.xml", Data(core.utf8)), ("docProps/app.xml", Data(app.utf8)),
             ("word/document.xml", Data(documentXML.utf8)),
             ("word/_rels/document.xml.rels", Data(OOXML.relationships(documentRelationships).utf8)),
-            ("word/styles.xml", Data(OOXML.styles(options).utf8)), ("word/settings.xml", Data(settings.utf8)),
+            ("word/styles.xml", Data((options.theme?.styles ?? OOXML.styles(options)).utf8)),
+            ("word/settings.xml", Data(settings.utf8)),
         ]
         if hasNumbering { entries.append(("word/numbering.xml", Data(renderer.numbering().utf8))) }
         if hasFootnotes {
@@ -192,6 +202,14 @@ private struct ParagraphContext {
     var style: String
     /// The left indent in twips, for list continuation paragraphs.
     var indent = 0
+    /// How far the first lines start before the indent, so that a box goes on around a list. A tab fills the gap.
+    var hanging = 0
+    /// What the blocks stand in.
+    var place = WordProcessorLayout.ListPlace.text
+    /// The space around all blocks of a box or list item.
+    var edges = WordProcessorLayout.Edges()
+    /// Whether the blocks belong to a list whose items stand close together.
+    var isTight = false
 
     static let body = ParagraphContext(style: "Normal")
 }
@@ -215,9 +233,25 @@ private struct RunStyle {
     var strike = false
     /// The baseline shift in half points; negative lowers the run.
     var position = 0
+    var isLink = false
 
-    var xml: String {
-        var content = characterStyle.map { "<w:rStyle w:val=\"\($0)\"/>" } ?? ""
+    /// A theme has one character style for each set of roles.
+    func xml(_ theme: DOCXTheme?) -> String {
+        guard let theme else { return xml }
+        var id = characterStyle ?? ""
+        if id.isEmpty {
+            for (isSet, name) in [
+                (bold, "Strong"), (italic, "Emphasis"), (strike, "Strikethrough"), (isLink, "Hyperlink"),
+                (code, "InlineCode"),
+            ] where isSet { id += name }
+        }
+        var content = id.isEmpty ? "" : "<w:rStyle w:val=\"\(id)\"/>" + (theme.directProperties[id] ?? "")
+        if position != 0 { content += "<w:position w:val=\"\(position)\"/>" }
+        return content.isEmpty ? "" : "<w:rPr>\(content)</w:rPr>"
+    }
+
+    private var xml: String {
+        var content = (characterStyle ?? (isLink ? "Hyperlink" : nil)).map { "<w:rStyle w:val=\"\($0)\"/>" } ?? ""
         if code {
             content +=
                 "<w:rFonts w:ascii=\"\(OOXML.monoFont)\" w:hAnsi=\"\(OOXML.monoFont)\" w:cs=\"\(OOXML.monoFont)\"/>"
@@ -233,12 +267,14 @@ private struct RunStyle {
 private struct DOCXRenderer {
     let document: SemanticDocument
     let artifacts: ArtifactStore
+    let theme: DOCXTheme?
+    let headingPageBreak: Bool
     let textWidth: Double
     private(set) var diagnostics: [SemanticDiagnostic] = []
     private(set) var media: [(path: String, format: Artifact.Format, data: Data)] = []
     private(set) var relationships: [Part: [Relationship]] = [:]
     private(set) var footnotes: [String] = []
-    private(set) var lists: [(marker: SemanticListMarker, indent: Int)] = []
+    private(set) var lists: [(marker: SemanticListMarker, indent: Int, hanging: Int, isBoxed: Bool)] = []
     private var mediaPaths: [Data: String] = [:]
     private var relationshipIDs: [Part: [String: String]] = [:]
     private var footnoteIDs: [Int: Int] = [:]
@@ -255,9 +291,14 @@ private struct DOCXRenderer {
     private var range: MarkdownByteRange?
     private var cursor = ArtifactCursor()
 
-    init(document: SemanticDocument, artifacts: ArtifactStore, textWidth: Double) {
+    init(
+        document: SemanticDocument, artifacts: ArtifactStore, theme: DOCXTheme?, headingPageBreak: Bool,
+        textWidth: Double
+    ) {
         self.document = document
         self.artifacts = artifacts
+        self.theme = theme
+        self.headingPageBreak = headingPageBreak
         self.textWidth = textWidth
         maximumWidth = textWidth
         // Links may point forward, so every heading's bookmark is named up front.
@@ -300,7 +341,8 @@ private struct DOCXRenderer {
                 return part.body[..<end.lowerBound] + properties + part.body[end.lowerBound...]
             }
             return part.body
-                + "<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>" + properties + "</w:pPr></w:p>"
+                + "<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"20\" w:lineRule=\"exact\"/>"
+                + properties + "</w:pPr></w:p>"
         }.joined()
     }
 
@@ -315,21 +357,38 @@ private struct DOCXRenderer {
         var lead = lead
         if let first = lead, !(blocks.first.map { if case .paragraph = $0.content { true } else { false } } ?? false) {
             // The first block is not a paragraph, so the marker gets its own.
-            result += paragraphXML(style: context.style, extra: first.properties, runs: first.runs)
+            result += paragraphXML(
+                style: context.style,
+                extra: first.properties
+                    + (theme == nil
+                        ? "" : spacing(.init(before: context.edges.before, after: 0), in: context) + indent(context)),
+                runs: first.runs)
             lead = nil
         }
         let outer = cursor.block
         defer { cursor.restore(outer) }
-        for block in blocks {
+        for (index, block) in blocks.enumerated() {
             try Task.checkCancellation()
+            let edges =
+                context.place == .text
+                ? context.edges
+                : theme?.layout.edges(of: index, in: blocks, whole: context.edges, isTight: context.isTight) ?? .init()
             if let blockRange = block.byteRange { range = blockRange }
             cursor.enter(block)
             switch block.content {
             case .paragraph(let inlines):
+                if theme != nil, lead == nil, let drawing = picture(inlines) {
+                    result += paragraphXML(style: "Image", extra: indent(context, style: "Image"), runs: drawing)
+                    continue
+                }
                 let runs = try self.inlines(inlines, style: RunStyle(), depth: depth + 1)
                 result += paragraphXML(
-                    style: context.style, extra: lead?.properties ?? indent(context),
-                    runs: (lead?.runs ?? "") + runs)
+                    style: context.style,
+                    extra: theme == nil
+                        ? lead?.properties ?? indent(context)
+                        : (lead?.properties ?? "") + spacing(edges, in: context) + indent(context),
+                    runs: (context.hanging > 0 && lead?.properties.isEmpty ?? true ? "<w:r><w:tab/></w:r>" : "")
+                        + (lead?.runs ?? "") + runs)
                 lead = nil
             case .heading(let level, let anchor, let inlines):
                 let level = level.clampedHeadingLevel
@@ -342,29 +401,39 @@ private struct DOCXRenderer {
                     id = bookmarkCount
                 }
                 result += paragraphXML(
-                    style: "Heading\(level)", extra: indent(context),
+                    style: "Heading\(level)",
+                    extra: (theme != nil && headingPageBreak ? "<w:pageBreakBefore/>" : "")
+                        + indent(context, style: "Heading\(level)"),
                     runs: "<w:bookmarkStart w:id=\"\(id)\" w:name=\"\(bookmarkName(id))\"/>"
                         + (try self.inlines(inlines, style: RunStyle(), depth: depth + 1))
                         + "<w:bookmarkEnd w:id=\"\(id)\"/>")
             case .quote(let children):
                 result += try self.blocks(
-                    children, context: ParagraphContext(style: "Quote", indent: context.indent),
+                    children, context: ParagraphContext(style: "Quote", indent: innerIndent(context), place: .box),
                     depth: depth + 1)
             case .alert(let kind, let children):
+                let style = theme == nil ? "Alert" : "Alert" + kind.rawValue.capitalized
+                var alert = ParagraphContext(style: style, indent: innerIndent(context), place: .box)
+                alert.edges.before = 0
+                let title = style + "Title"
                 result += paragraphXML(
-                    style: "AlertTitle", extra: indent(context),
+                    style: title,
+                    extra: spacing(.init(after: children.isEmpty ? nil : theme?.layout.paragraphGap), in: alert)
+                        + indent(context, style: title),
                     runs: run(kind.title, style: RunStyle()))
-                result += try self.blocks(
-                    children, context: ParagraphContext(style: "Alert", indent: context.indent),
-                    depth: depth + 1)
+                result += try self.blocks(children, context: alert, depth: depth + 1)
             case .code(_, let literal):
                 result += code(literal.droppingFinalLineEnding, context: context)
             case .math(let tex):
                 let request = ArtifactRequest.math(tex: tex, display: true)
                 let occurrence = cursor.next(request)
                 if let equation = nativeEquation(request, at: occurrence) {
+                    let style = figureStyle(request)
+                    let alignment =
+                        theme.map { "<m:oMathParaPr><m:jc m:val=\"\($0.mathAlignment)\"/></m:oMathParaPr>" } ?? ""
                     result += paragraphXML(
-                        style: "Figure", extra: indent(context), runs: "<m:oMathPara>\(equation)</m:oMathPara>")
+                        style: style, extra: indent(context, style: style),
+                        runs: "<m:oMathPara>\(alignment)\(styled(equation, as: "DisplayMath"))</m:oMathPara>")
                 } else {
                     result += figure(
                         request, at: occurrence, fallback: tex, as: .mathAsSource, label: "math", context: context)
@@ -375,11 +444,11 @@ private struct DOCXRenderer {
                     request, at: cursor.next(request), fallback: source.droppingFinalLineEnding,
                     as: .diagramAsSource, label: language, context: context)
             case .list(let marker, let tight, let items):
-                result += try list(marker, tight: tight, items, context: context, depth: depth)
+                result += try list(marker, tight: tight, items, context: context, edges: edges, depth: depth)
             case .table(let alignments, let rows):
                 result += try table(alignments, rows, depth: depth)
             case .rule:
-                result += paragraphXML(style: "Rule", extra: indent(context), runs: "")
+                result += paragraphXML(style: "Rule", extra: indent(context, style: "Rule"), runs: "")
             case .html(let literal):
                 report(.htmlAsText, "Raw HTML is written as text.")
                 result += code(literal.droppingFinalLineEnding, context: context)
@@ -398,12 +467,61 @@ private struct DOCXRenderer {
         "_md_heading_\(id)"
     }
 
-    private func indent(_ context: ParagraphContext) -> String {
-        context.indent == 0 ? "" : "<w:ind w:left=\"\(context.indent)\"/>"
+    /// The indent of a paragraph with a style, where lists or boxes around it add to that of the style.
+    private func indent(_ context: ParagraphContext, style: String? = nil) -> String {
+        guard let layout = theme?.layout else {
+            return context.indent == 0 ? "" : "<w:ind w:left=\"\(context.indent)\"/>"
+        }
+        // Another style than the context's own stands inside the context's box.
+        let outer = style == nil ? context.indent : innerIndent(context)
+        guard outer != 0 else { return "" }
+        return "<w:ind w:left=\"\(outer + twips(layout.boxes[style ?? context.style]?.indent ?? 0))\""
+            + (style == nil && context.hanging > 0 ? " w:hanging=\"\(context.hanging)\"/>" : "/>")
+    }
+
+    /// The indent of what stands inside a paragraph's box.
+    private func innerIndent(_ context: ParagraphContext) -> Int {
+        context.indent + twips(theme?.layout.boxes[context.style]?.indent ?? 0)
+    }
+
+    /// The space around a paragraph where it isn't that of its style. Without a theme there is only one.
+    private func spacing(_ edges: WordProcessorLayout.Edges, in context: ParagraphContext) -> String {
+        guard theme != nil, edges.before != nil || edges.after != nil else { return "" }
+        return "<w:spacing" + (edges.before.map { " w:before=\"\(twips($0))\"" } ?? "")
+            + (edges.after.map { " w:after=\"\(twips($0))\"" } ?? "") + "/>"
+    }
+
+    private func twips(_ points: Double) -> Int { Int((points * 20).rounded()) }
+
+    /// The drawing of a paragraph that is only a picture.
+    private mutating func picture(_ inlines: [SemanticInline]) -> String? {
+        guard inlines.count == 1, case .image(let destination, let title, let alt) = inlines[0] else { return nil }
+        let request = ArtifactRequest.image(destination: destination)
+        let saved = cursor
+        let width = maximumWidth
+        maximumWidth = min(width, theme?.layout.figureWidths["Image"] ?? width)
+        defer { maximumWidth = width }
+        let drawing = picture(request, at: cursor.next(request), description: alt, title: title, style: RunStyle())
+        // Without a picture the words are written as in any paragraph.
+        if drawing == nil { cursor = saved }
+        return drawing
+    }
+
+    private func figureStyle(_ request: ArtifactRequest) -> String {
+        guard theme != nil else { return "Figure" }
+        if case .math = request { return "DisplayMath" }
+        return "Diagram"
+    }
+
+    /// An equation whose runs have the theme's color and size. They can't take a style.
+    private func styled(_ equation: String, as id: String) -> String {
+        guard let properties = theme?.mathProperties[id] else { return equation }
+        let run = "<w:rPr><w:rFonts w:ascii=\"Cambria Math\" w:hAnsi=\"Cambria Math\"/>\(properties)</w:rPr>"
+        return equation.replacing(/<m:r>(<m:rPr>.*?<\/m:rPr>)?/) { "<m:r>\($0.output.1 ?? "")\(run)" }
     }
 
     private mutating func code(_ literal: String, context: ParagraphContext) -> String {
-        paragraphXML(style: "Code", extra: indent(context), runs: run(literal, style: RunStyle()))
+        paragraphXML(style: "Code", extra: indent(context, style: "Code"), runs: run(literal, style: RunStyle()))
     }
 
     /// A supplied Office Math element, written as a native equation. Only a
@@ -421,8 +539,12 @@ private struct DOCXRenderer {
         _ request: ArtifactRequest, at occurrence: ArtifactOccurrence?, fallback: String,
         as kind: SemanticDiagnostic.Fallback, label: String, context: ParagraphContext
     ) -> String {
+        let style = figureStyle(request)
+        let width = maximumWidth
+        maximumWidth = min(width, theme?.layout.figureWidths[style] ?? width)
+        defer { maximumWidth = width }
         if let drawing = picture(request, at: occurrence, description: label, style: RunStyle()) {
-            return paragraphXML(style: "Figure", extra: indent(context), runs: drawing)
+            return paragraphXML(style: style, extra: indent(context, style: style), runs: drawing)
         }
         report(kind, "No rendered \(label) was supplied; its source is written as code.")
         return code(fallback, context: context)
@@ -430,10 +552,13 @@ private struct DOCXRenderer {
 
     private mutating func list(
         _ marker: SemanticListMarker, tight: Bool, _ items: [SemanticListItem],
-        context: ParagraphContext, depth: Int
+        context: ParagraphContext, edges: WordProcessorLayout.Edges, depth: Int
     ) throws -> String {
+        if let theme {
+            return try list(marker, tight: tight, items, context: context, edges: edges, theme: theme, depth: depth)
+        }
         let indent = context.indent + 720
-        lists.append((marker, indent))
+        lists.append((marker, indent, 360, false))
         let number = lists.count
         let spacing = tight ? "<w:spacing w:after=\"40\"/>" : ""
         let numbering = "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"\(number)\"/></w:numPr>\(spacing)"
@@ -446,18 +571,70 @@ private struct DOCXRenderer {
         return result
     }
 
+    /// A list with the indents and distances of a theme.
+    private mutating func list(
+        _ marker: SemanticListMarker, tight: Bool, _ items: [SemanticListItem], context: ParagraphContext,
+        edges: WordProcessorLayout.Edges, theme: DOCXTheme, depth: Int
+    ) throws -> String {
+        let layout = theme.layout
+        let place = marker == .bullet ? layout.unorderedList : layout.orderedList
+        var inner = context
+        inner.indent += twips(place.indent)
+        inner.place = .item
+        inner.isTight = tight
+        // Words in a box keep its style, so that the box goes on around the list.
+        let hasOwnStyle = ["Normal", "ListItem", "TaskItem"].contains(context.style)
+        // A box starts where the first line does, so the lines hang to its edge.
+        inner.hanging = !hasOwnStyle && place.hanging > 0 ? twips(place.indent) : 0
+        var numbering: String?
+        var result = ""
+        for (index, item) in items.enumerated() {
+            if hasOwnStyle { inner.style = item.task == nil ? "ListItem" : "TaskItem" }
+            inner.edges = layout.edges(
+                ofItem: index, count: items.count, isTask: item.task != nil, isTight: tight, list: place,
+                in: context.place, whole: edges)
+            let lead: (properties: String, runs: String)
+            if let task = item.task {
+                // The box is the marker.
+                var box = RunStyle()
+                box.characterStyle = task ? "CheckedMarker" : "UncheckedMarker"
+                lead = ("", run(task ? "☒" : "☐", style: box) + run(" ", style: RunStyle()))
+            } else {
+                if numbering == nil {
+                    lists.append(
+                        (
+                            marker, inner.indent + twips(layout.boxes[inner.style]?.indent ?? 0),
+                            inner.hanging > 0 ? inner.hanging : twips(place.hanging), inner.hanging > 0
+                        ))
+                    numbering = "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"\(lists.count)\"/></w:numPr>"
+                }
+                lead = (numbering ?? "", "")
+            }
+            result += try blocks(item.blocks, context: inner, depth: depth + 1, lead: lead)
+        }
+        return result
+    }
+
     private mutating func table(_ alignments: [MarkdownTableAlignment], _ rows: [SemanticTableRow], depth: Int)
         throws -> String
     {
         let columns = max(1, alignments.count)
         let columnWidth = Int(maximumWidth * 20) / columns
+        // Word has no space around a table, so an empty paragraph makes it.
+        func space(_ points: Double) -> String {
+            points < 1
+                ? ""
+                : "<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"\(twips(points))\" w:lineRule=\"exact\"/></w:pPr></w:p>"
+        }
         var result =
-            "<w:tbl><w:tblPr><w:tblStyle w:val=\"Grid\"/><w:tblW w:w=\"\(columnWidth * columns)\" w:type=\"dxa\"/>"
+            space(theme.map { $0.layout.tableBefore - $0.layout.paragraphGap } ?? 0)
+            + "<w:tbl><w:tblPr><w:tblStyle w:val=\"Grid\"/><w:tblW w:w=\"\(columnWidth * columns)\" w:type=\"dxa\"/>"
             + "<w:tblLayout w:type=\"fixed\"/><w:tblLook w:val=\"0020\" w:firstRow=\"1\" w:lastRow=\"0\""
             + " w:firstColumn=\"0\" w:lastColumn=\"0\" w:noHBand=\"1\" w:noVBand=\"1\"/></w:tblPr><w:tblGrid>"
             + String(repeating: "<w:gridCol w:w=\"\(columnWidth)\"/>", count: columns) + "</w:tblGrid>"
         let width = maximumWidth
-        maximumWidth = Double(columnWidth) / 20 * 0.9
+        maximumWidth =
+            theme.map { max(Double(columnWidth) / 20 - $0.layout.cellPadding, 1) } ?? Double(columnWidth) / 20 * 0.9
         defer { maximumWidth = width }
         for row in rows {
             result += "<w:tr>" + (row.isHeader ? "<w:trPr><w:tblHeader/></w:trPr>" : "")
@@ -467,6 +644,7 @@ private struct DOCXRenderer {
                 switch alignment {
                 case .center: justification = "<w:jc w:val=\"center\"/>"
                 case .right: justification = "<w:jc w:val=\"right\"/>"
+                case .left where theme != nil: justification = "<w:jc w:val=\"left\"/>"
                 default: justification = ""
                 }
                 let cell = column < row.cells.count ? row.cells[column] : []
@@ -478,15 +656,15 @@ private struct DOCXRenderer {
             }
             result += "</w:tr>"
         }
-        return result + "</w:tbl>"
+        return result + "</w:tbl>" + space(theme?.layout.tableAfter ?? 0)
     }
 
     func numbering() -> String {
         var result = OOXML.header + "<w:numbering \(OOXML.namespaces)>"
         for (index, list) in lists.enumerated() {
             let start: Int
-            let format: String
-            let text: String
+            var format: String
+            var text: String
             switch list.marker {
             case .bullet:
                 start = 1
@@ -497,11 +675,22 @@ private struct DOCXRenderer {
                 format = "decimal"
                 text = delimiter == .parenthesis ? "%1)" : "%1."
             }
+            var suffix = ""
+            var justification = "left"
+            var properties = ""
+            if let theme {
+                let marker = list.marker == .bullet ? theme.bullet : theme.number
+                format = marker.format
+                text = XMLText.escape(marker.text) + (list.marker == .bullet ? "" : String(text.last ?? "."))
+                suffix = "<w:suff w:val=\"\(marker.suffix)\"/>"
+                justification = list.isBoxed ? "left" : marker.justification
+                properties = marker.runProperties
+            }
             result +=
                 "<w:abstractNum w:abstractNumId=\"\(index)\"><w:multiLevelType w:val=\"singleLevel\"/>"
-                + "<w:lvl w:ilvl=\"0\"><w:start w:val=\"\(start)\"/><w:numFmt w:val=\"\(format)\"/>"
-                + "<w:lvlText w:val=\"\(text)\"/><w:lvlJc w:val=\"left\"/><w:pPr>"
-                + "<w:ind w:left=\"\(list.indent)\" w:hanging=\"360\"/></w:pPr></w:lvl></w:abstractNum>"
+                + "<w:lvl w:ilvl=\"0\"><w:start w:val=\"\(start)\"/><w:numFmt w:val=\"\(format)\"/>\(suffix)"
+                + "<w:lvlText w:val=\"\(text)\"/><w:lvlJc w:val=\"\(justification)\"/><w:pPr>"
+                + "<w:ind w:left=\"\(list.indent)\" w:hanging=\"\(list.hanging)\"/></w:pPr>\(properties)</w:lvl></w:abstractNum>"
         }
         for index in lists.indices {
             result += "<w:num w:numId=\"\(index + 1)\"><w:abstractNumId w:val=\"\(index)\"/></w:num>"
@@ -552,7 +741,7 @@ private struct DOCXRenderer {
                 let request = ArtifactRequest.math(tex: tex, display: false)
                 let occurrence = cursor.next(request)
                 if let equation = nativeEquation(request, at: occurrence) {
-                    result += equation
+                    result += styled(equation, as: "InlineMath")
                 } else if let drawing = picture(request, at: occurrence, description: tex, style: style) {
                     result += drawing
                 } else {
@@ -566,7 +755,7 @@ private struct DOCXRenderer {
             case .softBreak:
                 result += run(" ", style: style)
             case .lineBreak:
-                result += "<w:r>\(style.xml)<w:br/></w:r>"
+                result += "<w:r>\(style.xml(theme))<w:br/></w:r>"
             case .html(let literal):
                 report(.htmlAsText, "Raw HTML is written as text.")
                 var code = style
@@ -582,7 +771,7 @@ private struct DOCXRenderer {
         depth: Int
     ) throws -> String {
         var linked = style
-        linked.characterStyle = "Hyperlink"
+        linked.isLink = true
         let tooltip = title.isEmpty ? "" : " w:tooltip=\"\(escape(title))\""
         if let id = destination.anchorCandidates.compactMap({ [bookmarks] in bookmarks[$0] }).first {
             return "<w:hyperlink w:anchor=\"\(bookmarkName(id))\"\(tooltip) w:history=\"1\">"
@@ -614,15 +803,15 @@ private struct DOCXRenderer {
         maximumWidth = textWidth
         part = .footnotes
         defer { (maximumWidth, part, range) = (width, savedPart, savedRange) }
-        let mark = "<w:r>\(reference.xml)<w:footnoteRef/></w:r>" + run(" ", style: RunStyle())
+        let mark = "<w:r>\(reference.xml(theme))<w:footnoteRef/></w:r>" + run(" ", style: RunStyle())
         let body = try self.blocks(
-            blocks, context: ParagraphContext(style: "FootnoteText"), depth: depth + 1,
+            blocks, context: ParagraphContext(style: "FootnoteText", place: .box), depth: depth + 1,
             lead: ("", mark))
         footnotes.append(
             "<w:footnote w:id=\"\(id)\">"
                 + (blocks.isEmpty ? paragraphXML(style: "FootnoteText", extra: "", runs: mark) : body) + "</w:footnote>"
         )
-        return "<w:r>\(reference.xml)<w:footnoteReference w:id=\"\(id)\"/></w:r>"
+        return "<w:r>\(reference.xml(theme))<w:footnoteReference w:id=\"\(id)\"/></w:r>"
     }
 
     // MARK: Pictures
@@ -657,7 +846,7 @@ private struct DOCXRenderer {
             runStyle.position = -Int((baseline * scale * 2).rounded())
         }
         let titleAttribute = title.isEmpty ? "" : " title=\"\(escape(title))\""
-        return "<w:r>\(runStyle.xml)<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">"
+        return "<w:r>\(runStyle.xml(theme))<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">"
             + "<wp:extent cx=\"\(width)\" cy=\"\(height)\"/><wp:docPr id=\"\(drawings)\" name=\"Picture \(drawings)\""
             + " descr=\"\(escape(description))\"\(titleAttribute)/><wp:cNvGraphicFramePr>"
             + "<a:graphicFrameLocks noChangeAspect=\"1\"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData"
@@ -718,7 +907,7 @@ private struct DOCXRenderer {
             }
         }
         flush()
-        return content.isEmpty ? "" : "<w:r>\(style.xml)\(content)</w:r>"
+        return content.isEmpty ? "" : "<w:r>\(style.xml(theme))\(content)</w:r>"
     }
 
     mutating func escape(_ value: String) -> String {

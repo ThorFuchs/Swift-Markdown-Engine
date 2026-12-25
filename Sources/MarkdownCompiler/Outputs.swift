@@ -73,7 +73,8 @@ extension FrozenBuild {
     /// Writer diagnostics mapped from parser offsets to original offsets.
     func engineDiagnostics(_ diagnostics: [SemanticDiagnostic]) -> [EngineDiagnostic] {
         diagnostics.map { diagnostic in
-            let loss = Self.lossCodes.contains(diagnostic.code)
+            let loss =
+                Self.lossCodes.contains(diagnostic.code)
                 || diagnostic.fallback.map { Self.lossFallbacks.contains($0) } ?? false
             return EngineDiagnostic(
                 code: diagnostic.fallback.map { "\(diagnostic.code.rawValue):\($0.rawValue)" }
@@ -108,14 +109,15 @@ extension FrozenBuild {
     public func write(_ target: OutputTarget) throws -> BuildOutput {
         let (store, bindingDiagnostics) = artifactStore()
         let base = diagnostics + bindingDiagnostics
+        let mode: ThemeMode = parameters.appearance == .dark ? .dark : .light
         switch target {
         case .html:
             let options = HTMLOptions(mathFormats: [.mathML, .svg, .png, .jpeg])
-            let mode: ThemeMode = parameters.appearance == .dark ? .dark : .light
             let themed = theme.map { [CSSThemeProjector.stylesheet(for: $0, mode: mode)] } ?? []
             let page = try HTMLWriter(options: options).page(
                 snapshot.semantic, title: title, language: language,
-                stylesheet: ([HTMLWriter.defaultStylesheet] + themed + stylesheets).joined(separator: "\n"), artifacts: store,
+                stylesheet: ([HTMLWriter.defaultStylesheet] + themed + stylesheets).joined(separator: "\n"),
+                artifacts: store,
                 container: .html, date: Date(timeIntervalSince1970: 0))
             return BuildOutput(
                 files: [OutputFile(path: "index.html", data: Array(page.value))],
@@ -124,7 +126,8 @@ extension FrozenBuild {
             let themed = theme.map { [CSSThemeProjector.epubStylesheet(for: $0)] } ?? []
             let options = EPUBOptions(
                 html: HTMLOptions(mathFormats: [.mathML, .svg, .png, .jpeg]),
-                stylesheet: ([EPUBWriter.defaultStylesheet] + themed + stylesheets).joined(separator: "\n"), includesSource: true)
+                stylesheet: ([EPUBWriter.defaultStylesheet] + themed + stylesheets).joined(separator: "\n"),
+                includesSource: true)
             let metadata = EPUBMetadata(
                 title: title, language: language,
                 identifier: "urn:sha256:\(snapshot.source.sha256)",
@@ -144,7 +147,8 @@ extension FrozenBuild {
             let rendering: PDFRendering
             do {
                 rendering = try pdf.render(
-                    typst.main, Dictionary(typst.files.map { ($0.path, $0.data) }, uniquingKeysWith: { first, _ in first }))
+                    typst.main,
+                    Dictionary(typst.files.map { ($0.path, $0.data) }, uniquingKeysWith: { first, _ in first }))
             } catch let error as PDFRenderingError {
                 throw error
             } catch {
@@ -159,7 +163,8 @@ extension FrozenBuild {
         case .docx:
             let options = DOCXOptions(
                 paper: pageSetup.paper == .letter ? .letter : .a4, bodyFontSize: pageSetup.bodyFontSize,
-                headingPageBreak: pageSetup.headingPageBreak)
+                headingPageBreak: pageSetup.headingPageBreak,
+                theme: theme.map { DOCXTheme(DOCXThemeProjector.parts(for: $0, mode: mode)) })
             let docx = try DOCXWriter(options: options).write(snapshot.semantic, title: title, artifacts: store)
             return BuildOutput(
                 files: [OutputFile(path: "document.docx", data: Array(docx.value))],
@@ -167,13 +172,13 @@ extension FrozenBuild {
         case .odt:
             let options = ODTOptions(
                 paper: pageSetup.paper == .letter ? .letter : .a4, bodyFontSize: pageSetup.bodyFontSize,
-                headingPageBreak: pageSetup.headingPageBreak)
+                headingPageBreak: pageSetup.headingPageBreak,
+                theme: theme.map { ODTTheme(ODTThemeProjector.parts(for: $0, mode: mode)) })
             let odt = try ODTWriter(options: options).write(snapshot.semantic, title: title, artifacts: store)
             return BuildOutput(
                 files: [OutputFile(path: "document.odt", data: Array(odt.value))],
                 diagnostics: base + engineDiagnostics(odt.diagnostics))
         case .latex:
-            let mode: ThemeMode = parameters.appearance == .dark ? .dark : .light
             let package = theme.map { LaTeXThemeProjector.package(for: $0) }
             let latex = try LaTeXWriter(elements: package == nil ? .plain : .themed)
                 .write(snapshot.semantic, artifacts: store)

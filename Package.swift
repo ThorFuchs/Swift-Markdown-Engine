@@ -49,7 +49,7 @@ var dependencies: [Package.Dependency] = [
     // The deterministic stored archives of the EPUB, DOCX and ODT writers.
     .package(url: "https://github.com/ThorFuchs/Swift-ZIP.git", from: "0.1.0"),
     // DocumentStyles. Swift-DocStudio declares the same module, so a graph holds only one of the two.
-    .package(url: "https://github.com/ThorFuchs/Swift-Styles.git", from: "0.3.2"),
+    .package(url: "https://github.com/ThorFuchs/Swift-Styles.git", from: "0.3.3"),
     // Trait `Math`: SwiftUIMDMath on Apple platforms, MarkdownEngineMath everywhere.
     .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", from: "1.2.0"),
     // Trait `Diagrams`: SwiftUIMDDiagrams on Apple platforms, MarkdownEngineDiagrams everywhere.

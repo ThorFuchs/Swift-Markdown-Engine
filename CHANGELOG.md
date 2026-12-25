@@ -8,10 +8,14 @@
   commands for inline code, alerts, task boxes, tables and figures, in the appearance of the request. The document
   then needs LuaLaTeX. Without a theme `document.tex` stays the same. `LaTeXWriter(elements: .themed)` and
   `LaTeXDocument.article(title:paper:preamble:)` do the same without the compiler.
+- `CompilationRequest.theme` styles DOCX and ODT too, in the appearance of the request. Text, headings, quotes,
+  alerts, code, lists, tables, footnotes and formulas use named styles that can be changed in Word or LibreOffice.
+  Without a theme the files stay the same. `DOCXOptions.theme` and `ODTOptions.theme` do it without the compiler and
+  go together with `pages`, which then sets the paper. Fonts are named, not embedded.
 
 ### Changed
 
-- Swift-Styles is required from 0.3.2. Version 0.3.1 doesn't build with Swift 6.3 (Xcode 26).
+- Swift-Styles is required from 0.3.3.
 
 ### Fixed
 

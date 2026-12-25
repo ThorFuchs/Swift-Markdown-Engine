@@ -44,11 +44,13 @@ public struct CompilationRequest: Sendable {
     /// Trusted CSS added to HTML and EPUB pages, such as
     /// `SwiftMathMLProvider.pageStylesheet` for the MathML it renders.
     public var stylesheets: [String]
-    /// The theme of HTML, EPUB and LaTeX. In HTML and EPUB its rules go
-    /// between the writer's default CSS and ``stylesheets``. An HTML page and
-    /// a LaTeX document show the appearance of ``parameters``; a book has
-    /// both, and the reading system picks one. LaTeX gets a `theme.sty` and
-    /// then needs LuaLaTeX. The other targets don't read the theme yet.
+    /// The theme of HTML, EPUB, LaTeX, DOCX and ODT. In HTML and EPUB its
+    /// rules go between the writer's default CSS and ``stylesheets``. A book
+    /// has light and dark, and the reading system picks one; every other
+    /// document shows the appearance of ``parameters``. LaTeX gets a
+    /// `theme.sty` and then needs LuaLaTeX. In DOCX and ODT the theme
+    /// becomes the named styles, and its text size replaces that of
+    /// ``pageSetup``. Typst and PDF don't read the theme yet.
     public var theme: ResolvedTheme?
     /// Typesets the Typst project as PDF for ``OutputTarget/pdf``, for
     /// example Swift-Typst via MarkdownEnginePDF. Without it the PDF target
