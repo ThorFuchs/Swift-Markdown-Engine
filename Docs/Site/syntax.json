@@ -1,0 +1,44 @@
+{
+  "groups": [
+    {"id": "text", "title": "Text", "summary": "Words, headings and links.", "items": [
+      {"id": "emphasis", "title": "Emphasis and line breaks", "note": "A single newline joins two lines. A backslash or two spaces keep the break."},
+      {"id": "headings", "title": "Headings", "note": "Headings become bookmarks in PDF, EPUB, Word and LibreOffice files."},
+      {"id": "links", "title": "Links", "note": "Only http, https, mailto and links to a heading stay active. Any other target is shown as text."},
+      {"id": "escapes", "title": "Escapes and Unicode", "note": "Each writer escapes the text for its own format, so Markdown is never read as LaTeX or Typst code."}
+    ]},
+    {"id": "lists", "title": "Lists", "summary": "They stay real lists in every format.", "items": [
+      {"id": "bullets", "title": "Bullets", "note": "Nested lists keep their level."},
+      {"id": "numbers", "title": "Numbers", "note": "A list keeps the number it starts with."},
+      {"id": "tasks", "title": "Tasks", "note": "Checked and open boxes, as on GitHub."}
+    ]},
+    {"id": "blocks", "title": "Blocks", "summary": "Everything between the paragraphs.", "items": [
+      {"id": "tables", "title": "Tables", "note": "Columns keep their alignment. In Word and LibreOffice the header row repeats on each page."},
+      {"id": "alerts", "title": "Alerts", "note": "The five kinds GitHub knows."},
+      {"id": "quotes", "title": "Quotes", "note": "Quotes can hold any other block."},
+      {"id": "code", "title": "Code", "note": "The words are coloured in every format when the theme sets colours for them."},
+      {"id": "images", "title": "Images", "note": "The compiler never fetches a file. Your app hands over the bytes it admits."},
+      {"id": "rules", "title": "Rules", "note": "A quiet break between two thoughts."},
+      {"id": "html", "title": "Raw HTML", "note": "It is shown as text and never inserted, because Markdown can come from strangers."}
+    ]},
+    {"id": "math", "title": "Formulas", "summary": "TeX, set by Swift Math Engine: MathML for the web, native equations for Word, Typst math for PDF.", "items": [
+      {"id": "math-inline", "title": "Inline", "note": "Dollar signs in code and escaped dollar signs stay literal."},
+      {"id": "math-display", "title": "Display", "note": "The number comes from the source and stands at the right margin."},
+      {"id": "math-aligned", "title": "Aligned equations", "note": "The equals signs line up."},
+      {"id": "math-matrix", "title": "Matrices and cases", "note": "A fence with the language math is a display formula too."},
+      {"id": "math-macros", "title": "Macros", "note": "Definitions apply in reading order, also in footnotes."}
+    ]},
+    {"id": "diagrams", "title": "Diagrams", "summary": "Fenced source in eight languages, drawn by Swift Diagram Engine on Apple platforms. Without a renderer the source stays readable.", "items": [
+      {"id": "mermaid", "title": "Mermaid", "note": "Flowcharts, sequences and more.", "diagram": true},
+      {"id": "plantuml", "title": "PlantUML", "note": "UML from text.", "diagram": true},
+      {"id": "graphviz", "title": "Graphviz", "note": "The languages dot and graphviz mean the same.", "diagram": true},
+      {"id": "vega-lite", "title": "Vega-Lite", "note": "Statistical charts from JSON.", "diagram": true},
+      {"id": "echarts", "title": "ECharts", "note": "Business charts from JSON.", "diagram": true}
+    ]},
+    {"id": "document", "title": "The whole document", "summary": "What belongs to a document rather than to a paragraph.", "items": [
+      {"id": "front-matter", "title": "Front matter", "note": "Title, author and language become the metadata of the file. The title block is optional.", "titleBlock": true},
+      {"id": "footnotes", "title": "Footnotes", "note": "Real footnotes in PDF, Word and LibreOffice. A second reference shows the same number."},
+      {"id": "landscape", "title": "Landscape pages", "note": "Comments turn the paper for a wide table. Other Markdown programs don't show them.", "picture": "pdf"},
+      {"id": "index", "title": "Index pages", "note": "The same kind of comment sets an index in two columns.", "picture": "pdf"}
+    ]}
+  ]
+}

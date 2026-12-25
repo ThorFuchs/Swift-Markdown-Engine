@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Formats · {{title}} {{version}}</title>
+<meta name="description" content="The eight formats Swift Markdown Engine writes, with real files to open.">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="Scripts/Docs/site.py">
+<meta name="swift-markdown-docs:version" content="{{package_version}}">
+<meta name="swift-markdown-docs:commit" content="{{sha}}">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../site.css">
+<script src="../site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+{{site_header}}
+{{preview_banner}}
+<main id="main">
+<section class="hero small" aria-labelledby="page-title">
+  <div class="wrap">
+    <p class="eyebrow">Formats</p>
+    <h1 id="page-title">One text, {{format_count}} formats</h1>
+    <p class="lead">Each format gets what its readers expect: anchors on the web, real footnotes in print, native equations in Word. Pick one to see the example documents in it.</p>
+  </div>
+</section>
+<section class="band" aria-label="All formats">
+  <div class="wrap">
+    <ul class="engine-cards formats">
+{{format_cards}}
+    </ul>
+  </div>
+</section>
+<section class="band alt" aria-labelledby="compare-title">
+  <div class="wrap">
+    <h2 id="compare-title">Compared</h2>
+    <div class="scroll" tabindex="0" role="region" aria-label="Formats compared">{{format_table}}</div>
+  </div>
+</section>
+</main>
+{{site_footer}}
+</body>
+</html>

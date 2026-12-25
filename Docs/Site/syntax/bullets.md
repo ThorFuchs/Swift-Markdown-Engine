@@ -1,0 +1,5 @@
+- Flour
+- Water
+  - cold for a slow dough
+  - warm for a fast one
+- Salt

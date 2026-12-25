@@ -49,6 +49,8 @@ command and option as JSON.
 
 
 - [Architecture](Docs/Architecture.md)
+- [Three small programs to start from](Examples/QuickStart/Sources)
+- [Documentation site: preview, checks and publishing](Docs/DOCS-SITE.md)
 - [Contributor brief and first runnable example](AGENTS.md)
 - [Markdown pilot input](Examples/Pilot.md)
 - [As built: target graph, interfaces, measured counts and open boundaries](Docs/AS-BUILT.md)

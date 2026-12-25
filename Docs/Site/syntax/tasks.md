@@ -1,0 +1,3 @@
+- [x] Write the text
+- [x] Build the book
+- [ ] Print it

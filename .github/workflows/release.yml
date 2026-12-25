@@ -3,6 +3,9 @@
 # To release, merge a pull request that changes VERSION, once its checks are green. On the
 # push to main this workflow creates the tag on that commit and a GitHub release with the section of
 # CHANGELOG.md for the version. If the tag exists, it does nothing.
+#
+# A release that a workflow creates starts no other workflow, so the last step starts
+# docs-site.yml, which publishes the documentation of the newest stable release.
 name: Release
 
 on:
@@ -23,11 +26,15 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: write   # create the tag and the release
+      actions: write    # start docs-site.yml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Create the tag and the release
+      - id: release
+        name: Create the tag and the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -47,3 +54,9 @@ jobs:
             exit 1
           fi
           gh release create "$version" --target "$GITHUB_SHA" --title "$version" --notes-file "$RUNNER_TEMP/notes.md"
+          echo "created=true" >> "$GITHUB_OUTPUT"
+      - name: Build and publish the documentation site
+        if: steps.release.outputs.created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs-site.yml --repo "$GITHUB_REPOSITORY" --ref main

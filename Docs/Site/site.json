@@ -1,0 +1,62 @@
+{
+  "title": "Swift Markdown Engine",
+  "repository": "ThorFuchs/Swift-Markdown-Engine",
+  "pathPrefix": "Swift-Markdown-Engine",
+  "version": {"file": "VERSION", "pattern": "^(\\d+\\.\\d+\\.\\d+\\S*)"},
+  "pages": {
+    "index.html": "Docs/Site/index.html",
+    "formats/index.html": "Docs/Site/formats.html",
+    "syntax/index.html": "Docs/Site/syntax.html",
+    "themes/index.html": "Docs/Site/themes.html",
+    "gallery/index.html": "Docs/Site/gallery.html"
+  },
+  "assets": ["Docs/Site/site.css", "Docs/Site/site.js"],
+  "toolingFiles": [
+    {"from": "Docs/Site/favicon.svg", "to": "assets/favicon.svg"},
+    {"from": "Docs/Identity/compact/light.svg", "to": "assets/identity/light.svg"},
+    {"from": "Docs/Identity/compact/dark.svg", "to": "assets/identity/dark.svg"}
+  ],
+  "docc": {"header": "Docs/Site/docc-header.html", "theme": "Docs/Site/theme-settings.json"},
+  "quickStart": "Examples/QuickStart",
+  "commands": [
+    {"id": "build", "run": "mdc build plate.md -o Plate --target html,pdf,docx"},
+    {"id": "check", "run": "mdc check broken.md", "status": 1},
+    {"id": "strict", "run": "mdc build broken.md -o Broken --target html,pdf --strict", "status": 3},
+    {"id": "trace", "run": "mdc trace plate.md"}
+  ],
+  "modules": [
+    {"title": "Build and publish", "text": "From one source to finished files.", "items": [
+      {"name": "MarkdownCompiler", "entry": "Compiler", "platforms": "macOS, iOS, visionOS, Linux"},
+      {"name": "MarkdownSemantics", "entry": "DocumentSnapshot", "platforms": "macOS, iOS, visionOS, Linux"},
+      {"name": "MarkdownArtifacts", "entry": "ArtifactResolver", "platforms": "macOS, iOS, visionOS, Linux"}
+    ]},
+    {"title": "Read and edit live", "text": "Documents that change while someone looks at them.", "items": [
+      {"name": "MarkdownSession", "entry": "MarkdownSession", "platforms": "macOS, iOS, visionOS, Linux"},
+      {"name": "MarkdownSessionEditing", "entry": "SessionEditorBackend", "platforms": "macOS, iOS, visionOS, Linux"},
+      {"name": "SwiftUIMD", "entry": "MarkdownView", "platforms": "macOS, iOS, visionOS"},
+      {"name": "SwiftUIMDEditor", "entry": "MarkdownBlockEditor", "platforms": "macOS, iOS, visionOS"},
+      {"name": "SwiftUIMDCore", "entry": "MarkdownPreparer", "platforms": "macOS, iOS, visionOS, Linux"},
+      {"name": "SwiftUIMDEditorCore", "entry": "MarkdownBlockEditorModel", "platforms": "macOS, iOS, visionOS, Linux"}
+    ]},
+    {"title": "Formulas, diagrams, code and themes", "text": "Adapters. Each heavy one has a package trait, so you can leave it out.", "items": [
+      {"name": "MarkdownEngineMath", "entry": "SwiftMathMLProvider", "platforms": "macOS, iOS, visionOS, Linux"},
+      {"name": "MarkdownEngineDiagrams", "entry": "DiagramRuntimeProvider", "platforms": "Draws on macOS, iOS, visionOS"},
+      {"name": "MarkdownEngineHighlight", "entry": "SwiftHighlightTokenizer", "platforms": "macOS, iOS, visionOS, Linux"},
+      {"name": "MarkdownEnginePDF", "entry": "SwiftTypstPDFRenderer", "platforms": "macOS, Linux"},
+      {"name": "SwiftUIMDMath", "entry": "SwiftMathEngineProvider", "platforms": "macOS, iOS, visionOS"},
+      {"name": "SwiftUIMDDiagrams", "entry": "DiagramArtworkProvider", "platforms": "macOS, iOS, visionOS"},
+      {"name": "SwiftUIMDHighlight", "entry": "CodeHighlightPreparation", "platforms": "macOS, iOS, visionOS, Linux"},
+      {"name": "SwiftUIMDDocumentStyles", "entry": "DocumentStylesBridge", "platforms": "macOS, iOS, visionOS, Linux"}
+    ]},
+    {"title": "Writers", "text": "One product per format, for hosts that bring their own pipeline.", "items": [
+      {"name": "SwiftMD", "entry": "SemanticDocument", "platforms": "macOS, iOS, visionOS, Linux"},
+      {"name": "SwiftMDHTML", "entry": "HTMLWriter", "platforms": "macOS, iOS, visionOS, Linux"},
+      {"name": "SwiftMDEPUB", "entry": "EPUBWriter", "platforms": "macOS, iOS, visionOS, Linux"},
+      {"name": "SwiftMDTypst", "entry": "TypstWriter", "platforms": "macOS, iOS, visionOS, Linux"},
+      {"name": "SwiftMDDOCX", "entry": "DOCXWriter", "platforms": "macOS, iOS, visionOS, Linux"},
+      {"name": "SwiftMDODT", "entry": "ODTWriter", "platforms": "macOS, iOS, visionOS, Linux"},
+      {"name": "SwiftMDText", "entry": "LaTeXWriter", "platforms": "macOS, iOS, visionOS, Linux"},
+      {"name": "SwiftMDExport", "entry": "ExportPageSelection", "platforms": "macOS, iOS, visionOS, Linux"}
+    ]}
+  ]
+}
