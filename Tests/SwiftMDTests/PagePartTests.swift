@@ -44,3 +44,8 @@ private func marks(_ markdown: String) throws -> [String] {
     }
     #expect(try marks("<!-- page: index --> text\n").isEmpty)
 }
+
+@Test func hostsCanTellMarksFromOtherComments() {
+    #expect(PagePart.isMark("<!-- page: landscape -->\n") && PagePart.isMark("<!-- pgae: index -->"))
+    #expect(!PagePart.isMark("<!-- a note -->") && !PagePart.isMark("<b>page: index</b>"))
+}
