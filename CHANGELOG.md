@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 ### Added
 
@@ -29,6 +29,7 @@
   Typst, PDF, LaTeX, DOCX, ODT and the print style of HTML turn the paper or set two columns, and no target shows the
   comments. A misspelled, misplaced or unclosed mark gives the diagnostic `page-mark`. `SemanticDocument.pageParts`
   lists the parts. Native views of a whole document leave the comments out, see `PreparedBlock.isPageMark`.
+  `PagePart.isMark(_:)` helps hosts that read Markdown in their own way.
 - The parts can have the pages of a page style from Swift-Styles 0.6: `TypstWriter.pageParts` and
   `LaTeXWriter.pageParts` call its functions and environments, `DOCXPages.parts` and `ODTPages.parts` take its
   sections and master pages. Pages without them keep such a part on the pages of the text and report it.
@@ -40,6 +41,11 @@
 ### Fixed
 
 - The LaTeX target includes the pictures that `document.tex` refers to. They were missing from the output.
+
+### Known limits
+
+- DOCX files were checked with LibreOffice 24.2, not with Microsoft Word.
+- In LaTeX, a table in an index can't break across pages.
 
 ## 0.3.0
 

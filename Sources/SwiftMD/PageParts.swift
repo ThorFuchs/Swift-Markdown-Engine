@@ -36,6 +36,10 @@ public struct PagePart: Sendable, Hashable {
         self.kind = kind
         self.blocks = blocks
     }
+
+    /// Whether raw HTML of a block consists of comments with a mark for pages, also a misspelled one. For hosts that
+    /// read Markdown in their own way and have to leave the marks out.
+    public static func isMark(_ html: String) -> Bool { PageMark.isMark(html) }
 }
 
 /// How the Typst and LaTeX writers start a part with pages of its own.
