@@ -39,7 +39,7 @@ public enum OutputTarget: String, Sendable, Hashable, CaseIterable {
     /// An EPUB 3.3 publication with MathML and the Markdown source as a
     /// linked, non-reading resource.
     case epub
-    /// A Typst project: `main.typ` and named assets.
+    /// A Typst project: `main.typ`, named assets and `theme.typ` if the request has a theme.
     case typst
     /// A WordprocessingML document with native equations.
     case docx
@@ -221,7 +221,7 @@ extension FrozenBuild {
     }
 
     /// The Typst project: `main.typ` with document metadata set rules, and
-    /// its assets.
+    /// its assets, and the theme as the module `theme.typ`.
     func typstProject(_ store: ArtifactStore) throws -> (
         main: String, files: [(path: String, data: [UInt8])], diagnostics: [SemanticDiagnostic]
     ) {
@@ -243,10 +243,14 @@ extension FrozenBuild {
                 preamble.append(rule + ")")
             }
         }
-        return (
-            preamble.joined(separator: "\n") + "\n\n" + typst.value.source,
-            typst.value.files.map { ($0.path, Array($0.data)) }, typst.diagnostics
-        )
+        var files = typst.value.files.map { (path: $0.path, data: Array($0.data)) }
+        if let theme {
+            let mode: ThemeMode = parameters.appearance == .dark ? .dark : .light
+            let options = TypstThemeOptions(generator: "Swift-Markdown-Engine")
+            preamble.append(TypstThemeProjector.importLines(path: options.path, mode: mode).trimmingCharacters(in: .newlines))
+            files.append((options.path, Array(TypstThemeProjector.module(for: theme, options: options).source.utf8)))
+        }
+        return (preamble.joined(separator: "\n") + "\n\n" + typst.value.source, files, typst.diagnostics)
     }
 
     /// A Typst string literal.
