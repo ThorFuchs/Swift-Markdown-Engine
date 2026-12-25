@@ -86,3 +86,32 @@ private func masters(_ data: Data) -> [String] {
     let content = TestSupport.text(try write("# One\n"), "content.xml") ?? ""
     #expect(TestSupport.isWellFormedXML(Data(content.utf8)) && content.contains("style:position=\"200.00pt\""))
 }
+
+private let marked = "Before.\n\n<!-- page: landscape -->\n\nWide.\n\nMore.\n\n<!-- page: end -->\n\nAfter.\n\n<!-- page: index -->\n\n# Index\n\n<!-- page: end -->\n"
+
+@Test func partsStartMasterPages() throws {
+    var pages = pages()
+    pages.parts = [
+        .landscape: .init(master: "Wide", chapterMaster: "WideChapter", columnWidth: 300),
+        .index: .init(master: "Index", chapterMaster: "IndexChapter", columnWidth: 100),
+    ]
+    #expect(masters(try write(marked, pages)) == ["Text", "Wide", "Text", "IndexChapter"])
+    pages.continuationMaster = "Next"
+    #expect(masters(try write(marked, pages)) == ["Text", "Wide", "Next", "IndexChapter"])
+    #expect(masters(try write("<!-- page: index -->\n\nA\n\n<!-- page: end -->\n\n# One\n", pages)) == ["Index", "Chapter"])
+    pages.parts = [:]
+    let output = try ODTWriter(options: ODTOptions(pages: pages)).write(try SemanticDocument(markdown: marked), title: "T")
+    #expect(masters(output.value) == ["Text", "Chapter"])
+    #expect(output.diagnostics.compactMap(\.fallback) == [.pagePartAsText, .pagePartAsText])
+    pages.parts = [.index: .init(master: "\"/>", columnWidth: 100)]
+    #expect(throws: ODTError.invalidOptions) { try write("A", pages) }
+}
+
+@Test func partsNeedNoPageStyle() throws {
+    let data = try ODTWriter().write(try SemanticDocument(markdown: marked), title: "T").value
+    #expect(masters(data) == ["Standard", "LandscapePages", "Standard", "IndexPages"])
+    let styles = TestSupport.text(data, "styles.xml") ?? ""
+    #expect(TestSupport.isWellFormedXML(Data(styles.utf8)))
+    #expect(styles.contains("fo:page-width=\"29.7cm\" fo:page-height=\"21cm\" style:print-orientation=\"landscape\""))
+    #expect(styles.contains("fo:column-count=\"2\""))
+}

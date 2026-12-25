@@ -40,6 +40,8 @@ results to a writer in an ``ArtifactStore``.
 - ``SemanticTableRow``
 - ``SemanticFootnote``
 - ``SemanticHeading``
+- ``PagePart``
+- ``PagePartCommands``
 - ``SemanticProjectionError``
 
 ### Artifacts

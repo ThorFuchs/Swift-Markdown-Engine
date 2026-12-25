@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import Foundation
+import SwiftMD
 
 /// The pages of an OpenDocument text: paper, margins, columns, headers, footers and backgrounds.
 ///
@@ -39,6 +40,21 @@ public struct ODTPages: Sendable, Hashable {
         }
     }
 
+    /// The master pages of a kind of ``PagePart``.
+    public struct Part: Sendable, Hashable {
+        public var master: String
+        /// The master page if the part begins with the heading of a chapter, or `nil` if that makes no difference.
+        public var chapterMaster: String?
+        /// The width of a column of text, in points.
+        public var columnWidth: Double
+
+        public init(master: String, chapterMaster: String? = nil, columnWidth: Double) {
+            self.master = master
+            self.chapterMaster = chapterMaster
+            self.columnWidth = columnWidth
+        }
+    }
+
     /// Elements for `office:automatic-styles` in `styles.xml`, with the page layouts.
     public var automaticStyles: String
     /// Elements for `office:master-styles`.
@@ -55,11 +71,15 @@ public struct ODTPages: Sendable, Hashable {
     public var firstPageNumber: Int?
     /// The width of a column of text, in points. Pictures fit into it.
     public var columnWidth: Double
+    /// The master pages of parts with pages of their own. A part without an entry stands on the pages of the text.
+    public var parts: [PagePart.Kind: Part]
+    /// The master page of text that goes on after such a part, or `nil` for ``textMaster``.
+    public var continuationMaster: String?
 
     public init(
         automaticStyles: String, masterStyles: String, pictures: [Picture] = [], cover: Cover? = nil,
         textMaster: String, chapterMaster: String? = nil, chapterLevel: Int = 1, firstPageNumber: Int? = nil,
-        columnWidth: Double
+        columnWidth: Double, parts: [PagePart.Kind: Part] = [:], continuationMaster: String? = nil
     ) {
         self.automaticStyles = automaticStyles
         self.masterStyles = masterStyles
@@ -70,13 +90,16 @@ public struct ODTPages: Sendable, Hashable {
         self.chapterLevel = chapterLevel
         self.firstPageNumber = firstPageNumber
         self.columnWidth = columnWidth
+        self.parts = parts
+        self.continuationMaster = continuationMaster
     }
 
     /// Whether the parts fit into a package beside the writer's own.
     var isValid: Bool {
         let paths = pictures.map { $0.path.lowercased() }
-        let masters = [textMaster] + [chapterMaster, cover?.master].compactMap { $0 }
-        return (1...6).contains(chapterLevel) && columnWidth.isFinite && columnWidth >= 1
+        let masters = [textMaster] + ([chapterMaster, cover?.master, continuationMaster] + parts.values.flatMap { [$0.master, $0.chapterMaster] })
+            .compactMap { $0 }
+        return (1...6).contains(chapterLevel) && ([columnWidth] + parts.values.map(\.columnWidth)).allSatisfy { $0.isFinite && $0 >= 1 }
             && (firstPageNumber ?? 1) >= 1 && Set(paths).count == paths.count
             && paths.allSatisfy {
                 $0.wholeMatch(of: /pictures\/[a-z0-9_-]+\.[a-z0-9]+/) != nil && !$0.hasPrefix("pictures/image-")

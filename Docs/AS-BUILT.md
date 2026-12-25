@@ -265,6 +265,12 @@ source); macOS CI runs it strict, so every diagram must render in every target.
 - Before the text: `CompilationRequest.titleBlock` and `contents` become a `DocumentOpening` that every writer takes.
   Typst and LaTeX build the contents themselves, ODT refers to the pages of bookmarks, and DOCX has a field that
   only Word fills with page numbers. LaTeX shows at most five levels. EPUB keeps its navigation document instead.
+- Parts with pages of their own: the projection keeps the comments `<!-- page: landscape -->`, `<!-- page: index -->`
+  and `<!-- page: end -->` as HTML blocks, so block positions and identities don't change, and reports marks that
+  don't work. Every writer skips them and asks `SemanticDocument` for the runs between them. The compiler has no
+  page style, so it uses turned paper and two columns. The native views of a whole document leave the comments out;
+  a view of one block, as in the editor, and a misspelled comment show them. In LaTeX a table in an index can't
+  break across pages.
 - Images: `LocalMedia.catalog(for:in:)` admits relative images inside the document's directory for hosts that
   publish a file; nothing is fetched and paths that leave the directory are skipped.
 - Print: the CLI resolves Typst and PDF with PDF diagram artwork, because Typst cannot draw SVG labels written

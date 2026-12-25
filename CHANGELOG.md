@@ -24,6 +24,14 @@
   `--contents <levels>`, the writers take a `DocumentOpening`. A DOCX file has no page numbers in its contents until
   Word updates them, which it offers when it opens the file. LaTeX needs two runs.
 - Front matter can have a `subtitle`.
+- Comments in the source give a part of a document pages of its own: `<!-- page: landscape -->` for a wide table and
+  `<!-- page: index -->` for an index in columns, both up to `<!-- page: end -->`. Each stands on a line of its own.
+  Typst, PDF, LaTeX, DOCX, ODT and the print style of HTML turn the paper or set two columns, and no target shows the
+  comments. A misspelled, misplaced or unclosed mark gives the diagnostic `page-mark`. `SemanticDocument.pageParts`
+  lists the parts. Native views of a whole document leave the comments out, see `PreparedBlock.isPageMark`.
+- The parts can have the pages of a page style from Swift-Styles 0.6: `TypstWriter.pageParts` and
+  `LaTeXWriter.pageParts` call its functions and environments, `DOCXPages.parts` and `ODTPages.parts` take its
+  sections and master pages. Pages without them keep such a part on the pages of the text and report it.
 
 ### Changed
 

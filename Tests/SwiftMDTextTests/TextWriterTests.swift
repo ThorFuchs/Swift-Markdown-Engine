@@ -162,3 +162,22 @@ private let sample = """
         #expect(throws: LaTeXError.nestingTooDeep) { try LaTeXWriter().write(document) }
     }
 }
+
+@Test func partsStandOnTheirPages() throws {
+    let table = "| a |\n|---|\n| b |"
+    let markdown = "A <!-- page: end -->\n\n<!-- page: landscape -->\n\n# B\n\n\(table)\n\n<!-- page: end -->\n\n<!-- page: index -->\n\n[C]\n\n\(table)\n\n<!-- page: end -->\n"
+    let document = try SemanticDocument(markdown: markdown)
+    let plain = try LaTeXWriter().write(document).value
+    #expect(plain.article(title: "T").contains("\\usepackage{pdflscape}\n"))
+    #expect(plain.body.contains("\\begin{landscape}\n") && plain.body.contains("\\begin{longtable}"))
+    // Columns can't hold a longtable.
+    let index = plain.body.components(separatedBy: "\\twocolumn\\relax\n").last ?? ""
+    #expect(index.contains("\\begin{tabular}") && !index.contains("longtable") && index.hasSuffix("\\onecolumn\n"))
+    let styled = try LaTeXWriter(pageParts: .pageStyle(chapterLevel: 1)).write(document).value
+    #expect(styled.partPackages.isEmpty)
+    #expect(styled.body.contains("\\begin{pagestylelandscape}[chapter]\n"))
+    #expect(styled.body.contains("\\begin{pagestyleindex}[]\n") && styled.body.contains("\\end{pagestyleindex}"))
+    #expect(!styled.body.contains("<!--") && !plain.body.contains("page:"))
+    #expect(try !PlainTextWriter().write(document).value.contains("<!--"))
+    #expect(try LaTeXWriter().write(SemanticDocument(markdown: "A")).value.partPackages.isEmpty)
+}

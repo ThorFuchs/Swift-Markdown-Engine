@@ -325,7 +325,10 @@ package enum NativeSemanticSequenceRenderer {
                 else { return nil }
                 entries = sequence.blocks[index...index]
             }
-            for entry in entries {
+            // The comments that mark pages say nothing to a reader. A view
+            // of one block still shows them, so an editor can reach them.
+            let hidesPageMarks = sequence.id == plan.root && rootBlock == nil
+            for entry in entries where !(hidesPageMarks && plan.context.isPageMark(entry.id)) {
                 guard entry.id.revision == plan.revision,
                       seenBlocks.insert(entry.id).inserted,
                       plan.context.rolePath(for: entry.id) == entry.rolePath else { return nil }

@@ -18,7 +18,7 @@ public struct SemanticDocument: Sendable, Hashable {
     ///
     /// Definitions that are never referenced are omitted, as on GitHub.
     public let footnotes: [SemanticFootnote]
-    /// Problems found while projecting the source, in document order.
+    /// Problems found while projecting the source: those with formulas, then those with ``PagePart`` marks.
     public let diagnostics: [SemanticDiagnostic]
 
     /// Creates a document from already projected parts.

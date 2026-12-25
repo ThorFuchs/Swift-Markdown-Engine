@@ -98,3 +98,42 @@ private func sections(_ data: Data) -> [String] {
     let body = TestSupport.text(try write("# One\n"), "word/document.xml") ?? ""
     #expect(TestSupport.isWellFormedXML(Data(body.utf8)) && body.contains("w:leader=\"dot\" w:pos=\"4000\"/>"))
 }
+
+private let marked = "Before.\n\n<!-- page: landscape -->\n\n| a |\n|---|\n| b |\n\n<!-- page: end -->\n\nAfter.\n\n# One\n\n<!-- page: index -->\n\n# Two\n\nText.\n\n<!-- page: end -->\n"
+
+@Test func partsHaveSections() throws {
+    var pages = pages()
+    pages.parts = [
+        .landscape: .init(section: section("landscape"), chapter: section("wide chapter"), columnWidth: 300),
+        .index: .init(section: section("index"), chapter: section("index chapter"), columnWidth: 100),
+    ]
+    pages.continuation = section("continuation")
+    let data = try write(marked, pages)
+    #expect(
+        sections(data) == [
+            "text first", "landscape following", "continuation following", "chapter following", "index chapter following",
+        ])
+    let body = TestSupport.text(data, "word/document.xml") ?? ""
+    #expect(TestSupport.isWellFormedXML(Data(body.utf8)) && !body.contains("&lt;!--"))
+    // Tables fit the column of their part.
+    #expect(body.contains("<w:tblW w:w=\"6000\" w:type=\"dxa\"/>"))
+    let start = "<!-- page: index -->\n\nText.\n\n<!-- page: end -->\n"
+    #expect(sections(try write(start, pages)) == ["index first"])
+    pages.parts[.index]?.columnWidth = 0
+    #expect(throws: DOCXError.invalidOptions) { try write(start, pages) }
+}
+
+@Test func partsWithoutPagesRunOn() throws {
+    let output = try DOCXWriter(options: DOCXOptions(pages: pages()))
+        .write(try SemanticDocument(markdown: marked), title: "T")
+    #expect(sections(output.value) == ["text first", "chapter following", "chapter following"])
+    #expect(output.diagnostics.compactMap(\.fallback) == [.pagePartAsText, .pagePartAsText])
+}
+
+@Test func partsNeedNoPageStyle() throws {
+    let body = TestSupport.text(try write(marked, nil), "word/document.xml") ?? ""
+    #expect(TestSupport.isWellFormedXML(Data(body.utf8)))
+    #expect(body.contains("<w:pgSz w:w=\"16838\" w:h=\"11906\" w:orient=\"landscape\"/>"))
+    #expect(body.contains("<w:cols w:num=\"2\" w:space=\"360\"/></w:sectPr>"))
+    #expect(body.components(separatedBy: "<w:sectPr>").count == 5)
+}

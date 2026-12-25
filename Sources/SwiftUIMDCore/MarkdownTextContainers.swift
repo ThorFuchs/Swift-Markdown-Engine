@@ -44,7 +44,7 @@ extension PreparedMarkdownDocument {
         let display = PreparedDisplayDocument(self)
         var collector = TextContainerCollector(endnotes: SemanticEndnoteIndex.prepare(display),
             rawHTML: RawHTMLHighlightInventory.prepare(display))
-        for block in display.blocks { collector.collect(block) }
+        for (block, shown) in zip(blocks, display.blocks) where !block.isPageMark { collector.collect(shown) }
         return collector.containers
     }
 }

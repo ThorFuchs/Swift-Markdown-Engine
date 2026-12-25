@@ -144,3 +144,31 @@ private func prepared(_ source: String, footnotes: Bool = false,
     #expect(segments.clipped(to: 0..<4).strongestRole == .match)
     #expect(segments.clipped(to: 20..<30).strongestRole == nil)
 }
+
+@Test func commentsThatMarkPagesAreNoText() throws {
+    let document = try prepared("""
+    Before.
+
+    <!-- page: landscape -->
+
+    Wide.
+
+    <!-- page: end -->
+
+    <!-- pgae: index -->
+
+    <!-- a note -->
+
+    - <!-- page: end -->
+    """)
+    #expect(document.blocks.map(\.isPageMark) == [false, true, false, true, false, false, false])
+    // A misspelled or misplaced mark and other comments stay visible, so their author can find them.
+    let texts = document.textContainers().map(\.text)
+    #expect(texts.count == 5)
+    #expect(!texts.contains { $0.contains("page: landscape") })
+    #expect(texts.contains { $0.contains("pgae: index") })
+
+    let context = SemanticRoleContextIndex(PreparedDisplayDocument(document))
+    #expect(document.blocks.map { context.isPageMark($0.id) } == document.blocks.map(\.isPageMark))
+    #expect(document.blocks.allSatisfy { context.rolePath(for: $0.id) != nil })
+}

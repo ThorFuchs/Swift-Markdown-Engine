@@ -27,6 +27,8 @@ public struct SemanticDiagnostic: Sendable, Hashable {
         /// The host's math function failed for a formula; the message says why.
         /// The formula then falls back to an artifact or its source.
         public static let mathConversionFailed = Self(rawValue: "math-conversion-failed")
+        /// A comment that marks pages has no effect, or another one than it seems; see ``PagePart``.
+        public static let pageMark = Self(rawValue: "page-mark")
     }
 
     /// How a writer simplified content it could not represent.
@@ -48,6 +50,8 @@ public struct SemanticDiagnostic: Sendable, Hashable {
         public static let htmlOmitted = Self(rawValue: "html-omitted")
         /// A link was written as text with its destination.
         public static let linkAsText = Self(rawValue: "link-as-text")
+        /// A part with pages of its own stands on the pages of the text.
+        public static let pagePartAsText = Self(rawValue: "page-part-as-text")
     }
 
     /// What happened.

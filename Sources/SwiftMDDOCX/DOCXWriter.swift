@@ -97,14 +97,33 @@ public struct DOCXWriter: Sendable {
             document: document, artifacts: artifacts, theme: options.theme, codeTokenizer: codeTokenizer,
             headingPageBreak: options.headingPageBreak,
             textWidth: options.pages?.columnWidth ?? Double(page.width - 2 * OOXML.margin) / 20)
-        let section =
-            "<w:sectPr><w:pgSz w:w=\"\(page.width)\" w:h=\"\(page.height)\"/><w:pgMar w:top=\"\(OOXML.margin)\""
-            + " w:right=\"\(OOXML.margin)\" w:bottom=\"\(OOXML.margin)\" w:left=\"\(OOXML.margin)\" w:header=\"720\""
-            + " w:footer=\"720\" w:gutter=\"0\"/></w:sectPr>"
+        func section(_ size: String, columns: String = "") -> String {
+            "<w:sectPr><w:pgSz \(size)/><w:pgMar w:top=\"\(OOXML.margin)\""
+                + " w:right=\"\(OOXML.margin)\" w:bottom=\"\(OOXML.margin)\" w:left=\"\(OOXML.margin)\" w:header=\"720\""
+                + " w:footer=\"720\" w:gutter=\"0\"/>\(columns)</w:sectPr>"
+        }
+        let upright = section("w:w=\"\(page.width)\" w:h=\"\(page.height)\"")
+        var pages = options.pages
+        if pages == nil, !document.pageParts.isEmpty {
+            func part(_ xml: String, _ width: Int) -> DOCXPages.Part {
+                .init(section: .init(first: xml, following: xml), columnWidth: Double(width) / 20)
+            }
+            let gap = 360
+            pages = DOCXPages(
+                text: .init(first: upright, following: upright), columnWidth: Double(page.width - 2 * OOXML.margin) / 20,
+                parts: [
+                    .landscape: part(
+                        section("w:w=\"\(page.height)\" w:h=\"\(page.width)\" w:orient=\"landscape\""), page.height - 2 * OOXML.margin),
+                    .index: part(
+                        section(
+                            "w:w=\"\(page.width)\" w:h=\"\(page.height)\"", columns: "<w:cols w:num=\"2\" w:space=\"\(gap)\"/>"),
+                        (page.width - 2 * OOXML.margin - gap) / 2),
+                ])
+        }
         let opening = options.opening.map { renderer.opening($0) } ?? ""
         let body =
-            try options.pages.map { try renderer.sections($0, opening: opening) }
-            ?? opening + renderer.blocks(document.blocks, context: .body, depth: 0) + section
+            try pages.map { try renderer.sections($0, opening: opening) }
+            ?? opening + renderer.blocks(document.blocks, context: .body, depth: 0) + upright
         let documentXML =
             OOXML.header
             + "<w:document \(OOXML.namespaces)>\(options.pages?.background ?? options.theme?.background ?? "")<w:body>"
@@ -288,7 +307,8 @@ private struct DOCXRenderer {
     let theme: DOCXTheme?
     let codeTokenizer: CodeTokenizer?
     let headingPageBreak: Bool
-    let textWidth: Double
+    /// The width of a column of the pages being written.
+    private var textWidth: Double
     private(set) var diagnostics: [SemanticDiagnostic] = []
     private(set) var media: [(path: String, format: Artifact.Format, data: Data)] = []
     private(set) var relationships: [Part: [Relationship]] = [:]
@@ -367,6 +387,24 @@ private struct DOCXRenderer {
 
     // MARK: Sections
 
+    /// The document's runs. A part for which there are no pages belongs to the text around it.
+    private mutating func pageRuns(_ pages: DOCXPages) -> [SemanticDocument.PageRun] {
+        var result: [SemanticDocument.PageRun] = []
+        for run in document.pageRuns {
+            let isPart = run.kind.map { pages.parts[$0] != nil } ?? false
+            if let kind = run.kind, !isPart {
+                range = document.blocks[run.blocks.lowerBound].byteRange
+                report(.pagePartAsText, "There are no pages for “page: \(kind.rawValue)”; the part stands on the pages of the text.")
+            }
+            if !isPart, let last = result.last, last.kind == nil {
+                result[result.count - 1] = .init(kind: nil, blocks: last.blocks.lowerBound..<run.blocks.upperBound)
+            } else {
+                result.append(.init(kind: isPart ? run.kind : nil, blocks: run.blocks))
+            }
+        }
+        return result
+    }
+
     /// The document's blocks in sections: the cover, the text before the first chapter, and the chapters.
     mutating func sections(_ pages: DOCXPages, opening: String) throws -> String {
         var parts: [(section: DOCXPages.Section, body: String)] = []
@@ -381,20 +419,35 @@ private struct DOCXRenderer {
         }
         // The opening stands before the text, or on pages of its own before a chapter.
         var opening = opening
-        if !opening.isEmpty, let first = document.blocks.first, pages.starts(first) {
+        let runs = pageRuns(pages)
+        if !opening.isEmpty, let first = runs.first, first.kind != nil || pages.starts(document.blocks[first.blocks.lowerBound]) {
             parts.append((pages.text, opening))
             opening = ""
         }
-        var start = document.blocks.startIndex
-        while start < document.blocks.endIndex || parts.count == (pages.cover == nil ? 0 : 1) {
-            let isChapter = start < document.blocks.endIndex && pages.starts(document.blocks[start])
-            let next = document.blocks.indices.dropFirst(start + 1).first { pages.starts(document.blocks[$0]) }
-            let end = next ?? document.blocks.endIndex
-            let body = opening + (try blocks(Array(document.blocks[start..<end]), context: .body, depth: 0))
-            opening = ""
-            parts.append((isChapter ? pages.chapter ?? pages.text : pages.text, body))
-            start = end
+        let base = textWidth
+        for (position, run) in runs.enumerated() {
+            if let kind = run.kind, let part = pages.parts[kind] {
+                (textWidth, maximumWidth) = (part.columnWidth, part.columnWidth)
+                defer { (textWidth, maximumWidth) = (base, base) }
+                let isChapter = pages.chapter != nil && document.starts(run, withHeadingOf: pages.chapterLevel)
+                let body = try blocks(Array(document.blocks[run.blocks]), context: .body, depth: 0)
+                parts.append((isChapter ? part.chapter ?? part.section : part.section, body))
+                continue
+            }
+            let first = document.blocks[run.blocks].firstIndex { !$0.isPageMark } ?? run.blocks.lowerBound
+            var start = first
+            while start < run.blocks.upperBound {
+                let isChapter = pages.starts(document.blocks[start])
+                let next = (start + 1..<run.blocks.upperBound).first { pages.starts(document.blocks[$0]) }
+                let end = next ?? run.blocks.upperBound
+                let body = opening + (try blocks(Array(document.blocks[start..<end]), context: .body, depth: 0))
+                opening = ""
+                let text = position > 0 && start == first ? pages.continuation ?? pages.text : pages.text
+                parts.append((isChapter ? pages.chapter ?? pages.text : text, body))
+                start = end
+            }
         }
+        if parts.count == (pages.cover == nil ? 0 : 1) { parts.append((pages.text, opening)) }
         return parts.enumerated().map { index, part in
             let properties = index == 0 ? part.section.first : part.section.following
             // The last section's properties end the body, the others' stand in their last paragraph.
@@ -431,7 +484,7 @@ private struct DOCXRenderer {
         }
         let outer = cursor.block
         defer { cursor.restore(outer) }
-        for (index, block) in blocks.enumerated() {
+        for (index, block) in blocks.enumerated() where !block.isPageMark {
             try Task.checkCancellation()
             let edges =
                 context.place == .text
@@ -823,6 +876,8 @@ private struct DOCXRenderer {
                 result += run(" ", style: style)
             case .lineBreak:
                 result += "<w:r>\(style.xml(theme))<w:br/></w:r>"
+            case .html(let literal) where PageMark.isMark(literal):
+                break
             case .html(let literal):
                 report(.htmlAsText, "Raw HTML is written as text.")
                 var code = style

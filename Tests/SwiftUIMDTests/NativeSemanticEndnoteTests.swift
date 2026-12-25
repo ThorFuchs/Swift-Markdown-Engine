@@ -203,4 +203,20 @@ private func retainEndnotePNG(_ image: CGImage, name: String) throws {
         try NativeSemanticSequenceRenderer.prepare(v1Plan, availableWidth: 480)
     }
 }
+
+@Test @MainActor func commentsThatMarkPagesStayOutOfTheWholeDocumentOnly() throws {
+    _ = NSApplication.shared
+    let document = try MarkdownPreparer().prepare(
+        "Before.\n\n<!-- page: landscape -->\n\nWide.\n\n<!-- page: end -->\n\n<!-- a note -->\n")
+    let plan = try #require(SemanticCompoundCompositionPlan.prepare(
+        PreparedDisplayDocument(document), selection: endnoteNativeSelection()))
+    let whole = try #require(try NativeSemanticSequenceRenderer.prepare(plan, availableWidth: 480))
+    #expect(whole.sequence(whole.root)?.blocks.map(\.id)
+        == document.blocks.filter { !$0.isPageMark }.map(\.id))
+    #expect(whole.sequence(whole.root)?.blocks.count == 3)
+    // An editor shows one block at a time and needs the comment.
+    let mark = document.blocks[1].id
+    let single = try #require(try NativeSemanticSequenceRenderer.prepare(plan, availableWidth: 480, block: mark))
+    #expect(single.sequence(single.root)?.blocks.map(\.id) == [mark])
+}
 #endif

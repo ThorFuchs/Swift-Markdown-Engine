@@ -96,7 +96,7 @@ public struct ODTWriter: Sendable {
             textWidth: options.pages?.columnWidth ?? defaultTextWidth)
         let opening = options.opening.map { renderer.opening($0) } ?? ""
         let body =
-            try options.pages.map { try renderer.pages($0, opening: opening) }
+            try (options.pages ?? ODF.partPages(options, for: document)).map { try renderer.pages($0, opening: opening) }
             ?? opening + renderer.blocks(document.blocks, context: renderer.text, depth: 0)
         let content =
             ODF.header + "<office:document-content \(ODF.namespaces)>" + renderer.automaticStyles()
@@ -130,7 +130,7 @@ public struct ODTWriter: Sendable {
             + pictures.joined() + (formulas.joined() + "</manifest:manifest>")
         var entries: [(name: String, data: Data)] = [
             ("mimetype", Data(ODF.mediaType.utf8)), ("content.xml", Data(content.utf8)),
-            ("styles.xml", Data(ODF.styles(options).utf8)), ("meta.xml", Data(meta.utf8)),
+            ("styles.xml", Data(ODF.styles(options, parts: ODF.partPages(options, for: document)).utf8)), ("meta.xml", Data(meta.utf8)),
             ("META-INF/manifest.xml", Data(manifest.utf8)),
         ]
         if let theme = options.theme {
@@ -203,7 +203,8 @@ private struct ODTRenderer {
     private var usesInlineMath = false
     /// The widest picture allowed where the content is written, in points.
     private var maximumWidth: Double
-    private let textWidth: Double
+    /// The width of a column of the pages being written.
+    private var textWidth: Double
     /// Styles of paragraphs that start a master page, which stand in `content.xml`.
     private var pageStarts = ""
     /// Styles like a named one with other distances. An automatic style can't build on another automatic one.
@@ -287,14 +288,36 @@ private struct ODTRenderer {
             }
         }
         var bodies: [(xml: String, master: String?)] = opening.isEmpty ? [] : [(opening, pages.textMaster)]
-        for (index, block) in document.blocks.enumerated() {
-            var master = index == 0 && opening.isEmpty ? pages.textMaster : nil
-            if let chapter = pages.chapterMaster, case .heading(let level, _, _) = block.content,
-                level.clampedHeadingLevel == pages.chapterLevel
-            {
-                master = chapter
+        let base = textWidth
+        var isAfterPart = false
+        for run in document.pageRuns {
+            let part = run.kind.flatMap { pages.parts[$0] }
+            if let kind = run.kind, part == nil {
+                range = document.blocks[run.blocks.lowerBound].byteRange
+                report(.pagePartAsText, "There are no pages for “page: \(kind.rawValue)”; the part stands on the pages of the text.")
             }
-            bodies.append((try blocks([block], context: text, depth: 0), master))
+            var next: String?
+            if let part {
+                let isChapter = pages.chapterMaster != nil && document.starts(run, withHeadingOf: pages.chapterLevel)
+                next = isChapter ? part.chapterMaster ?? part.master : part.master
+            } else if isAfterPart {
+                next = pages.continuationMaster ?? pages.textMaster
+            } else if bodies.isEmpty {
+                next = pages.textMaster
+            }
+            isAfterPart = part != nil
+            (textWidth, maximumWidth) = (part?.columnWidth ?? base, part?.columnWidth ?? base)
+            defer { (textWidth, maximumWidth) = (base, base) }
+            for block in document.blocks[run.blocks] where !block.isPageMark {
+                var master = next
+                next = nil
+                if part == nil, let chapter = pages.chapterMaster, case .heading(let level, _, _) = block.content,
+                    level.clampedHeadingLevel == pages.chapterLevel
+                {
+                    master = chapter
+                }
+                bodies.append((try blocks([block], context: text, depth: 0), master))
+            }
         }
         for (body, master) in bodies {
             guard let master else {
@@ -362,7 +385,7 @@ private struct ODTRenderer {
         var result = ""
         let outer = cursor.block
         defer { cursor.restore(outer) }
-        for (index, block) in blocks.enumerated() {
+        for (index, block) in blocks.enumerated() where !block.isPageMark {
             try Task.checkCancellation()
             let edges =
                 context.place == .text
@@ -729,6 +752,8 @@ private struct ODTRenderer {
                 result += " "
             case .lineBreak:
                 result += "<text:line-break/>"
+            case .html(let literal) where PageMark.isMark(literal):
+                break
             case .html(let literal):
                 report(.htmlAsText, "Raw HTML is written as text.")
                 result += span("InlineCode", text(literal))
@@ -988,13 +1013,13 @@ private enum ODF {
         options.opening?.contents == nil ? "" : "<style:style style:name=\"IndexLink\" style:family=\"text\"/>"
     }
 
-    static func styles(_ options: ODTOptions) -> String {
+    static func styles(_ options: ODTOptions, parts: ODTPages?) -> String {
         if let theme = options.theme {
             return header + "<office:document-styles \(namespaces)><office:styles>" + theme.styles + indexLink(options)
                 + "<text:notes-configuration text:note-class=\"footnote\" style:num-format=\"1\" style:num-suffix=\" \" text:start-value=\"0\""
                 + " text:footnotes-position=\"page\" text:start-numbering-at=\"document\" text:default-style-name=\"FootnoteText\""
                 + " text:citation-style-name=\"FootnoteReference\" text:citation-body-style-name=\"FootnoteReference\"/>"
-                + pages(options)
+                + pages(options, parts: parts)
         }
         let size = options.bodyFontSize
         var xml = header + "<office:document-styles \(namespaces)><office:styles>" + indexLink(options)
@@ -1086,22 +1111,50 @@ private enum ODF {
         xml +=
             "<text:notes-configuration text:note-class=\"footnote\" style:num-format=\"1\" text:start-value=\"0\""
             + " text:footnotes-position=\"page\" text:start-numbering-at=\"document\" text:default-style-name=\"Footnote\"/>"
-        return xml + pages(options)
+        return xml + pages(options, parts: parts)
     }
 
     /// The rest of `styles.xml` after the named styles: page layouts and master pages.
-    private static func pages(_ options: ODTOptions) -> String {
+    private static func pages(_ options: ODTOptions, parts: ODTPages?) -> String {
         if let pages = options.pages {
             return "</office:styles><office:automatic-styles>\(pages.automaticStyles)</office:automatic-styles>"
                 + "<office:master-styles>\(pages.masterStyles)</office:master-styles></office:document-styles>"
         }
-        let width = options.paper == .letter ? "8.5in" : "21cm"
-        let height = options.paper == .letter ? "11in" : "29.7cm"
-        let color = options.theme.map { $0.pageProperties.isEmpty ? "" : " " + $0.pageProperties } ?? ""
-        return "</office:styles><office:automatic-styles><style:page-layout style:name=\"PageLayout\">"
-            + "<style:page-layout-properties fo:page-width=\"\(width)\" fo:page-height=\"\(height)\""
-            + " style:print-orientation=\"portrait\" fo:margin=\"1in\"\(color)/></style:page-layout></office:automatic-styles>"
+        return "</office:styles><office:automatic-styles>" + pageLayout("PageLayout", options) + (parts?.automaticStyles ?? "")
+            + "</office:automatic-styles>"
             + "<office:master-styles><style:master-page style:name=\"Standard\" style:page-layout-name=\"PageLayout\"/>"
-            + "</office:master-styles></office:document-styles>"
+            + (parts?.masterStyles ?? "") + "</office:master-styles></office:document-styles>"
+    }
+
+    private static func pageLayout(
+        _ name: String, _ options: ODTOptions, isLandscape: Bool = false, columns: String = ""
+    ) -> String {
+        let size = options.paper == .letter ? ["8.5in", "11in"] : ["21cm", "29.7cm"]
+        let color = options.theme.map { $0.pageProperties.isEmpty ? "" : " " + $0.pageProperties } ?? ""
+        return "<style:page-layout style:name=\"\(name)\">"
+            + "<style:page-layout-properties fo:page-width=\"\(size[isLandscape ? 1 : 0])\" fo:page-height=\"\(size[isLandscape ? 0 : 1])\""
+            + " style:print-orientation=\"\(isLandscape ? "landscape" : "portrait")\" fo:margin=\"1in\"\(color)"
+            + (columns.isEmpty ? "/>" : ">\(columns)</style:page-layout-properties>") + "</style:page-layout>"
+    }
+
+    /// Pages for the parts of a document that have their own, beside the page of ``ODTOptions/paper``. Nil if the
+    /// document has no such parts or the caller supplies the pages.
+    static func partPages(_ options: ODTOptions, for document: SemanticDocument) -> ODTPages? {
+        guard options.pages == nil, !document.pageParts.isEmpty else { return nil }
+        let (width, height) = options.paper == .letter ? (612.0, 792.0) : (595.3, 841.9)
+        let columns =
+            "<style:columns fo:column-count=\"2\"><style:column style:rel-width=\"1*\" fo:end-indent=\"9pt\"/>"
+            + "<style:column style:rel-width=\"1*\" fo:start-indent=\"9pt\"/></style:columns>"
+        return ODTPages(
+            automaticStyles: pageLayout("LandscapeLayout", options, isLandscape: true)
+                + pageLayout("IndexLayout", options, columns: columns),
+            masterStyles: ["Landscape", "Index"].map {
+                "<style:master-page style:name=\"\($0)Pages\" style:page-layout-name=\"\($0)Layout\"/>"
+            }.joined(),
+            textMaster: "Standard", columnWidth: width - 144,
+            parts: [
+                .landscape: .init(master: "LandscapePages", columnWidth: height - 144),
+                .index: .init(master: "IndexPages", columnWidth: (width - 144 - 18) / 2),
+            ])
     }
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import Foundation
+import MarkdownPageMarks
 import SwiftGFM
 
 /// Snapshot-local identity, not a persistent document anchor or an edit grant.
@@ -121,6 +122,15 @@ public struct PreparedBlock: Sendable, Identifiable {
     /// 0.2.0: the GitHub alert of a top-level block quote (`> [!NOTE]`),
     /// recognized by Swift-GFM 1.3.0. The quote's content is unchanged.
     public let alert: MarkdownAlert.Kind?
+
+    /// Whether the block only holds the comments that mark pages for exports, such as
+    /// `<!-- page: landscape -->`. Views of a whole document leave it out. A misspelled comment is no mark, so its
+    /// author sees it.
+    public var isPageMark: Bool {
+        guard id.path.count == 1, case .opaque(.html(let literal)) = content else { return false }
+        let marks = PageMark.marks(in: literal)
+        return !marks.isEmpty && marks.allSatisfy { if case .unknown = $0 { false } else { true } }
+    }
 }
 
 public struct PreparedList: Sendable {

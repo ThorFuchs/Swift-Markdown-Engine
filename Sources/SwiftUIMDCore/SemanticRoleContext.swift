@@ -15,6 +15,8 @@ package struct SemanticRoleContextIndex: Sendable {
     package let endnotes: SemanticEndnoteIndex?
     /// Exact typed raw HTML literals; nil when the inventory is refused.
     package let rawHTML: RawHTMLHighlightInventory?
+    /// Top-level blocks that only mark pages for exports.
+    private let pageMarks: Set<PreparedNodeID>
     /// NR10.5 R1: the special-content admission the roles were derived with.
     package let admission: SpecialContentAdmission
 
@@ -41,6 +43,7 @@ package struct SemanticRoleContextIndex: Sendable {
             }
         }
         self.paths = paths
+        pageMarks = Set(prepared.document.blocks.lazy.filter(\.isPageMark).map(\.id))
         endnotes = SemanticEndnoteIndex.prepare(prepared)
         rawHTML = RawHTMLHighlightInventory.prepare(prepared)
     }
@@ -56,6 +59,9 @@ package struct SemanticRoleContextIndex: Sendable {
         guard id.revision == revision else { return nil }
         return rawHTML?.source(for: id)
     }
+
+    /// Whether a block only marks pages for exports; see ``PreparedBlock/isPageMark``.
+    package func isPageMark(_ id: PreparedNodeID) -> Bool { pageMarks.contains(id) }
 
     /// Foreign revisions and IDs without a displayed occurrence refuse.
     package func rolePath(for id: PreparedNodeID) -> [SemanticStyleContract.DocumentStyleRole]? {
