@@ -1,0 +1,274 @@
+name: Documentation site
+# Builds the documentation site (pages, example files, DocC for every product) and
+# publishes it on GitHub Pages at https://thorfuchs.github.io/Swift-Markdown-Engine/.
+# Docs/DOCS-SITE.md is the operating guide.
+#
+#   pull_request        builds and checks a preview of the pull request's head and
+#                       keeps it as a run artifact. It has no deployment rights.
+#   release published   builds the release tag's commit and publishes it, but only
+#                       for the newest stable release: an older tag, a prerelease
+#                       or a draft builds nothing.
+#   workflow_dispatch   from the default branch only: rebuilds and publishes the
+#                       current stable release. release.yml starts it after a release,
+#                       because a release that a workflow creates starts no other.
+#
+# The scripts come from this workflow's own commit ("tooling"), the documented package
+# from the selected commit ("source"), in separate checkouts. Building needs only read
+# access; the deploy job alone may write Pages, rechecks just before publishing that its
+# build is still the current stable release, and publishes what the same run checked.
+#
+# Adapted from .github/workflows/docs-site.yml of Swift Diagram Engine and Swift Math
+# Engine (Apache-2.0).
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Sources/**'
+      - 'Docs/Site/**'
+      - 'Docs/Identity/**'
+      - 'VERSION'
+      - 'Scripts/Docs/**'
+      - 'Examples/QuickStart/**'
+      - 'Examples/SiteGallery/**'
+      - 'Package.swift'
+      - 'Package.resolved'
+      - '.github/workflows/docs-site.yml'
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # Pull requests: a newer commit replaces an older preview. Production: one run
+  # at a time, never cancelled midway; a queued newer run waits for it.
+  group: docs-site-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  resolve:
+    name: What to build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      deploy: ${{ steps.plan.outputs.deploy }}
+      mode: ${{ steps.plan.outputs.mode }}
+      sha: ${{ steps.plan.outputs.sha }}
+      tag: ${{ steps.plan.outputs.tag }}
+      release_url: ${{ steps.plan.outputs.release_url }}
+      release_date: ${{ steps.plan.outputs.release_date }}
+      key: ${{ steps.native.outputs.key }}
+      cache_key: ${{ steps.native.outputs.cache_key }}
+      cached: ${{ steps.lookup.outputs.cache-hit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tooling
+          persist-credentials: false
+      - name: Tests of the site scripts
+        run: python3 tooling/Scripts/Docs/test_docs_site.py
+      - id: plan
+        name: Release, tag and commit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tooling/Scripts/Docs/resolve-release.py
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.plan.outputs.build == 'true'
+        with:
+          path: source
+          ref: ${{ steps.plan.outputs.sha }}
+          persist-credentials: false
+      # A release never uses the inputs of a preview.
+      - id: native
+        name: Name the inputs that a Mac makes
+        if: steps.plan.outputs.build == 'true'
+        env:
+          MODE: ${{ steps.plan.outputs.mode }}
+          SHA: ${{ steps.plan.outputs.sha }}
+        run: |
+          key="$(python3 tooling/Scripts/Docs/native.py key source)"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          if [[ "$MODE" == release ]]; then
+            echo "cache_key=$key-release-$SHA" >> "$GITHUB_OUTPUT"
+          else
+            echo "cache_key=$key-preview" >> "$GITHUB_OUTPUT"
+          fi
+      - id: lookup
+        if: steps.plan.outputs.build == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native
+          key: ${{ steps.native.outputs.cache_key }}
+          lookup-only: true
+
+  apple:
+    name: Diagrams, SwiftUI views and symbols (macOS)
+    needs: resolve
+    if: needs.resolve.outputs.build == 'true' && needs.resolve.outputs.cached != 'true'
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      SHA: ${{ needs.resolve.outputs.sha }}
+      KEY: ${{ needs.resolve.outputs.key }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tooling
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: source
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - name: Run every example
+        run: |
+          test "$(git -C source rev-parse HEAD)" = "$SHA"
+          xcodebuild -version
+          python3 tooling/Scripts/Docs/inputs.py --source source --out native/inputs --scratch-path "$RUNNER_TEMP/clients"
+      - name: Extract the public symbols
+        run: |
+          python3 tooling/Scripts/Docs/native.py graphs source native/graphs "$RUNNER_TEMP/graphs"
+          echo "$KEY" > native/key
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: docs-site-native
+          path: native
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    name: Pictures, DocC, pages and checks (Linux)
+    needs: [resolve, apple]
+    if: >-
+      !cancelled() && needs.resolve.outputs.build == 'true' &&
+      (needs.apple.result == 'success' || (needs.apple.result == 'skipped' && needs.resolve.outputs.cached == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      KEY: ${{ needs.resolve.outputs.key }}
+      CACHED: ${{ needs.resolve.outputs.cached }}
+      MODE: ${{ needs.resolve.outputs.mode }}
+      SHA: ${{ needs.resolve.outputs.sha }}
+      TAG: ${{ needs.resolve.outputs.tag }}
+      RELEASE_URL: ${{ needs.resolve.outputs.release_url }}
+      RELEASE_DATE: ${{ needs.resolve.outputs.release_date }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tooling
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: source
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: env.CACHED == 'true'
+        with:
+          path: native
+          key: ${{ needs.resolve.outputs.cache_key }}
+          fail-on-cache-miss: true
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        if: env.CACHED != 'true'
+        with:
+          name: docs-site-native
+          path: native
+      # Everything the pages show, to work on them without a Mac.
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: env.MODE == 'preview'
+        with:
+          name: docs-site-inputs-${{ needs.resolve.outputs.sha }}
+          path: native/inputs
+          retention-days: 14
+      - name: Install Swift 6.4.2 for DocC and the programs that open the files
+        run: |
+          curl -sSfL https://download.swift.org/swift-6.4.2-release/ubuntu2404/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-ubuntu24.04.tar.gz | sudo tar xz -C /opt
+          echo /opt/swift-6.4.2-RELEASE-ubuntu24.04/usr/bin >> "$GITHUB_PATH"
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends python3-pil poppler-utils libreoffice-writer libreoffice-math
+      # The cache keeps the bundle as the Mac made it; the links move in a copy.
+      - name: Build and check the site
+        run: |
+          test "$(git -C source rev-parse HEAD)" = "$SHA"
+          cp -R native bundle
+          python3 tooling/Scripts/Docs/native.py prepare source bundle "$KEY" "$MODE" "$SHA"
+          modules="$(python3 -c 'import json; print(",".join(m["name"] for g in json.load(open("tooling/Docs/Site/site.json"))["modules"] for m in g["items"]))')"
+          options=(--out "$RUNNER_TEMP/site" --source source --inputs bundle/inputs --graphs bundle/graphs
+                   --mode "$MODE" --expect-modules "$modules" --external)
+          if [ "$MODE" = release ]; then
+            options+=(--tag "$TAG" --release-url "$RELEASE_URL" --release-date "$RELEASE_DATE")
+          fi
+          bash tooling/Scripts/Docs/site.sh "${options[@]}"
+      # Preview keys live under the pull request's merge ref. Production only asks for the
+      # separate key of its exact commit.
+      - name: Cache the checked native inputs
+        if: env.CACHED != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native
+          key: ${{ needs.resolve.outputs.cache_key }}
+      # DocC names symbol files such as ==(_:_:).json, which upload-artifact refuses;
+      # the preview is kept as one archive (Pages takes a tar anyway).
+      - name: Pack the preview
+        if: env.MODE == 'preview'
+        run: tar -czf "$RUNNER_TEMP/docs-site-preview.tar.gz" -C "$RUNNER_TEMP/site" .
+      - name: Keep the preview
+        if: env.MODE == 'preview'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: docs-site-preview-${{ needs.resolve.outputs.sha }}
+          path: ${{ runner.temp }}/docs-site-preview.tar.gz
+          retention-days: 14
+      - name: Pages artifact
+        if: env.MODE == 'release'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    name: Publish on GitHub Pages
+    needs: [resolve, build]
+    if: ${{ !cancelled() && needs.resolve.outputs.deploy == 'true' && needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      SHA: ${{ needs.resolve.outputs.sha }}
+      TAG: ${{ needs.resolve.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: Scripts/Docs
+          persist-credentials: false
+      - name: Still the current stable release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 Scripts/Docs/resolve-release.py --recheck "$TAG" "$SHA"
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: The live site serves this build
+        env:
+          URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          base="${URL%/}"
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            live="$(curl -fsS "$base/build-info.json?run=$GITHUB_RUN_ID-$attempt" | python3 -c 'import json,sys; print(json.load(sys.stdin)["commit"])' || true)"
+            if [ "$live" = "$SHA" ]; then
+              for page in "" formats/ syntax/ themes/ gallery/ MarkdownCompiler/documentation/markdowncompiler/; do
+                curl -fsS -o /dev/null "$base/$page"
+              done
+              echo "Live: $base serves $TAG ($SHA)"
+              exit 0
+            fi
+            echo "Live site reports '${live}', waiting for $SHA"; sleep 30
+          done
+          echo "::error::$base does not serve $TAG ($SHA) after five minutes"; exit 1

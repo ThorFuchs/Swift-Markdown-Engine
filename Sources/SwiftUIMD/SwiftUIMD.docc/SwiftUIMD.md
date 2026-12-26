@@ -36,7 +36,8 @@ The renderer never opens a URL, fetches a resource or executes code. Links becom
 
 ### Selection and search hits
 
-- <doc:RenderingDocuments#Text-selection-and-search-hits>
+See <doc:RenderingDocuments#Text-selection-and-search-hits>.
+
 - ``MarkdownTextMarkColors``
 
 ### Special content engines

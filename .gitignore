@@ -47,3 +47,5 @@ fastlane/test_output
 .DS_Store
 # Microsoft Office temporary owner files
 ~$*
+# Python
+__pycache__/

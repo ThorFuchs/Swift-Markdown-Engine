@@ -1,0 +1,125 @@
+{
+  "themeFonts": {
+    "Georgia": {
+      "family": "Source Serif 4",
+      "pack": "Serif",
+      "folder": "source-serif-4"
+    },
+    "Helvetica Neue": {
+      "family": "IBM Plex Sans",
+      "pack": "Sans",
+      "folder": "ibm-plex-sans"
+    },
+    "system-ui": {
+      "family": "Inter",
+      "pack": "Sans",
+      "folder": "inter"
+    },
+    "Menlo": {
+      "family": "IBM Plex Mono",
+      "pack": "Mono",
+      "folder": "ibm-plex-mono",
+      "files": [
+        "IBMPlexMono-Regular.ttf",
+        "IBMPlexMono-Italic.ttf",
+        "IBMPlexMono-SemiBold.ttf",
+        "IBMPlexMono-Bold.ttf"
+      ]
+    }
+  },
+  "documents": [
+    {
+      "id": "plate",
+      "file": "Docs/Site/documents/plate.md",
+      "theme": "Ocean Notes",
+      "title": "Heat in a Thin Plate",
+      "kind": "Research note",
+      "summary": "Formulas, a figure, an aligned table, code and a footnote.",
+      "alt": "A research note with the heat equation, its series solution and a table of three metals"
+    },
+    {
+      "id": "ferry",
+      "file": "Docs/Site/documents/ferry.md",
+      "theme": "Graphite Study",
+      "title": "Harbour Ferry Tickets",
+      "kind": "Design note",
+      "summary": "Two Mermaid diagrams, a Vega-Lite chart, a decision table and nested lists.",
+      "alt": "A design note with a flowchart, a sequence diagram, a bar chart and a table of decisions"
+    },
+    {
+      "id": "bread",
+      "file": "Docs/Site/documents/bread.md",
+      "theme": "Linen Editorial",
+      "title": "A Small Bread Book",
+      "contents": 1,
+      "kind": "Booklet",
+      "summary": "A table of contents, recipes, alerts and one landscape page for a wide table.",
+      "alt": "A booklet with a title, a table of contents, three scored loaves and a recipe"
+    },
+    {
+      "id": "fourier",
+      "file": "Docs/Site/documents/fourier.md",
+      "theme": "Editorial",
+      "native": false,
+      "title": "Fourier Series in Two Pages",
+      "kind": "Lecture handout",
+      "summary": "Macros, cases, aligned equations, a numbered formula and a matrix.",
+      "alt": "A lecture handout with inner products, a square wave and its partial sums"
+    }
+  ],
+  "wall": {
+    "document": "plate",
+    "themes": [
+      "Petrol",
+      "Editorial Classic",
+      "Sage Modern",
+      "Graphite Study",
+      "Linen Editorial",
+      "Ocean Notes",
+      "System",
+      "Editorial",
+      "Technical",
+      "Compact"
+    ]
+  },
+  "syntax": {
+    "theme": "System",
+    "directory": "Docs/Site/syntax",
+    "base": "Docs/Site/documents"
+  },
+  "session": {
+    "document": "plate",
+    "chunk": 96,
+    "edit": {
+      "find": "\\frac{\\lambda}{\\rho c_p}",
+      "replace": "\\frac{\\lambda}{c_p \\rho}"
+    }
+  },
+  "codeColors": {
+    "code.keyword": [
+      "#8A2A6B",
+      "#F0A6D2"
+    ],
+    "code.string": [
+      "#1F6B45",
+      "#9BD8B4"
+    ],
+    "code.number": [
+      "#9A4A12",
+      "#F2BC8C"
+    ],
+    "code.comment": [
+      "#5F6B7A",
+      "#9FACBD"
+    ],
+    "code.name": [
+      "#2450A8",
+      "#A6C4FF"
+    ]
+  },
+  "mathFont": {
+    "family": "STIX Two Math",
+    "pack": "Math",
+    "folder": "stix-two-math"
+  }
+}

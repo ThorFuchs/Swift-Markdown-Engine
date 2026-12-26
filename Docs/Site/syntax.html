@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Syntax · {{title}} {{version}}</title>
+<meta name="description" content="Every element of the Markdown that Swift Markdown Engine reads, with source and result.">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="Scripts/Docs/site.py">
+<meta name="swift-markdown-docs:version" content="{{package_version}}">
+<meta name="swift-markdown-docs:commit" content="{{sha}}">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../site.css">
+<script src="../site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+{{site_header}}
+{{preview_banner}}
+<main id="main">
+<section class="hero small" aria-labelledby="page-title">
+  <div class="wrap">
+    <p class="eyebrow">Syntax</p>
+    <h1 id="page-title">What you can write</h1>
+    <p class="lead">Each element with its source, its result and what the writers make of it. The pictures show the HTML output in the theme System.</p>
+    <ul class="jump-list">{{syntax_jump}}</ul>
+<!-- if-not:diagrams -->
+    <p class="note">This preview was not built on a Mac, so the diagrams show the fallback: their source and a message.</p>
+<!-- endif-not:diagrams -->
+  </div>
+</section>
+{{syntax_groups}}
+</main>
+{{site_footer}}
+</body>
+</html>

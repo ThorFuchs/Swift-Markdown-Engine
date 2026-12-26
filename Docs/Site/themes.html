@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Themes · {{title}} {{version}}</title>
+<meta name="description" content="The same document in ten themes, light and dark.">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="Scripts/Docs/site.py">
+<meta name="swift-markdown-docs:version" content="{{package_version}}">
+<meta name="swift-markdown-docs:commit" content="{{sha}}">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../site.css">
+<script src="../site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+{{site_header}}
+{{preview_banner}}
+<main id="main">
+<section class="hero small" aria-labelledby="page-title">
+  <div class="wrap">
+    <p class="eyebrow">Themes</p>
+    <h1 id="page-title">The same text in {{theme_count}} themes</h1>
+    <p class="lead">The themes come from Swift Styles. Take one as it is, change its colours and fonts, or write your own. Every picture leads to the real page.</p>
+  </div>
+</section>
+<section class="band" aria-labelledby="own-title">
+  <div class="wrap">
+    <h2 id="own-title">Make it yours</h2>
+    <p class="section-lead">A theme is a value. Change a colour and every format follows.</p>
+    <div class="split">
+      <div class="code"><button class="copy" type="button" data-copy="theme-program">Copy</button><pre id="theme-program"><code>{{program:ThemedDocument}}</code></pre></div>
+      <div class="stack"><p class="note">It printed:</p><div class="code"><pre class="wraps" aria-label="Output of ThemedDocument"><code>{{program_output:ThemedDocument}}</code></pre></div>
+      <p class="note">For the dark side, pass <code>parameters: RenderParameters(appearance: .dark)</code> to the request.</p></div>
+    </div>
+  </div>
+</section>
+<section class="band alt" aria-label="Themes">
+  <div class="wrap wall">
+{{theme_cards}}
+  </div>
+</section>
+</main>
+{{site_footer}}
+</body>
+</html>

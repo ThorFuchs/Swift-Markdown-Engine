@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{format_title}} · {{title}} {{version}}</title>
+<meta name="description" content="{{format_summary}}">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="Scripts/Docs/site.py">
+<meta name="swift-markdown-docs:version" content="{{package_version}}">
+<meta name="swift-markdown-docs:commit" content="{{sha}}">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../site.css">
+<script src="../../site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+{{site_header}}
+{{preview_banner}}
+<main id="main">
+<section class="hero small" aria-labelledby="page-title">
+  <div class="wrap hero-grid format-hero">
+    <div>
+      <p class="eyebrow"><a href="../">Formats</a></p>
+      <h1 id="page-title">{{format_title}}</h1>
+      <p class="lead">{{format_lead}}</p>
+      <dl class="release-facts" aria-label="At a glance">
+        <div><dt>File</dt><dd><code>{{format_file}}</code></dd></div>
+        <div><dt>Formulas</dt><dd>{{format_formulas}}</dd></div>
+        <div><dt>Diagrams</dt><dd>{{format_diagrams}}</dd></div>
+        <div><dt>Made on</dt><dd>{{format_platforms}}</dd></div>
+      </dl>
+    </div>
+    <div class="peek">{{format_art}}</div>
+  </div>
+</section>
+<section class="band" aria-labelledby="about-title">
+  <div class="wrap about">
+    <div>
+      <h2 id="about-title">What you get</h2>
+      <ul class="checks">{{format_facts}}</ul>
+      {{format_limits}}
+    </div>
+    <div>
+      <h2>Make one</h2>
+      <p>On the command line, in a checkout of the package:</p>
+      <div class="code"><button class="copy" type="button" data-copy="format-command">Copy</button><pre id="format-command" class="lines"><code>swift run {{format_command}}</code></pre></div>
+      <p>In Swift, name the target in the request. The <a href="../../#get-started">first example</a> shows the whole program. The writer itself is in {{format_module}}.</p>
+    </div>
+  </div>
+</section>
+<section class="band alt" aria-labelledby="examples-title">
+  <div class="wrap">
+    <h2 id="examples-title">Examples</h2>
+    <p class="section-lead">Real output of this version. Open or download the files.</p>
+{{format_examples}}
+    <p class="links">{{format_near}}</p>
+  </div>
+</section>
+</main>
+{{site_footer}}
+</body>
+</html>

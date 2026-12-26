@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} {{version}}: Markdown to HTML, PDF, EPUB and Word in Swift</title>
+<meta name="description" content="Swift Markdown Engine turns Markdown into HTML, PDF, EPUB, Word, OpenDocument, Typst, LaTeX and text, and keeps documents live in SwiftUI. Documentation for {{version}}.">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="Scripts/Docs/site.py">
+<meta name="swift-markdown-docs:version" content="{{package_version}}">
+<meta name="swift-markdown-docs:commit" content="{{sha}}">
+<meta property="og:title" content="{{title}} {{version}}">
+<meta property="og:description" content="Write Markdown once. Read it anywhere.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+{{site_header}}
+{{preview_banner}}
+<main id="main">
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero-grid">
+    <div class="hero-text">
+      <p class="eyebrow">Swift package · {{format_count}} formats · macOS, iOS, visionOS, Linux</p>
+      <h1 id="hero-title">Write Markdown once. Read it anywhere.</h1>
+      <p class="lead">Swift Markdown Engine turns one Markdown text into a web page, a typeset PDF, an e-book or a Word document, with formulas, diagrams and your theme. The same engine keeps the text live in an app while someone edits it.</p>
+      <p class="actions">
+        <a class="button primary" href="#get-started">Get started</a>
+        <a class="button" href="gallery/">See the gallery</a>
+        <a class="button" href="#reference">API reference</a>
+      </p>
+      <dl class="release-facts" aria-label="Documented version">
+        <div><dt>Version</dt><dd><a href="{{release_url}}">{{version}}</a></dd></div>
+<!-- if:release -->
+        <div><dt>Released</dt><dd>{{release_date}}</dd></div>
+<!-- endif:release -->
+        <div><dt>Commit</dt><dd><a href="{{source_tree}}"><code>{{sha_short}}</code></a></dd></div>
+        <div><dt>Licence</dt><dd><a href="{{source_blob}}/LICENSE">Apache 2.0</a></dd></div>
+      </dl>
+    </div>
+    <figure class="hero-art">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/identity/dark.svg">
+        <img src="assets/identity/light.svg" width="1600" height="540" alt="The Swift Markdown Engine wordmark beside a sheet of Markdown that becomes a set page">
+      </picture>
+    </figure>
+  </div>
+  <div class="wrap">
+    <h2 class="quiet">One Markdown file, four of its {{format_count}} formats</h2>
+    <ul class="showcase">
+{{showcase}}
+    </ul>
+  </div>
+</section>
+
+<section id="get-started" class="band" aria-labelledby="get-started-title">
+  <div class="wrap">
+    <h2 id="get-started-title">Get started</h2>
+    <p class="section-lead">All programs and commands below ran against this version when the page was built. What they print is their real output.</p>
+    <ol class="steps">
+      <li>
+        <h3>Add the package</h3>
+        <p>In your <code>Package.swift</code>, then add the products you need to your target:</p>
+        <div class="code"><button class="copy" type="button" data-copy="package-line">Copy</button><pre id="package-line" class="lines"><code>{{package_line}}</code></pre></div>
+<!-- if:preview -->
+        <p class="note">There is no release of this revision, so the line pins its commit.</p>
+<!-- endif:preview -->
+      </li>
+      <li>
+        <h3>Build a document</h3>
+        <p>One request, any number of formats. All of them come from the same reading of the text, and the files appear together or not at all.</p>
+        <div class="split">
+          <div class="code"><button class="copy" type="button" data-copy="build-program">Copy</button><pre id="build-program"><code>{{program:BuildDocument}}</code></pre></div>
+          <div class="stack"><p class="note">It printed:</p><div class="code"><pre aria-label="Output of BuildDocument" class="wraps"><code>{{program_output:BuildDocument}}</code></pre></div></div>
+        </div>
+      </li>
+      <li>
+        <h3>Keep a document live</h3>
+        <p>A session takes edits and tells you which blocks changed. Your view redraws those and leaves the rest alone.</p>
+        <div class="split">
+          <div class="code"><button class="copy" type="button" data-copy="live-program">Copy</button><pre id="live-program"><code>{{program:LiveDocument}}</code></pre></div>
+          <div class="stack"><p class="note">It printed:</p><div class="code"><pre aria-label="Output of LiveDocument" class="wraps"><code>{{program_output:LiveDocument}}</code></pre></div></div>
+        </div>
+      </li>
+      <li>
+        <h3>Or use the command line</h3>
+        <p>In a checkout of the package, start each command with <code>swift run</code>.</p>
+        <div class="code"><button class="copy" type="button" data-copy="cli-lines">Copy</button><pre id="cli-lines" class="lines"><code>{{command_lines:build,check,strict}}</code></pre></div>
+        <p>The first one wrote {{command_files:build}}. The second one read a file with mistakes in it and printed:</p>
+        <div class="code"><pre class="wraps" aria-label="Output of mdc check"><code>{{command_output:check}}</code></pre></div>
+      </li>
+    </ol>
+    <p class="note">The programs are in <a href="{{tooling_blob}}/Examples/QuickStart">Examples/QuickStart</a>.</p>
+  </div>
+</section>
+
+<section id="capabilities" class="band alt" aria-labelledby="capabilities-title">
+  <div class="wrap">
+    <h2 id="capabilities-title">What the engine does</h2>
+    <p class="section-lead">The text is read once. From there it either becomes files or stays alive in an app, and both paths see the same document.</p>
+    <figure class="architecture">
+{{include:architecture.html}}
+    </figure>
+
+    <article class="feature tall-art" aria-labelledby="f-formula">
+      <div class="feature-text">
+        <p class="eyebrow">Formulas</p>
+        <h3 id="f-formula">One formula, in the language of each format</h3>
+        <p>You write TeX. The engine doesn't paste a picture of it into every file. A browser gets MathML, Word gets an equation you can click and edit, and the PDF gets a formula that is typeset with its line.</p>
+        <p>Here is the same formula, taken out of the files of <a href="gallery/#plate">this document</a>.</p>
+        <p class="links"><a href="syntax/#math">All kinds of formulas</a> · <a href="{{doc:MarkdownEngineMath}}">MarkdownEngineMath</a></p>
+      </div>
+      <dl class="forms">
+{{formula_forms}}
+      </dl>
+    </article>
+
+    <article class="feature" aria-labelledby="f-strict">
+      <div class="feature-text">
+        <p class="eyebrow">Diagnostics</p>
+        <h3 id="f-strict">It tells you before your reader does</h3>
+        <p>A missing image, an unknown command in a formula, a font that isn't there: each one is reported with a code and its place in the source. Nothing disappears silently.</p>
+        <p>In strict mode such a build writes no file at all, so a broken document can't replace a good one.</p>
+        <p class="links"><a href="gallery/">Reports of the examples</a> · <a href="{{doc:MarkdownCompiler}}">MarkdownCompiler</a></p>
+      </div>
+      <div class="feature-art plain">
+        <div class="code"><pre class="wraps"><code>{{command_lines:strict}}</code></pre></div>
+        <div class="code failure"><pre aria-label="Output of the strict build"><code>{{command_output:strict}}</code></pre></div>
+      </div>
+    </article>
+
+    <article class="feature tall-art" aria-labelledby="f-session">
+      <div class="feature-text">
+        <p class="eyebrow">Editing</p>
+        <h3 id="f-session">What one edit touches</h3>
+        <p>Here someone changed <code>{{session_find}}</code> to <code>{{session_replace}}</code> in the article from the gallery. The document has {{session_total}} blocks. The edit changed {{session_changed}} {{session_changed_blocks}}, and the other {{session_kept}} kept their identity and their drawings.</p>
+        <p>Of {{session_artwork}} formulas and diagrams, {{session_redrawn}} was drawn again. When a slow drawing for the old text arrives late, the session refuses it.</p>
+        <p class="links"><a href="{{doc:MarkdownSession}}">MarkdownSession</a> · <a href="{{doc:MarkdownSessionEditing}}">MarkdownSessionEditing</a></p>
+      </div>
+      <ol class="blocks" aria-label="The blocks after the edit">
+{{session_blocks}}
+      </ol>
+    </article>
+
+    <article class="feature" aria-labelledby="f-stream">
+      <div class="feature-text">
+        <p class="eyebrow">Streaming</p>
+        <h3 id="f-stream">Text that arrives in pieces</h3>
+        <p>When a language model writes, the document is there from the first words. Finished blocks stay still. The last one is marked as provisional until it is complete, so your app can tell half a table from a finished one.</p>
+        <p>If the stream breaks off, the document goes back to where it was.</p>
+        <p class="links"><a href="{{doc:MarkdownSession}}">MarkdownSession</a></p>
+      </div>
+      <figure class="feature-art themed">
+        {{stream_chart}}
+        <figcaption>The same document, sent in {{session_previews}} pieces of {{session_chunk}} bytes. Each bar shows how many blocks a reader sees at that moment.</figcaption>
+      </figure>
+    </article>
+
+<!-- if:native -->
+    <article class="feature" aria-labelledby="f-native">
+      <div class="feature-text">
+        <p class="eyebrow">SwiftUI</p>
+        <h3 id="f-native">Native views, not a web page in a box</h3>
+        <p><code>MarkdownView</code> shows the document as real SwiftUI text, tables and drawings. Text can be selected, VoiceOver can read it, and each block stands alone, so only the visible ones need to be drawn.</p>
+        <p>This is a photograph of the view on {{made_on}}. It shows an alert as a plain quote and tells the app its kind, so the app can add its own icon and title.</p>
+        <p class="links"><a href="{{doc:SwiftUIMD}}">SwiftUIMD</a> · <a href="{{doc:SwiftUIMDEditor}}">SwiftUIMDEditor</a></p>
+      </div>
+      <div class="feature-art themed cropped">{{native_picture:plate}}</div>
+    </article>
+<!-- endif:native -->
+
+    <article class="feature" aria-labelledby="f-themes">
+      <div class="feature-text">
+        <p class="eyebrow">Themes</p>
+        <h3 id="f-themes">One theme for the page, the print and the book</h3>
+        <p>Fonts, sizes, spacing and colours come from one theme, and every theme has a light and a dark side. In Word and LibreOffice it becomes named styles that people can change.</p>
+        <p class="links"><a href="themes/">See {{theme_count}} themes</a> · <a href="{{doc:SwiftUIMDDocumentStyles}}">SwiftUIMDDocumentStyles</a></p>
+      </div>
+      <div class="theme-strip">
+{{theme_strip}}
+      </div>
+    </article>
+
+    <article class="feature" aria-labelledby="f-safe">
+      <div class="feature-text">
+        <p class="eyebrow">Safety</p>
+        <h3 id="f-safe">Made for text from strangers</h3>
+        <p>Markdown often comes from people or models you don't know. The engine treats it as text, never as code.</p>
+        <ul class="checks">
+          <li>Raw HTML is shown and not inserted.</li>
+          <li>Only web, mail and heading links stay active.</li>
+          <li>The engine never fetches anything. Your app decides which images it gets.</li>
+          <li>Limits for size, nesting and formulas stop a hostile file early.</li>
+        </ul>
+        <p class="links"><a href="syntax/#html">Raw HTML in the syntax guide</a></p>
+      </div>
+      <div class="feature-art plain">
+        <p class="note">This Markdown</p>
+        <div class="code"><pre class="wraps"><code>{{syntax_source:html}}</code></pre></div>
+        <p class="note">becomes this HTML</p>
+        <div class="code"><pre class="wraps"><code>{{syntax_output:html/html}}</code></pre></div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section id="formats" class="band" aria-labelledby="formats-title">
+  <div class="wrap">
+    <h2 id="formats-title">{{Format_count}} formats</h2>
+    <p class="section-lead">The last column tells where a file can be made. Everybody can read it. Diagrams are drawn on Apple platforms; elsewhere their source stays in the document and the build says so.</p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Formats">{{format_table}}</div>
+    <p class="actions after"><a class="button" href="formats/">All formats with examples</a></p>
+  </div>
+</section>
+
+<section id="syntax" class="band alt" aria-labelledby="syntax-title">
+  <div class="wrap">
+    <h2 id="syntax-title">The Markdown you know, and what documents need</h2>
+    <p class="section-lead">GitHub's Markdown with tables, tasks, alerts and footnotes. On top of it TeX formulas, diagrams, front matter, landscape pages and an index. The guide shows {{syntax_count}} elements, each with its source and its result.</p>
+    <ul class="engine-cards strip">
+{{syntax_strip}}
+    </ul>
+    <p class="actions"><a class="button" href="syntax/">Open the syntax guide</a></p>
+  </div>
+</section>
+
+<section id="gallery" class="band" aria-labelledby="gallery-title">
+  <div class="wrap">
+    <h2 id="gallery-title">Whole documents</h2>
+    <p class="section-lead">Four texts for four kinds of readers. Open them in any format and look at the source.</p>
+    <ul class="engine-cards strip">
+{{gallery_cards}}
+    </ul>
+    <p class="actions"><a class="button" href="gallery/">Open the gallery</a></p>
+  </div>
+</section>
+
+<section id="reference" class="band alt" aria-labelledby="reference-title">
+  <div class="wrap">
+    <h2 id="reference-title">API reference</h2>
+    <p class="section-lead">{{module_count}} modules. Start with <code>MarkdownCompiler</code> for files, or with <code>MarkdownSession</code> and <code>SwiftUIMD</code> for an app.</p>
+<!-- if:missing-modules -->
+    <p class="note">This preview was not built on a Mac, so these modules are missing: {{missing_modules}}.</p>
+<!-- endif:missing-modules -->
+{{module_groups}}
+  </div>
+</section>
+</main>
+{{site_footer}}
+</body>
+</html>

@@ -5,7 +5,7 @@ Parse Markdown, supply rendered artifacts and write a format.
 ## Add the package
 
 ```swift
-.package(url: "https://github.com/ThorFuchs/Swift-MD.git", from: "3.0.0")
+.package(url: "https://github.com/ThorFuchs/Swift-Markdown-Engine.git", from: "0.5.0")
 ```
 
 Add `SwiftMD` and the writer products you need, such as `SwiftMDHTML`, to your
