@@ -12,8 +12,14 @@ import ImageIO
 /// The engine keeps the drawing's frame on the converted artifact, so a PNG
 /// drawn at `scale` times the size is still placed at the drawing's size.
 public enum PDFRasterConverter {
-    /// `application/pdf` to `image/png` at twice the size on white paper.
+    /// `application/pdf` to `image/png` at twice the size on white paper,
+    /// for documents without a theme.
     public static let pdfToPNG = converter(scale: 2, whiteBackground: true)
+
+    /// `application/pdf` to `image/png` at twice the size without a background,
+    /// for documents with a theme: the page or the box behind the drawing
+    /// shows through.
+    public static let pdfToTransparentPNG = converter(scale: 2, whiteBackground: false)
 
     /// A converter with explicit scale and background.
     public static func converter(scale: Double, whiteBackground: Bool) -> ArtifactConverter {

@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `RichArtifactRequest.mathDefinitions`: the earlier formulas of the document that define macros. Artwork providers of
+  your own can read them before the formula.
+- `PDFRasterConverter.pdfToTransparentPNG` for Word documents with a theme. `pdfToPNG` puts a white box on tinted paper.
+
+### Changed
+
+- Diagrams in a theme draw their edges in a color between ink and paper with a contrast of at least 3 to 1. They had
+  the color of the theme's hairlines and were hard to see. A theme that styles `diagram.edge` keeps its color.
+- The SwiftUI views show the title of a GitHub alert, such as "Note", instead of the `[!NOTE]` marker.
+  `PreparedBlock` still has the marker in its content, and `MarkdownTextContainer.text` is what the view shows.
+
+### Fixed
+
+- In the SwiftUI views a macro defined with `\gdef`, `\xdef` or `\global` now reaches the formulas after it, as in the
+  exported formats. Editing the definition draws those formulas again.
+- The labels of Mermaid edges stand on the paper of the theme, not on a white or black box.
+
 ## 1.0.0-rc.1
 
 The first candidate for 1.0. Apps can test it; other packages stay on 0.5 until the final version. The API

@@ -187,8 +187,10 @@ struct Projection {
             }
             let key = Self.contentKey(content, bytes: local.flatMap { parsed.bytes(in: $0) },
                 keys: keys, definitionNumber: number)
+            let alert = path.count == 1 ? node.alert : nil
             return .block(.init(id: id, sourceRange: range, content: content, utf8Range: bytes,
-                contentKey: key, alert: path.count == 1 ? node.alert?.kind : nil))
+                contentKey: key, alert: alert?.kind,
+                alertMarkerCount: alert?.markerInlineCount ?? 0))
         }
         func inline(_ content: PreparedInline.Content) -> ProjectedNode {
             let leaf: SemanticStyleContract.DocumentStyleRole?

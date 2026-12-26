@@ -39,6 +39,12 @@ package struct BlockDisplayProjection: Sendable, Identifiable {
     package let sourceRange: MarkdownSourceRange?
     package let content: Content
 
+    private init(id: PreparedNodeID, sourceRange: MarkdownSourceRange?, content: Content) {
+        self.id = id
+        self.sourceRange = sourceRange
+        self.content = content
+    }
+
     package init(_ block: PreparedBlock, configuration: MarkdownConfiguration) {
         id = block.id
         sourceRange = block.sourceRange
@@ -54,7 +60,12 @@ package struct BlockDisplayProjection: Sendable, Identifiable {
         case .thematicBreak:
             content = .thematicBreak
         case .quote(let blocks):
-            content = .quote(blocks.map { Self($0, configuration: configuration) })
+            var children = blocks.map { Self($0, configuration: configuration) }
+            if let alert = block.alert, let first = children.first, case .paragraph(let text) = first.content {
+                children[0] = Self(id: first.id, sourceRange: first.sourceRange,
+                    content: .paragraph(text.titled(alert, replacing: block.alertMarkerCount)))
+            }
+            content = .quote(children)
         case .list(let list):
             content = .list(.init(list, configuration: configuration))
         case .table(let table):

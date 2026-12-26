@@ -169,8 +169,19 @@ final class SemanticPlanStore {
     private(set) var builds = 0
     private(set) var hits = 0
     private(set) var displayBuilds = 0
+    private var definitions: [(revision: UUID, value: MathDefinitions)] = []
 
     init() {}
+
+    /// The macro definitions of a prepared document, collected once per
+    /// revision for every view of it.
+    func mathDefinitions(for document: PreparedMarkdownDocument) -> MathDefinitions {
+        if let entry = definitions.first(where: { $0.revision == document.revision }) { return entry.value }
+        let value = MathDefinitions(document)
+        if definitions.count >= Self.maximumDisplays { definitions.removeFirst() }
+        definitions.append((document.revision, value))
+        return value
+    }
 
     func plan(for key: SemanticPlanKey, build: () throws -> SemanticCompoundCompositionPlan)
         rethrows -> (plan: SemanticCompoundCompositionPlan, built: Bool) {
@@ -599,7 +610,8 @@ final class NativeSemanticDocumentSession {
     /// its presentation for a new document revision: no new layout, no
     /// artwork or code requests, no flash. Link activations are rebased to
     /// the current revision. Not kept when the block's images, endnote
-    /// navigation or any other input changed.
+    /// navigation, the macros defined before its formulas or any other
+    /// input changed.
     private func keep(_ inputs: NativeSemanticPresentationInputs) -> Bool {
         guard let current, let stage = lastStage, stage.token == generation, isReady,
               let newBlockID = inputs.request.block, let newDocument = inputs.request.prepared,
@@ -614,6 +626,11 @@ final class NativeSemanticDocumentSession {
         // matters to a block that has images.
         if inputs.imageCatalog != current.imageCatalog,
            !stage.shared.imageOccurrences(within: presentedBlockID).isEmpty { return false }
+        // A formula's artwork depends on the macros defined before it.
+        if stage.shared.richOccurrences(within: presentedBlockID).contains(where: {
+            $0.source.kind == .mathInline || $0.source.kind == .mathDisplay
+        }), plans.mathDefinitions(for: newDocument).sources(before: newBlockID)
+            != plans.mathDefinitions(for: presentedDocument).sources(before: presentedBlockID) { return false }
         // Endnote anchors and backlinks are revision-scoped scroll targets.
         if inputs.navigator != nil, stage.shared.involvesNotes(presentedBlockID) { return false }
         self.current = inputs
@@ -822,7 +839,8 @@ final class NativeSemanticDocumentSession {
         return RichArtifactRequest(content: occurrence.source,
             appearance: stage.inputs.mode == .dark ? .dark : .light,
             mathPointSize: (1...128).contains(explicit) ? explicit : style.pointSize,
-            foreground: style.ink)
+            foreground: style.ink,
+            mathDefinitions: plans.mathDefinitions(for: stage.display.document).sources(before: occurrence.id))
     }
 
     private func bindCachedArtwork(_ stage: Stage) {

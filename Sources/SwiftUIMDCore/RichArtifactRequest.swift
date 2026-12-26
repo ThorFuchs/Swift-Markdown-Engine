@@ -40,16 +40,22 @@ public struct RichArtifactRequest: Sendable, Hashable {
     /// role in the current colour mode. Nil asks the provider for its own
     /// appearance default (black on light, white on dark).
     public let foreground: SemanticStyleContract.ResolvedThemeColor?
+    /// The TeX of the earlier formulas in the document that define macros
+    /// with `\gdef`, `\xdef` or `\global`, in document order. A math provider
+    /// reads them before `content`. Always empty for other kinds.
+    public let mathDefinitions: [String]
 
     public init?(content: RichArtifactSource, appearance: RichArtifactAppearance = .light,
                  mathPointSize: Double = 18,
-                 foreground: SemanticStyleContract.ResolvedThemeColor? = nil) {
+                 foreground: SemanticStyleContract.ResolvedThemeColor? = nil,
+                 mathDefinitions: [String] = []) {
         guard !content.utf8.isEmpty, content.utf8.count <= content.kind.utf8Limit,
               mathPointSize.isFinite, (1...128).contains(mathPointSize) else { return nil }
         self.content = content
         self.appearance = appearance
         self.mathPointSize = mathPointSize
         self.foreground = foreground
+        self.mathDefinitions = content.kind == .mathInline || content.kind == .mathDisplay ? mathDefinitions : []
     }
 
     /// The ink as `#RRGGBB`: the foreground, or the appearance default.

@@ -60,7 +60,6 @@
       "id": "fourier",
       "file": "Docs/Site/documents/fourier.md",
       "theme": "Editorial",
-      "native": false,
       "title": "Fourier Series in Two Pages",
       "kind": "Lecture handout",
       "summary": "Macros, cases, aligned equations, a numbered formula and a matrix.",
