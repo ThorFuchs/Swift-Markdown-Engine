@@ -19,6 +19,7 @@
 
 - In the SwiftUI views a macro defined with `\gdef`, `\xdef` or `\global` now reaches the formulas after it, as in the
   exported formats. Editing the definition draws those formulas again.
+  A formula that only defines macros is no longer shown as its source.
 - The labels of Mermaid edges stand on the paper of the theme, not on a white or black box.
 
 ## 1.0.0-rc.1

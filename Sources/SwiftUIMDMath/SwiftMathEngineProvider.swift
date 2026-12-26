@@ -108,15 +108,25 @@ public final class SwiftMathEngineProvider: NativeRichArtifactProvider {
         // calling thread: one detached task per render, cancellation forwarded.
         let work = Task.detached(priority: .userInitiated) { () throws -> (output: Output, macros: Macros) in
             let macros = Self.macros(after: request.mathDefinitions, known: known, engine: engine)
-            let headless = RenderRequest(tex: request.content.source, mode: mode, output: .pdf(.stixTwo),
-                pointSize: request.mathPointSize, padding: 0,
-                // 0.2.0 (P0-7): the role's ink from the style.
-                foreground: Self.ink(request),
-                background: .clear, options: RenderOptions(macros: macros.values))
+            func headless(padding: Double) -> RenderRequest {
+                RenderRequest(tex: request.content.source, mode: mode, output: .pdf(.stixTwo),
+                    pointSize: request.mathPointSize, padding: padding,
+                    // 0.2.0 (P0-7): the role's ink from the style.
+                    foreground: Self.ink(request),
+                    background: .clear, options: RenderOptions(macros: macros.values))
+            }
             let result: RenderResult
             do {
-                result = try engine.render(headless)
+                result = try engine.render(headless(padding: 0))
             } catch let failure as FormulaFailure {
+                // A formula that only defines macros draws nothing, and the
+                // engine refuses an empty page. It becomes one clear point.
+                if failure.stage != .request, failure.stage != .source,
+                   let empty = try? engine.render(headless(padding: 0.5)), let viewport = empty.viewport,
+                   viewport.width <= 1 || viewport.height <= 1 {
+                    return (Output(pdf: empty.data, width: viewport.width, height: viewport.height,
+                                   baseline: viewport.baselineY), macros)
+                }
                 throw SwiftMathEngineProviderError.engineRefused(stage: failure.stage.rawValue,
                     message: String(failure.message.prefix(500)))
             }

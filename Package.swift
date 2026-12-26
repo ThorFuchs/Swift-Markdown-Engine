@@ -207,6 +207,7 @@ targets += [
         "SwiftUIMD", "SwiftUIMDCore",
         .product(name: "SwiftMathNative", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
     ]),
+    .testTarget(name: "SwiftUIMDMathTests", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDMath"]),
     .executableTarget(name: "SwiftUIMDSpecimen", dependencies: ["SwiftUIMD", "SwiftUIMDCore"]),
     .target(name: "SwiftUIMDEditor", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDEditorCore"]),
     .testTarget(name: "SwiftUIMDTests", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDEditor"]),
