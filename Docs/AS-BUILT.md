@@ -177,9 +177,8 @@ portable set. A change to that catalog still schedules Apple checks.
    first. `FrozenBuild.artifactStore()` binds every result to its occurrence and binds a request as a whole
    only when all its uses share one render key. `occurrence-binding-ambiguous` remains only for a use in no
    positioned block. The API change is additive; hosts that bind by request see no difference.
-2. **Builtin macro override.** Swift Math Engine 1.0.1 does not let an option macro replace the builtin
-   `\v` accent, which KaTeX does. Contexts and keys are correct; the rendering is a recorded known issue.
-   The fix belongs in Swift-Math-Engine.
+2. **Builtin macro override.** Resolved with Swift-Math-Engine 1.2.1: a macro of the document replaces every
+   builtin command, such as the accent `\v`, as in KaTeX.
 3. **Diagram fence languages.** The engine classifies `plantuml` and the other Swift-Diagrams fences as
    diagrams. Swift-MD's default options classify only `mermaid`; its old API is unchanged, so old clients
    still see PlantUML as code.
