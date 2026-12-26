@@ -101,9 +101,10 @@ private func pixels(_ pdf: Data) throws -> [UInt8] {
     let page = try #require(CGDataProvider(data: pdf as CFData).flatMap(CGPDFDocument.init)?.page(at: 1))
     let box = page.getBoxRect(.mediaBox)
     let width = Int(box.width.rounded(.up)), height = Int(box.height.rounded(.up))
+    let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
     let context = try #require(CGContext(
         data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-        space: #require(CGColorSpace(name: CGColorSpace.sRGB)), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
     context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
     context.fill(CGRect(x: 0, y: 0, width: width, height: height))
     context.translateBy(x: -box.minX, y: -box.minY)
@@ -159,8 +160,9 @@ private func drawn(_ pixels: [UInt8]) -> Double {
         #expect(try pixels(Data(#require(before.results[language]).get().data)) == old, "\(language)")
         #expect(try pixels(Data(#require(after.results[language]).get().data)) == new, "\(language)")
     }
-    // The boxes of a flowchart grow with their labels.
-    #expect(try #require(second["mermaid"]).width > #require(first["mermaid"]).width)
+    // The boxes of a flowchart grow with their labels. Mermaid gives short labels a minimum width, so compare the height.
+    let smallChart = try #require(first["mermaid"]), largeChart = try #require(second["mermaid"])
+    #expect(largeChart.height > smallChart.height)
     // The first style again is the first artwork again.
     let again = try await preview.artwork(small)
     #expect(try pixels(#require(again["mermaid"]).pdf) == pixels(#require(first["mermaid"]).pdf))
