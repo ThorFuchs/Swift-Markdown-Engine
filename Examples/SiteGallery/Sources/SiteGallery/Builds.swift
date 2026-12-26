@@ -53,7 +53,7 @@ struct Builder {
         request.providers.append(LocalMedia.catalog(for: snapshot, in: base))
         var raster: [ArtifactConverter] = []
         #if canImport(CoreGraphics)
-        raster.append(PDFRasterConverter.pdfToPNG)
+        raster.append(PDFRasterConverter.pdfToTransparentPNG)
         #endif
         let parts = await Compiler.buildTargets(
             snapshot, request: request, targets: targets, rasterConverters: raster)

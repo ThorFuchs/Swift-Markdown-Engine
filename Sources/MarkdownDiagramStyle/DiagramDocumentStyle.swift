@@ -9,7 +9,7 @@ import SwiftUIMDDocumentStyles
 
 /// The document style diagrams take on in light and dark mode, from the one
 /// stylesheet (DocumentStyles): the `diagram` role's font, size, ink and
-/// background, the rule color for lines, the accent and the data palette.
+/// background, the rule color for axes and grids, the accent and the data palette.
 /// The roles `diagram.node` to `diagram.legend` style the parts of a diagram.
 public struct DiagramDocumentStyle: Sendable, Hashable {
     /// The style for light mode.
@@ -34,8 +34,10 @@ public struct DiagramDocumentStyle: Sendable, Hashable {
     /// included.
     public init(_ theme: ResolvedTheme) {
         func style(_ mode: RichArtifactAppearance) -> DiagramStyle {
-            var style = Self.style(RichContentStyle(theme, mode: mode))
+            let content = RichContentStyle(theme, mode: mode)
+            var style = Self.style(content)
             style.parts = Self.parts(theme.mode(mode == .light ? .light : .dark))
+            Self.addEdges(to: &style.parts, content: content)
             return style
         }
         self.init(light: style(.light), dark: style(.dark))
@@ -66,9 +68,48 @@ public struct DiagramDocumentStyle: Sendable, Hashable {
         return style
     }
 
+    /// What every theme needs to say about edges, unless it does. The theme's
+    /// rule color is that of hairlines, but a connection has to be seen: it
+    /// gets a color between paper and ink, half of each as in
+    /// Swift-Diagram-Engine's own document styles, or more ink until it has
+    /// the contrast of 3 to 1 that WCAG 2 asks of graphics. The box behind its
+    /// label has the color of the paper; engines would use white or black.
+    static func addEdges(to parts: inout [DiagramPart: DiagramPartStyle], content: RichContentStyle) {
+        let paper = channels(content.diagram.background ?? content.paper)
+        let ink = channels(content.diagram.foreground ?? content.ink)
+        func color(_ channels: [Double]) -> DiagramColor {
+            DiagramColor(red: UInt8(channels[0]), green: UInt8(channels[1]), blue: UInt8(channels[2]))
+        }
+        if parts[.edge]?.lineColor == nil {
+            let blends = (8...16).map { step in
+                zip(paper, ink).map { ($0 + ($1 - $0) * Double(step) / 16).rounded() }
+            }
+            let line = blends.first { contrast($0, paper) >= 3 } ?? ink
+            parts[.edge, default: .init()].lineColor = color(line)
+        }
+        if parts[.edgeLabel]?.fill == nil { parts[.edgeLabel, default: .init()].fill = color(paper) }
+    }
+
+    /// Red, green and blue, 0 to 255.
+    private static func channels(_ color: SemanticStyleContract.ResolvedThemeColor) -> [Double] {
+        [16, 8, 0].map { Double((color.rgb >> $0) & 0xFF) }
+    }
+
+    /// The contrast of two colors as WCAG 2 defines it.
+    private static func contrast(_ a: [Double], _ b: [Double]) -> Double {
+        func luminance(_ channels: [Double]) -> Double {
+            let linear = channels.map { channel -> Double in
+                let value = channel / 255
+                return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+        }
+        let (x, y) = (luminance(a), luminance(b))
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
+
     /// The parts of a diagram that one mode of a theme styles. A part without
-    /// a style is left out and follows the general values, so a theme that
-    /// styles none keeps its identity. A gradient gives its first color, and
+    /// a style is left out and follows the general values. A gradient gives its first color, and
     /// a dashed or dotted line is drawn solid, because the engines' contract
     /// has neither.
     static func parts(_ mode: ResolvedThemeMode) -> [DiagramPart: DiagramPartStyle] {

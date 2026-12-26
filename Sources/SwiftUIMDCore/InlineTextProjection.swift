@@ -92,6 +92,26 @@ package struct InlineTextProjection: Sendable {
         }
     }
 
+    private init(runs: [InlineDisplayRun]) { self.runs = runs }
+
+    /// The first paragraph of a GitHub alert as readers see it: a strong
+    /// title on its own line in place of the `[!NOTE]` marker. The title is
+    /// English, as in the exported formats. Its runs keep the identities of
+    /// the marker's runs.
+    func titled(_ alert: MarkdownAlert.Kind, replacing count: Int) -> Self {
+        guard count > 0, count <= runs.count else { return self }
+        let marker = runs[0], end = runs[count - 1], rest = runs.dropFirst(count)
+        var title = [InlineDisplayRun(id: marker.id, sourceRange: marker.sourceRange,
+            text: alert.rawValue.prefix(1).uppercased() + alert.rawValue.dropFirst(), role: .text,
+            traits: marker.traits.union(.strong), semanticRolePath: marker.semanticRolePath + [.strong],
+            link: nil, formula: nil, image: nil)]
+        if !rest.isEmpty, end.id != marker.id {
+            title.append(InlineDisplayRun(id: end.id, sourceRange: end.sourceRange, text: "\n", role: .hardBreak,
+                traits: end.traits, semanticRolePath: end.semanticRolePath, link: nil, formula: nil, image: nil))
+        }
+        return Self(runs: title + rest)
+    }
+
     // The prepared IR is bounded by NR01. Alt text is a label, not a new
     // content view; nested images contribute their alt, never their URL.
     private static func altText(_ content: [PreparedInline]) -> String {

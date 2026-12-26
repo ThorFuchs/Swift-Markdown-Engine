@@ -25,7 +25,8 @@ public struct SwiftMathEngineStatistics: Sendable, Equatable {
 /// NR07C/NR10.4: native math artwork and metrics from Swift Math Engine 1.0
 /// (its single public TeX source profile, STIX Two OpenType PDF output). Markdown math
 /// recognition stays in SwiftGFM. The engine receives only the typed formula
-/// literal, mode, point size and appearance colour.
+/// literal, the macros earlier formulas of the document define, mode, point
+/// size and appearance colour.
 @MainActor
 public final class SwiftMathEngineProvider: NativeRichArtifactProvider {
     public nonisolated static let revision =
@@ -42,6 +43,12 @@ public final class SwiftMathEngineProvider: NativeRichArtifactProvider {
         let baseline: Double
     }
 
+    /// The macros after a run of defining formulas.
+    private struct Macros: Sendable {
+        let definitions: [String]
+        let values: [String: String]
+    }
+
     private static let maximumEntries = 16
     private static let maximumBytes = 16 * 1024 * 1024
     private let engine = FormulaRenderer(fontResources: .packaged)
@@ -49,6 +56,7 @@ public final class SwiftMathEngineProvider: NativeRichArtifactProvider {
     private var bytes = 0
     private var hits = 0
     private var calls = 0
+    private var macros = Macros(definitions: [], values: [:])
 
     public init() {}
 
@@ -62,6 +70,21 @@ public final class SwiftMathEngineProvider: NativeRichArtifactProvider {
         let rgb = request.foreground?.rgb ?? (request.appearance == .dark ? 0xFFFFFF : 0x000000)
         return RGBAColor(red: Double((rgb >> 16) & 0xFF) / 255, green: Double((rgb >> 8) & 0xFF) / 255,
             blue: Double(rgb & 0xFF) / 255)
+    }
+
+    /// Reads defining formulas in document order, continuing after those
+    /// `known` already covers. A formula that fails keeps what it defined
+    /// before the error, as in the document compiler.
+    private nonisolated static func macros(after definitions: [String], known: Macros, engine: FormulaRenderer) -> Macros {
+        guard definitions != known.definitions else { return known }
+        let continues = definitions.starts(with: known.definitions)
+        var values = continues ? known.values : [:]
+        for tex in definitions.dropFirst(continues ? known.definitions.count : 0) {
+            let request = RenderRequest(tex: tex, mode: .display, output: .presentationMathML(),
+                options: RenderOptions(macros: values, throwOnError: false))
+            if let result = try? engine.render(request) { values = result.macros }
+        }
+        return Macros(definitions: definitions, values: values)
     }
 
     public func render(_ request: RichArtifactRequest) async throws -> NativeRichPDF {
@@ -79,32 +102,46 @@ public final class SwiftMathEngineProvider: NativeRichArtifactProvider {
             return entry.value
         }
         calls += 1
-        let headless = RenderRequest(tex: request.content.source, mode: mode, output: .pdf(.stixTwo),
-            pointSize: request.mathPointSize, padding: 0,
-            // 0.2.0 (P0-7): the role's ink from the style.
-            foreground: Self.ink(request),
-            background: .clear)
         let engine = self.engine
+        let known = macros
         // The engine is synchronous and keeps its native resources on the
         // calling thread: one detached task per render, cancellation forwarded.
-        let work = Task.detached(priority: .userInitiated) { () throws -> Output in
+        let work = Task.detached(priority: .userInitiated) { () throws -> (output: Output, macros: Macros) in
+            let macros = Self.macros(after: request.mathDefinitions, known: known, engine: engine)
+            func headless(padding: Double) -> RenderRequest {
+                RenderRequest(tex: request.content.source, mode: mode, output: .pdf(.stixTwo),
+                    pointSize: request.mathPointSize, padding: padding,
+                    // 0.2.0 (P0-7): the role's ink from the style.
+                    foreground: Self.ink(request),
+                    background: .clear, options: RenderOptions(macros: macros.values))
+            }
             let result: RenderResult
             do {
-                result = try engine.render(headless)
+                result = try engine.render(headless(padding: 0))
             } catch let failure as FormulaFailure {
+                // A formula that only defines macros draws nothing, and the
+                // engine refuses an empty page. It becomes one clear point.
+                if failure.stage != .request, failure.stage != .source,
+                   let empty = try? engine.render(headless(padding: 0.5)), let viewport = empty.viewport,
+                   viewport.width <= 1 || viewport.height <= 1 {
+                    return (Output(pdf: empty.data, width: viewport.width, height: viewport.height,
+                                   baseline: viewport.baselineY), macros)
+                }
                 throw SwiftMathEngineProviderError.engineRefused(stage: failure.stage.rawValue,
                     message: String(failure.message.prefix(500)))
             }
             guard let viewport = result.viewport else { throw SwiftMathEngineProviderError.missingGeometry }
-            return Output(pdf: result.data, width: viewport.width, height: viewport.height,
-                          baseline: viewport.baselineY)
+            return (Output(pdf: result.data, width: viewport.width, height: viewport.height,
+                           baseline: viewport.baselineY), macros)
         }
-        let output = try await withTaskCancellationHandler {
+        let (output, macros) = try await withTaskCancellationHandler {
             try await work.value
         } onCancel: {
             work.cancel()
         }
         try Task.checkCancellation()
+        // Formulas before the first definition do not drop what is known.
+        if !macros.definitions.isEmpty { self.macros = macros }
         let value = try NativeRichPDF(request: request, pdf: output.pdf, width: output.width,
                                       height: output.height, baseline: output.baseline)
         if let existing = cache.firstIndex(where: { $0.key == request }) {

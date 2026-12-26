@@ -323,7 +323,8 @@ private struct Relocation {
             content = .footnoteDefinition(literal: literal, blocks: blocks.map(block))
         }
         return PreparedBlock(id: id(value.id), sourceRange: value.sourceRange, content: content,
-                             utf8Range: bytes(value.utf8Range), contentKey: value.contentKey, alert: value.alert)
+                             utf8Range: bytes(value.utf8Range), contentKey: value.contentKey, alert: value.alert,
+                             alertMarkerCount: value.alertMarkerCount)
     }
 
     func inline(_ value: PreparedInline) -> PreparedInline {

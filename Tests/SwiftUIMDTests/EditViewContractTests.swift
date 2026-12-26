@@ -278,6 +278,32 @@ private func editInputs(_ request: SemanticMarkdownRequest, width: Double = 480,
     #expect(sessions[2].statistics().keptPresentations == 1)
 }
 
+// A macro defined before a formula is an input of its artwork: the block
+// itself did not change, but its artwork did.
+@Test @MainActor func aChangedMacroPresentsLaterFormulasAgain() async throws {
+    _ = NSApplication.shared
+    let style = try SemanticStyleSnapshot.canonicalDefault()
+    func prepare(_ body: String) throws -> PreparedMarkdownDocument {
+        try MarkdownPreparer().prepare("Let $\\gdef\\R{\(body)}$.\n\nThen $\\R$.\n\nPlain.\n", mathRecognition: .enabled)
+    }
+    let before = try prepare("a"), after = try prepare("b")
+    #expect(before.blocks[1].contentKey == after.blocks[1].contentKey)
+    let provider = RecordingProvider()
+    for (index, kept) in [(1, 0), (2, 1)] {
+        let session = NativeSemanticDocumentSession(plans: SemanticPlanStore(), engines: MarkdownEngineHost())
+        for document in [before, after] {
+            let key = editInputs(SemanticMarkdownRequest(document: document, block: document.blocks[index].id,
+                style: style), rich: ObjectIdentifier(provider))
+            session.present(key, resources: nil, highlighting: nil, richProvider: provider)
+            await session.load(key, resources: nil, highlighting: nil, richProvider: provider)
+            _ = try ready(session, key)
+        }
+        #expect(session.statistics().keptPresentations == kept)
+    }
+    #expect(provider.requests.map(\.content.source) == ["\\R", "\\R"])
+    #expect(provider.requests.map(\.mathDefinitions) == [["\\gdef\\R{a}"], ["\\gdef\\R{b}"]])
+}
+
 // P0-3: a view that first saw `.loading` for the new revision observes the
 // kept presentation (it is republished), and a document-flow gap follows the
 // new previous block.

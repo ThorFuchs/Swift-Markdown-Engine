@@ -115,3 +115,28 @@ import Testing
     #expect(applied == 24 + 32 + 9.6)
     #expect(SemanticSequenceEdges.edges(for: .document(UUID())) == .suppressed)
 }
+
+@Test func alertsShowTheirTitleInsteadOfTheMarker() throws {
+    let document = try MarkdownPreparer().prepare("""
+    > [!WARNING]
+    > Hot *surface*.
+    >
+    > More.
+
+    > [!TIP]
+    >
+    > - item
+
+    > Plain [!NOTE]
+    """)
+    #expect(document.textContainers().map(\.text) ==
+        ["Warning\nHot surface.", "More.", "Tip", "item", "Plain [!NOTE]"])
+    let display = PreparedDisplayDocument(document)
+    guard case .quote(let children) = display.blocks[0].content, case .paragraph(let text) = children[0].content else {
+        Issue.record("Expected the alert's first paragraph"); return
+    }
+    #expect(text.runs[0].semanticRolePath == [.strong])
+    #expect(Set(text.runs.map(\.id)).count == text.runs.count)
+    // The prepared content keeps the author's marker.
+    #expect(document.source(of: document.blocks[0])?.contains("[!WARNING]") == true)
+}

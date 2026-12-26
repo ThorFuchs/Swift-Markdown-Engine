@@ -120,8 +120,12 @@ public struct PreparedBlock: Sendable, Identifiable {
     /// revisions. See ``BlockContentKey``.
     public let contentKey: BlockContentKey
     /// 0.2.0: the GitHub alert of a top-level block quote (`> [!NOTE]`),
-    /// recognized by Swift-GFM 1.3.0. The quote's content is unchanged.
+    /// recognized by Swift-GFM 1.3.0. The quote's content still begins with
+    /// the marker; the views show the alert's title in its place.
     public let alert: MarkdownAlert.Kind?
+    /// How many leading inlines of the alert's first paragraph are the
+    /// marker and the line break after it. Zero without an alert.
+    package let alertMarkerCount: Int
 
     /// Whether the block only holds the comments that mark pages for exports, such as
     /// `<!-- page: landscape -->`. Views of a whole document leave it out. A misspelled comment is no mark, so its

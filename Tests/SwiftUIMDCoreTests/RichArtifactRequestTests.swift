@@ -96,3 +96,35 @@ import Testing
     let id = light.richOccurrences[1].id
     #expect(light.artworkStyle(for: id).ink != dark.artworkStyle(for: id).ink)
 }
+
+@Test func mathDefinitionsReachOnlyLaterFormulas() throws {
+    let markdown = #"""
+    First $a$.
+
+    > $\gdef\R{\mathbb{R}}$ then $\R$
+
+    ```math
+    \global\let\v\vec
+    ```
+
+    `\gdef\no{x}` and $\def\local{y}\local$
+
+    $$
+    \v{x} \in \R
+    $$
+    """#
+    let document = try MarkdownPreparer().prepare(markdown, mathRecognition: .enabled)
+    let definitions = MathDefinitions(document)
+    let plan = try #require(SemanticCompoundCompositionPlan.prepare(PreparedDisplayDocument(document),
+        selection: SemanticStyleSelection(snapshot: .canonicalDefault(), mode: .light, adjustments: .init())))
+    let first = #"\gdef\R{\mathbb{R}}"#, second = "\\global\\let\\v\\vec\n"
+    #expect(plan.richOccurrences.map { definitions.sources(before: $0.id) } ==
+        [[], [], [first], [first], [first, second], [first, second]])
+    #expect(MathDefinitions(try MarkdownPreparer().prepare("$x$", mathRecognition: .enabled)).isEmpty)
+
+    let source = RichArtifactSource(kind: .mathInline, source: #"\R"#)
+    #expect(RichArtifactRequest(content: source) != RichArtifactRequest(content: source, mathDefinitions: [first]))
+    // The definitions of a document never split the artwork of its diagrams.
+    let diagram = RichArtifactSource(kind: .mermaid, source: "graph LR")
+    #expect(RichArtifactRequest(content: diagram) == RichArtifactRequest(content: diagram, mathDefinitions: [first]))
+}
