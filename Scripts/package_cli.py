@@ -110,7 +110,7 @@ def stage(system, products, scratch, directory):
             raise SystemExit('The program needs libraries that macOS does not have: ' + ', '.join(foreign))
     elif 'INTERP' in subprocess.check_output(['readelf', '--program-headers', str(program)], text=True):
         raise SystemExit('The program is not linked statically')
-    if str(ROOT).encode() in program.read_bytes():
+    if f'{ROOT}/'.encode() in program.read_bytes():
         raise SystemExit('The program contains the path of this checkout')
     for name in ['LICENSE', 'NOTICE']:
         shutil.copyfile(ROOT / name, directory / name)

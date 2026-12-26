@@ -45,7 +45,7 @@ jobs:
       # Official Swift 6.4.2 image and the static Linux SDK of the same release.
       - name: Build and pack
         run: |
-          docker run --rm -v "$PWD:/work" -w /work -e PYTHONDONTWRITEBYTECODE \
+          docker run --rm -v "$PWD:/mdc-checkout" -w /mdc-checkout -e PYTHONDONTWRITEBYTECODE \
             swift@sha256:5408ce10d07548a13a8ac8c7485d10ed3bd2f7740cc01f5e9c0fd3dd38f06705 \
             sh -euc '
               swift sdk install https://download.swift.org/swift-6.4.2-release/static-sdk/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE_static-linux-0.1.0.artifactbundle.tar.gz \
