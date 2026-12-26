@@ -4,6 +4,8 @@
 
 ### Added
 
+- Scripts and a workflow that pack `mdc` for macOS and Linux, for people without Swift. The Linux programs are linked
+  statically and run on any distribution. See [Finished programs](Docs/CLI-PROGRAMS.md).
 - `RichArtifactRequest.mathDefinitions`: the earlier formulas of the document that define macros. Artwork providers of
   your own can read them before the formula.
 - `PDFRasterConverter.pdfToTransparentPNG` for Word documents with a theme. `pdfToPNG` puts a white box on tinted paper.
