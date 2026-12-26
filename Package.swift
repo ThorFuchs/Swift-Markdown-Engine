@@ -213,8 +213,11 @@ targets += [
     .testTarget(name: "SwiftUIMDTests", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDEditor"]),
     .testTarget(name: "SwiftUIMDDiagramsTests", dependencies: [
         "SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDDiagrams", "SwiftUIMDDocumentStyles",
+        "MarkdownArtifacts", "MarkdownEngineDiagrams", "MarkdownSemantics",
         .product(name: "DocumentStyles", package: "Swift-Styles"),
         .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
+        .product(name: "DiagramRuntime", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
+        .product(name: "DiagramEngines", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
     ]),
 ]
 #endif
