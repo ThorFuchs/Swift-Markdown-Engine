@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Adapted from Swift-JSON's test_cli_program.sh; Copyright 2026 Thor Fuchs.
 # Installs a packaged mdc into an empty directory and runs it there with an empty
-# environment. Needs only sh, tar and coreutils, so it runs in a fresh system image:
+# environment. Needs only sh, tar, grep, sed and coreutils, so it runs in a fresh system image:
 #   docker run --rm --network none -v "$PWD:/w:ro" debian:12-slim sh /w/Scripts/test_cli_program.sh /w/swift-markdown-….tar.gz
 set -eu
 archive=$1
@@ -42,7 +42,7 @@ contains all/index.html '<mfrac'
 contains all/index.html 'Straße'
 [ "$(head -c 5 all/document.pdf)" = '%PDF-' ]
 check link 0 'published html to linked' swift-markdown build formula.md -o linked --target html --strict
-cmp all/index.html linked/index.html
+[ "$(cat all/index.html)" = "$(cat linked/index.html)" ] || { echo "FAILED: the linked program writes something else"; exit 1; }
 check check 0 '' mdc check formula.md --target "$all"
 printf '# D\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\n```dot\ndigraph { A -> B }\n```\n' >diagram.md
 if [ "$(uname)" = Darwin ]; then
