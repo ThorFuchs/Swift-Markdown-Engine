@@ -17,6 +17,8 @@ struct BuildReport: Encodable {
         var severity: String
         var code: String
         var message: String
+        /// The formats that reported it, in the order of `OutputTarget`.
+        var targets: [String]
     }
     var files: [String]
     var notes: [Note]
@@ -56,9 +58,21 @@ struct Builder {
         let parts = await Compiler.buildTargets(
             snapshot, request: request, targets: targets, rasterConverters: raster)
         let diagnostics = try Publisher.publish(parts, to: out)
+        // Publishing reports a message once for all formats. The site names the formats, so it asks each.
+        var reporting: [String: Set<OutputTarget>] = [:]
+        for (build, targets) in diagnostics.isEmpty ? [] : parts {
+            for target in targets {
+                for diagnostic in try build.write(target).diagnostics {
+                    reporting["\(diagnostic.code) \(diagnostic.message)", default: []].insert(target)
+                }
+            }
+        }
         var seen = Set<String>()
-        let notes = diagnostics.filter { seen.insert("\($0.code) \($0.message)").inserted }.map {
-            BuildReport.Note(severity: $0.severity.rawValue, code: $0.code, message: $0.message)
+        let notes = diagnostics.filter { seen.insert("\($0.code) \($0.message)").inserted }.map { diagnostic in
+            let targets = reporting["\(diagnostic.code) \(diagnostic.message)"] ?? []
+            return BuildReport.Note(
+                severity: diagnostic.severity.rawValue, code: diagnostic.code, message: diagnostic.message,
+                targets: OutputTarget.allCases.filter(targets.contains).map(\.rawValue))
         }
         let files = try FileManager.default.subpathsOfDirectory(atPath: out.path).sorted().filter {
             var directory: ObjCBool = false

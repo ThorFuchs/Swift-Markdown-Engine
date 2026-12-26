@@ -20,6 +20,7 @@ struct Gallery: Decodable {
         var theme: String
         var title: String
         var contents: Int?
+        var native: Bool?
     }
     struct Wall: Decodable {
         var document: String

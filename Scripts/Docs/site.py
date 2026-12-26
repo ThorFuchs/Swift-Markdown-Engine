@@ -420,9 +420,20 @@ class Site:
         return excerpt(body, lines, 150)
 
     def reports(self, name):
-        """(code, message) that a build reported, once each, without those for diagrams of a build that can't draw."""
+        """The list items for what a build reported, each with the formats that reported it."""
         notes = self.made[name.split('/')[0]][name.split('/', 1)[1]]['notes']
-        return list(dict.fromkeys((n['code'], n['message']) for n in notes))
+        titles = {f['id']: f['title'] for f in self.formats}
+        items = []
+        for note in notes:
+            formats = [titles[t] for t in note['targets'] if t in titles]
+            where = 'Every format' if len(formats) >= len(self.written_formats(name)) else ', '.join(formats)
+            items.append(f'<li><strong>{esc(where)}:</strong> {esc(note["message"])} <code>{esc(note["code"])}</code></li>')
+        return ''.join(items)
+
+    def written_formats(self, name):
+        """The formats that the build `name` wrote."""
+        files = self.made[name.split('/')[0]][name.split('/', 1)[1]]['files']
+        return [f['id'] for f in self.formats if f['file'] in files]
 
     def downloads(self, document, entry):
         file = entry['file']
@@ -489,7 +500,7 @@ class Site:
                  ('LaTeX', latex_body(read(os.path.join(folder, 'document.tex')))), ('Text', read(os.path.join(folder, 'document.txt')).strip('\n'))]
         outputs = ''.join(f'<details name="{name}-output"><summary>{label}</summary>{self.code(excerpt(text, 40, 400), f"{item["title"]} as {label}")}</details>'
                           for label, text in shown)
-        notes = ''.join(f'<li><code>{esc(code)}</code> {esc(message)}</li>' for code, message in self.reports(f'syntax/{name}/light'))
+        notes = self.reports(f'syntax/{name}/light')
         messages = f'\n        <div class="messages"><strong>The build reports</strong><ul>{notes}</ul></div>' if notes else ''
         width, height = self.sizes[f'syntax/{name}/light.webp']
         paper = ' paper' if item.get('picture') and height > width else ''
@@ -538,15 +549,17 @@ class Site:
             f'<span class="label"><strong>{esc(d["title"])}</strong><span class="abstract">{esc(d["summary"])}</span></span></a></li>'
             for d in self.gallery['documents'])
 
-    def gallery_views(self):
+    def gallery_views(self, document):
         views = [('pdf', 'PDF'), ('html', 'Web page'), ('epub', 'E-book'), ('docx', 'Word'), ('odt', 'OpenDocument')]
-        return ([('native', 'SwiftUI view')] if 'native' in self.flags else []) + views
+        if 'native' in self.flags and document.get('native', True):
+            views.insert(1, ('native', 'SwiftUI view'))
+        return views
 
     def gallery_documents(self):
         parts = []
         for place, document in enumerate(self.gallery['documents']):
             name, panels = document['id'], []
-            for view, label in self.gallery_views():
+            for view, label in self.gallery_views(document):
                 if view == 'native':
                     pages = [f'native/{name}-{{mode}}']
                 else:
@@ -556,13 +569,12 @@ class Site:
                 shots = ''.join(f'<li>{self.picture(p, document["alt"] if i == 0 else f"{document["title"]}, page {i + 1}")}</li>' for i, p in enumerate(pages))
                 panels.append(f'      <div class="view {view}" data-view="{view}"><h4>{label}</h4><ul class="pages" tabindex="0" aria-label="{esc(document["title"])} as {label}">{shots}</ul></div>')
             choices = ''.join(f'<label><input type="radio" name="view-{name}" value="{view}"{" checked" if i == 0 else ""}>{label}</label>'
-                              for i, (view, label) in enumerate(self.gallery_views()))
+                              for i, (view, label) in enumerate(self.gallery_views(document)))
             files = ''.join(f'<li><strong>{esc(f["title"])}</strong> {self.downloads(document, f)}</li>' for f in self.formats)
             notes = self.reports(f'documents/{name}/light')
             messages = ''
             if notes:
-                messages = '\n      <details><summary>What the build reports</summary><ul class="reports">' + ''.join(
-                    f'<li><code>{esc(c)}</code> {esc(m)}</li>' for c, m in notes) + '</ul></details>'
+                messages = '\n      <details><summary>What the build reports</summary><ul class="reports">' + notes + '</ul></details>'
             parts.append(f'''<section id="{name}" class="band{" alt" if place % 2 else ""} specimen" aria-labelledby="{name}-title">
   <div class="wrap">
     <p class="eyebrow">{esc(document["kind"])} · theme {esc(document["theme"])}</p>

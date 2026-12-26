@@ -28,7 +28,9 @@ enum NativeViews {
             CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil)
         }
         var names: [String] = []
-        for document in gallery.documents {
+        // The view typesets each formula on its own, so a macro that one formula defines does not
+        // reach the next. gallery.json leaves such a document out.
+        for document in gallery.documents where document.native ?? true {
             let theme = try SiteTheme(named: document.theme, gallery: gallery).resolved
             let url = root.appendingPathComponent(document.file)
             let source = try SourceText(bytes: Array(Data(contentsOf: url)))
@@ -45,8 +47,12 @@ enum NativeViews {
                 let paper = theme.mode(mode == "light" ? .light : .dark).paper.hex
                 let view = MarkdownView(document: prepared, style: style)
                     .markdownEngineCatalog(catalog)
+                    .markdownSpecialContentAdmission(.standardWithDiagrams)
                     .markdownCodeThemes(light: code(theme, .light), dark: code(theme, .dark))
                     .nativeImageResources(images)
+                    // Its own height, as in a scroll view. In a fixed height, formulas and diagrams
+                    // give way first and shrink to nothing.
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(36)
                     .frame(width: size.width, height: size.height, alignment: .top)
                     .background(color(paper))
