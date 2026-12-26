@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+
+### Changed
+
+- Swift-Styles is accepted up to 2.0.0, so that its version 1.0.0 fits this version. Nothing else changes.
+
 ## 0.5.0
 
 ### Added
