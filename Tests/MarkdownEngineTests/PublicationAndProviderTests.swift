@@ -169,19 +169,9 @@ import Testing
         #expect(Set(uses.compactMap(\.span)).count == 3, "each occurrence keeps its own location")
 
         let rendered = try uses.map { String(decoding: try build.result(for: $0.id)!.get().data, as: UTF8.self) }
-        let expectation = {
-            #expect(rendered[0].contains("<mi>a</mi>"))
-            #expect(rendered[1].contains("<mi>b</mi>"))
-            #expect(rendered[2].contains("<mi>b</mi>"))
-        }
-        if name == "v" {
-            // KaTeX lets option macros override the builtin \\v accent; Swift Math
-            // Engine 1.0.1 keeps the accent. A provider divergence, not an
-            // ordering one: the contexts and keys above are already correct.
-            withKnownIssue("Swift-Math-Engine 1.0.1: option macros do not override builtin \\v") { expectation() }
-        } else {
-            expectation()
-        }
+        #expect(rendered[0].contains("<mi>a</mi>"))
+        #expect(rendered[1].contains("<mi>b</mi>"))
+        #expect(rendered[2].contains("<mi>b</mi>"))
 
         // Writers bind each use to its own artwork, the footnote's included.
         let (_, binding) = build.artifactStore()
