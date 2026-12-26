@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc.1
+
+The first candidate for 1.0. Apps can test it; other packages stay on 0.5 until the final version. The API
+follows semantic versioning from 1.0.0 on, except for the products that the README names under Stability.
 
 ### Added
 
@@ -23,6 +26,7 @@
 - `build` refuses a directory that holds other files, because a build replaces the whole directory. `--force` allows it.
 - `StoredZIPArchive` is no longer public in `SwiftMD`. It was an alias of the type in Swift-ZIP, which is below 1.0;
   import `ZIPFormat` from there instead.
+- Swift-Styles is accepted up to 2.0.0, so an app can move to Swift-Styles 1.0 with this package.
 - The command line takes Word equations from `SwiftMathOMMLConverter`. A strict DOCX build now refuses a formula that
   Word cannot show completely, such as an array with rules. `MathMLToOMML` dropped the rules without a word.
 
