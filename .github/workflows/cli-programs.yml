@@ -1,0 +1,97 @@
+# Builds mdc for people without Swift, installs it on fresh systems and keeps the archives
+# as workflow artifacts. It never publishes; attaching the archives to a release is a
+# maintainer action (Docs/CLI-PROGRAMS.md).
+name: CLI programs
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/cli-programs.yml
+      - Scripts/package_cli.py
+      - Scripts/test_cli_program.sh
+      - Package.swift
+      - Package.resolved
+      - Sources/MarkdownCLI/**
+      - Sources/MarkdownCommandLine/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  linux:
+    name: Program / linux-${{ matrix.architecture }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: x86_64
+            runner: ubuntu-24.04
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Official Swift 6.4.2 image and the static Linux SDK of the same release.
+      - name: Build and pack
+        run: |
+          docker run --rm -v "$PWD:/mdc-checkout" -w /mdc-checkout -e PYTHONDONTWRITEBYTECODE \
+            swift@sha256:5408ce10d07548a13a8ac8c7485d10ed3bd2f7740cc01f5e9c0fd3dd38f06705 \
+            sh -euc '
+              swift sdk install https://download.swift.org/swift-6.4.2-release/static-sdk/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE_static-linux-0.1.0.artifactbundle.tar.gz \
+                --checksum 3786b179936d9cc9e266dd506bd1654176358d7b25288e243359f4d17cc4dc5a
+              python3 -B Scripts/package_cli.py'
+      # Fresh images without Swift, the network or this checkout's build products.
+      - name: Install on Ubuntu 22.04, Debian 12 and AlmaLinux 9
+        run: |
+          for image in \
+            ubuntu@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f \
+            debian@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c \
+            almalinux@sha256:02df05719ef287ebd0df0a1eedb9172a00bd70703aed7b25660e426b8e0d6047; do
+            docker run --rm --network none \
+              -v "$PWD/Scripts/test_cli_program.sh:/test.sh:ro" -v "$PWD/.build/cli-programs:/programs:ro" \
+              "$image" sh -c 'sh /test.sh /programs/swift-markdown-*.tar.gz'
+          done
+      - name: Retain the program
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mdc-program-linux-${{ matrix.architecture }}
+          path: .build/cli-programs/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
+  macos:
+    name: Program / macos-arm64
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and pack
+        run: python3 -B Scripts/package_cli.py
+      - name: Install into an empty directory
+        run: |
+          rm -rf .build/cli-program-build
+          sh Scripts/test_cli_program.sh .build/cli-programs/swift-markdown-*.tar.gz
+      - name: Retain the program
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mdc-program-macos-arm64
+          path: .build/cli-programs/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30

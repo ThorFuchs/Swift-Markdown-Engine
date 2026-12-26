@@ -68,6 +68,7 @@ until 1.0.0.
 ## Documentation
 
 - [Architecture](Docs/Architecture.md)
+- [Finished programs](Docs/CLI-PROGRAMS.md) of `mdc` for macOS and Linux
 - [Three small programs to start from](Examples/QuickStart/Sources)
 - [Documentation site: preview, checks and publishing](Docs/DOCS-SITE.md)
 - [Contributor brief and first runnable example](AGENTS.md)

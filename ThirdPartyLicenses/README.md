@@ -11,3 +11,7 @@ Swift-MD depends on one package, Swift-GFM, which includes cmark-gfm.
 `Vendor/GitHubCMark/COPYING` corresponds to `cmark-gfm-COPYING.txt` here.
 `Package.resolved` pins the exact version. Review these notices again when a
 dependency changes.
+
+`StaticLinux` holds the licenses of what the finished Linux programs link in from Swift 6.4.2's static Linux SDK:
+the Swift runtime and Foundation, ICU, libxml2, musl, musl-fts, mimalloc and LLVM's C++ runtime.
+`Scripts/package_cli.py` adds them to the archives, with the licenses of every package in the program's graph.
