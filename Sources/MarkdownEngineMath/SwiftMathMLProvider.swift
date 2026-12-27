@@ -6,7 +6,7 @@ import SwiftMathML
 
 /// The Swift-Math-Engine release this package resolves; part of every math
 /// render key. `PackageResolutionTests` checks it against Package.resolved.
-public let swiftMathEngineVersion = "1.2.0"
+public let swiftMathEngineVersion = "1.2.1"
 
 /// Presentation MathML from Swift Math Engine's portable `MathMLEngine`, a
 /// real provider on every platform.

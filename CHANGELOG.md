@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1
+
+### Changed
+
+- The package accepts Swift-Styles from 0.5.0 up to, but excluding, 2.0.0.
+  This lets apps keep the 0.5 compiler while adopting Swift-Styles 1.x.
+- Require Swift Math Engine 1.2.1 to match the math render key and allow document macros to replace built-in accents.
+
 ## 0.5.0
 
 ### Added
