@@ -18,9 +18,7 @@ defaults:
     shell: bash
 
 concurrency:
-  # A newer commit of a pull request replaces the older run. On main a running check finishes,
-  # and of the waiting ones only the newest stays, so merges don't queue up on the Mac runners.
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -106,8 +104,11 @@ jobs:
           echo "apple=$apple" >> "$GITHUB_OUTPUT"
 
   apple:
-    needs: scope
-    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.apple != 'false') }}
+    needs: [scope, linux]
+    if: >-
+      ${{ !cancelled() &&
+          needs.linux.result == 'success' &&
+          (needs.scope.result != 'success' || needs.scope.outputs.apple != 'false') }}
     name: Apple platforms / Xcode 27.2
     runs-on: xcode-27
     timeout-minutes: 60
@@ -146,3 +147,18 @@ jobs:
         with:
           name: evidence-apple
           path: evidence-out
+
+  platform-result:
+    name: Markdown platform qualification
+    needs: [scope, linux, apple]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require each applicable check
+        env:
+          PASSED: >-
+            ${{ needs.scope.result == 'success' &&
+                needs.linux.result == 'success' &&
+                needs.apple.result == (needs.scope.outputs.apple == 'false' && 'skipped' || 'success') }}
+        run: test "$PASSED" = true
