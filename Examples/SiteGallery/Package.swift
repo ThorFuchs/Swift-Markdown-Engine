@@ -37,7 +37,7 @@ let package = Package(
     platforms: [.macOS(.v15)],
     dependencies: [
         .package(name: "Swift-Markdown-Engine", path: "../.."),
-        .package(url: "https://github.com/ThorFuchs/Swift-Styles.git", from: "0.5.0"),
+        .package(url: "https://github.com/ThorFuchs/Swift-Styles.git", "0.5.0"..<"2.0.0"),
         .package(url: "https://github.com/ThorFuchs/Swift-Fonts.git", "0.1.0"..<"2.0.0"),
         .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", from: "0.8.0"),
     ],

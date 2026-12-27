@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc.2
+
+The second candidate for 1.0. It fixes what the first one showed wrongly and requires Swift-Styles 1.0.
 
 ### Added
 
@@ -12,6 +14,7 @@
 
 ### Changed
 
+- Swift-Styles is required from 1.0.0. The `DocumentStyles` types in the API are stable now.
 - Diagrams in a theme draw their edges in a color between ink and paper with a contrast of at least 3 to 1. They had
   the color of the theme's hairlines and were hard to see. A theme that styles `diagram.edge` keeps its color.
 - The SwiftUI views show the title of a GitHub alert, such as "Note", instead of the `[!NOTE]` marker.
