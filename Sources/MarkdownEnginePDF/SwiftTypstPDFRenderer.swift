@@ -33,7 +33,10 @@ public enum SwiftTypstPDFRenderer {
         PDFRenderer(name: "Swift-Typst", version: "Typst \(TypstCompiler.engineVersion)") { main, files in
             var projectFiles: [String: TypstFile] = ["main.typ": .text(main)]
             for (path, data) in files { projectFiles[path] = .bytes(Data(data)) }
-            let theme = files["theme.typ"].map { [$0] } ?? []
+            let theme = ["theme.typ", "supplement.typ"].compactMap { files[$0] }
+            // In a fixed order, because the first of two equal faces counts.
+            let fonts = fonts + files.filter { $0.key.hasPrefix(PDFRenderer.fontFolder) }
+                .sorted { $0.key < $1.key }.map { Data($0.value) }
             let options = TypstCompileOptions(
                 clock: .unavailable,
                 pdf: TypstPDFOptions(creationDate: nil, identifier: "fnv1a:\(digest([Array(main.utf8)] + theme + fonts.map { Array($0) }))"),

@@ -52,8 +52,13 @@ public struct CompilationRequest: Sendable {
     /// `theme.sty` and then needs LuaLaTeX. In DOCX and ODT the theme
     /// becomes the named styles, and its text size replaces that of
     /// ``pageSetup``. Typst gets a `theme.typ`, and PDF is typeset with it.
-    /// Fonts are named, not embedded: give the PDF renderer the files.
+    /// Fonts are named, not embedded, unless the ``supplement`` has their files. The PDF renderer can also get files of its own.
     public var theme: ResolvedTheme?
+    /// The patterns and font files of the ``theme``, which hold what the theme itself can't. HTML and EPUB get both,
+    /// Typst and PDF the pattern of a table's header row and the fonts. What a target shows as a plain color or names
+    /// without a file is a `theme-loss` warning. Writing throws a `ThemeSupplementError` if this belongs to another
+    /// theme. A cache of outputs needs its `digest` beside the `styleIdentity` of the theme.
+    public var supplement: ThemeSupplement?
     /// Finds the words of fenced code, for example `SwiftHighlightTokenizer.tokenizer` of MarkdownEngineHighlight.
     /// HTML, EPUB, LaTeX, DOCX and ODT use it when the ``theme`` sets one of the roles `code.keyword` to `code.name`.
     /// Typst finds the words itself.
@@ -82,7 +87,8 @@ public struct CompilationRequest: Sendable {
         converters: [ArtifactConverter] = [], preferredFormats: [String] = ["application/mathml+xml", "image/svg+xml", "image/png"],
         policy: PublicationPolicy = .preview, budget: ResourceBudget = .unlimited, metadata: [String: String] = [:],
         stylesheets: [String] = [], theme: ResolvedTheme? = nil, pdf: PDFRenderer? = nil, pageSetup: PageSetup = PageSetup(),
-        codeTokenizer: CodeTokenizer? = nil, titleBlock: Bool = false, contents: TableOfContents? = nil
+        codeTokenizer: CodeTokenizer? = nil, titleBlock: Bool = false, contents: TableOfContents? = nil,
+        supplement: ThemeSupplement? = nil
     ) {
         self.source = source
         self.profile = profile
@@ -99,6 +105,7 @@ public struct CompilationRequest: Sendable {
         self.metadata = metadata
         self.stylesheets = stylesheets
         self.theme = theme
+        self.supplement = supplement
         self.codeTokenizer = codeTokenizer
         self.titleBlock = titleBlock
         self.contents = contents
@@ -164,6 +171,8 @@ public struct FrozenBuild: Sendable {
     public let stylesheets: [String]
     /// Theme of the HTML and EPUB pages, frozen with the build.
     public let theme: ResolvedTheme?
+    /// Patterns and font files of the theme, frozen with the build.
+    public let supplement: ThemeSupplement?
     /// Finds the words of code, nil if the theme doesn't style them.
     public let codeTokenizer: CodeTokenizer?
     /// Whether a title block stands before the text.
@@ -264,7 +273,7 @@ public enum Compiler {
             snapshot: snapshot, policy: request.policy, parameters: request.parameters,
             providers: request.providers.map(\.identity), mathContextProvider: request.mathContext?.identity,
             metadata: request.metadata, typstMath: request.typstMath, converters: request.converters,
-            pdf: request.pdf, stylesheets: request.stylesheets, theme: request.theme,
+            pdf: request.pdf, stylesheets: request.stylesheets, theme: request.theme, supplement: request.supplement,
             codeTokenizer: request.theme?.stylesCodeWords == true ? request.codeTokenizer : nil,
             titleBlock: request.titleBlock, contents: request.contents, pageSetup: request.pageSetup, counters: counters.snapshot,
             inputProblems: inputProblems, resolution: resolution)

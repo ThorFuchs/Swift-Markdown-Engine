@@ -4,6 +4,10 @@
 
 ### Added
 
+- `CompilationRequest.supplement` brings the patterns and font files of a style, as a `ThemeSupplement` from Swift-Styles.
+  HTML embeds the fonts, EPUB packs them, and Typst and PDF are typeset with them. What a target can't show, such as a
+  pattern in Word, is a `theme-loss` warning. Without a supplement every output stays the same. Needs Swift-Styles 1.1.
+- `EPUBOptions.files` adds files that the style sheet names, such as fonts.
 - Scripts and a workflow that pack `mdc` for macOS and Linux, for people without Swift. The Linux programs are linked
   statically and run on any distribution. See [Finished programs](Docs/CLI-PROGRAMS.md).
 - `RichArtifactRequest.mathDefinitions`: the earlier formulas of the document that define macros. Artwork providers of

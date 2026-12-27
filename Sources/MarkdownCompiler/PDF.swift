@@ -6,6 +6,9 @@
 /// `MarkdownEnginePDF` supplies Swift-Typst's embedded compiler with the
 /// `PDF` trait.
 public struct PDFRenderer: Sendable {
+    /// Where a project holds the font files of its theme. A renderer gives the files in it to the typesetter as fonts.
+    public static let fontFolder = "fonts/"
+
     /// Name, recorded in the manifest.
     public let name: String
     /// Version, recorded in the manifest.
@@ -14,7 +17,8 @@ public struct PDFRenderer: Sendable {
     ///
     /// - Parameters:
     ///   - main: The Typst source.
-    ///   - files: Assets by project-relative path, as the Typst writer names them.
+    ///   - files: Assets by project-relative path, as the Typst writer names them, and
+    ///     the theme's font files in ``fontFolder``.
     /// - Returns: The PDF bytes and the typesetter's warnings.
     public let render: @Sendable (_ main: String, _ files: [String: [UInt8]]) throws -> PDFRendering
 
