@@ -173,7 +173,9 @@ public struct EPUBWriter: Sendable {
             ("EPUB/package.opf", Data(package.utf8)), ("EPUB/nav.xhtml", Data(navigation.utf8)),
             ("EPUB/content.xhtml", Data(content.utf8)), ("EPUB/style.css", Data((HTMLWriter.openingStylesheet(for: html.opening) + options.stylesheet).utf8)),
         ]
-        entries += body.value.resources.map { ("EPUB/images/" + $0.name, $0.data) }
+        entries += body.value.resources.map {
+            ("EPUB/images/" + $0.name, $0.format == .svg ? EPUBDrawing.conforming($0.data) : $0.data)
+        }
         if options.includesSource { entries.append(("EPUB/source.md", Data(document.source.utf8))) }
         let data: Data
         do {

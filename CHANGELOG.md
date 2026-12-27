@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `TypstWriter.macroContexts`: the macros in effect at single formulas, for a host that knows them in source order.
+
+### Fixed
+
+- EPUB publications with Mermaid or PlantUML diagrams pass EPUBCheck. The writer removes repeated ids from a drawing
+  and replaces the paragraphs in Mermaid's labels, which look the same.
+- Code in Typst and PDF documents with a dark theme can be read. Typst's own colors for words are made for white paper,
+  so on a dark background words are plain now unless the theme has colors for them.
+- In Typst and PDF documents a formula in a footnote sees the macros defined before the footnote's text, as in the other
+  formats. It saw only those defined before the reference, and was written as TeX if one was missing.
+
 ## 1.0.0-rc.2
 
 The second candidate for 1.0. It fixes what the first one showed wrongly and requires Swift-Styles 1.0.

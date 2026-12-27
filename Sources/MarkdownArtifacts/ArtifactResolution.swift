@@ -167,11 +167,10 @@ public struct ArtifactResolution: Sendable {
     ) {
         var store = ArtifactStore()
         var diagnostics: [EngineDiagnostic] = []
-        let blocks = BlockIndex(snapshot)
+        var places = Places(snapshot)
         var artwork = Artwork(resolution: self, formats: formats)
         // The first use of each request, and whether another use needs a different artifact.
         var uses: [ArtifactRequest: (key: RenderKey, occurrence: OccurrenceID, isAmbiguous: Bool)] = [:]
-        var counts: [MarkdownByteRange: [ArtifactRequest: Int]] = [:]
         var unbound: [(Occurrence, ArtifactRequest)] = []
         for occurrence in snapshot.occurrences {
             guard let request = Self.request(for: occurrence), let key = plan.keys[occurrence.id] else { continue }
@@ -188,13 +187,10 @@ public struct ArtifactResolution: Sendable {
                         code: code, severity: remark.isLoss && policy == .strict ? .error : .warning,
                         message: remark.message, span: occurrence.span, occurrence: occurrence.id))
             }
-            guard let container = occurrence.span.flatMap(blocks.innermost) else {
+            guard let place = places.next(occurrence, request) else {
                 unbound.append((occurrence, request))
                 continue
             }
-            let ordinal = counts[container, default: [:]][request, default: 0]
-            counts[container, default: [:]][request] = ordinal + 1
-            let place = ArtifactOccurrence(request: request, block: container, ordinal: ordinal)
             for artifact in bound.artifacts { store.add(artifact, for: place) }
         }
         for (request, use) in uses where !use.isAmbiguous {
@@ -209,6 +205,39 @@ public struct ArtifactResolution: Sendable {
                     span: occurrence.span, occurrence: occurrence.id))
         }
         return (store, diagnostics)
+    }
+
+    /// The macros in effect at each formula, in source order, by the place
+    /// where a writer asks for it. Empty without a math context provider.
+    package func mathContexts() -> [ArtifactOccurrence: [String: String]] {
+        guard !plan.contexts.isEmpty else { return [:] }
+        var places = Places(snapshot)
+        var contexts: [ArtifactOccurrence: [String: String]] = [:]
+        for occurrence in snapshot.occurrences {
+            guard let request = Self.request(for: occurrence), plan.keys[occurrence.id] != nil,
+                let place = places.next(occurrence, request), let context = plan.contexts[occurrence.id],
+                !context.macros.isEmpty
+            else { continue }
+            contexts[place] = context.macros
+        }
+        return contexts
+    }
+
+    /// Finds where writers ask for each use, as they count while they walk
+    /// the document. Every use must be passed once, in snapshot order.
+    private struct Places {
+        private let blocks: BlockIndex
+        private var counts: [MarkdownByteRange: [ArtifactRequest: Int]] = [:]
+
+        init(_ snapshot: DocumentSnapshot) { blocks = BlockIndex(snapshot) }
+
+        /// Nil for a use that lies in no positioned block.
+        mutating func next(_ occurrence: Occurrence, _ request: ArtifactRequest) -> ArtifactOccurrence? {
+            guard let container = occurrence.span.flatMap(blocks.innermost) else { return nil }
+            let ordinal = counts[container, default: [:]][request, default: 0]
+            counts[container, default: [:]][request] = ordinal + 1
+            return ArtifactOccurrence(request: request, block: container, ordinal: ordinal)
+        }
     }
 
     /// The writer artifacts of each render key, converted once however often the key is used.

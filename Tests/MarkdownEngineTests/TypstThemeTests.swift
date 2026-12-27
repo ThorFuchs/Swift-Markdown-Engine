@@ -60,6 +60,22 @@ import Testing
         #expect(main.replacingOccurrences(of: rule, with: "\n") == String(decoding: plain[0].data, as: UTF8.self))
     }
 
+    /// Typst colors words of code itself, for white paper. On a dark background they stay plain unless the theme
+    /// has colors for them.
+    @Test(arguments: [RenderAppearance.light, .dark]) func codeStaysReadableOnDarkPaper(_ appearance: RenderAppearance) async throws {
+        let rule = "#set raw(theme: none)\n"
+        for words in [false, true] {
+            let files = try await Self.write(.typst, theme: try CodeWordTests.theme(words: words), appearance: appearance).files
+            let main = String(decoding: files[0].data, as: UTF8.self)
+            let module = String(decoding: files[1].data, as: UTF8.self)
+            #expect(main.contains(rule) == (appearance == .dark))
+            #expect(module.contains("set raw(theme: bytes(") == words)
+            if appearance == .dark {
+                #expect(try #require(main.range(of: rule)).lowerBound < main.range(of: "#show: theme")!.lowerBound)
+            }
+        }
+    }
+
     @Test(.enabled(if: SwiftTypstPDFRenderer.isAvailable)) func thePDFHasTheTheme() async throws {
         let theme = try CodeWordTests.theme()
         let light = try await Self.write(.pdf, theme: theme)
