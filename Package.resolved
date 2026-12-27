@@ -1,5 +1,5 @@
 {
-  "originHash" : "4a56f6bf59c93f61d67a1f311660c6a92227f65d4067495e987f01ae0738efb6",
+  "originHash" : "9e4bde1e9497b42450d6a21bdc8916800a21a2e99ce051311fb37b621dbcb8b2",
   "pins" : [
     {
       "identity" : "swift-antv",
@@ -222,8 +222,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-Styles.git",
       "state" : {
-        "revision" : "1b30e30da8680d3e9ccb47ff17c9a89be18059c5",
-        "version" : "1.0.0"
+        "revision" : "4809a1ded860c06c82cecfcfcd6e4a59024e17ce",
+        "version" : "1.1.0"
       }
     },
     {

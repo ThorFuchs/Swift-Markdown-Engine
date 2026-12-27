@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `CompilationRequest.supplement` brings the patterns and font files of a style, as a `ThemeSupplement` from Swift-Styles.
+  HTML embeds the fonts, EPUB packs them, and Typst and PDF are typeset with them. What a target can't show, such as a
+  pattern in Word, is a `theme-loss` warning. Without a supplement every output stays the same. Needs Swift-Styles 1.1.
+- `EPUBOptions.files` adds files that the style sheet names, such as fonts.
+
+### Changed
+
+- Swift-Styles is required from 1.1.0.
+
 ## 1.0.0-rc.2
 
 The second candidate for 1.0. It fixes what the first one showed wrongly and requires Swift-Styles 1.0.

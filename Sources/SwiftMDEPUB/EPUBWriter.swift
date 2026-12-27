@@ -36,6 +36,26 @@ public struct EPUBMetadata: Sendable, Hashable {
     }
 }
 
+/// A file in the package beside the document, such as a font.
+public struct EPUBFile: Sendable, Hashable {
+    /// The folder of these files, seen from the style sheet.
+    public static let folder = "fonts/"
+
+    /// A unique file name without folders, in ASCII letters, digits, `.`, `-` and `_`.
+    public var name: String
+    /// The media type, such as `font/otf`.
+    public var mediaType: String
+    /// The bytes.
+    public var data: Data
+
+    /// Creates a file.
+    public init(name: String, mediaType: String, data: Data) {
+        self.name = name
+        self.mediaType = mediaType
+        self.data = data
+    }
+}
+
 /// Settings for EPUB output.
 public struct EPUBOptions: Sendable {
     /// Settings for the content document; resource linking is set by the writer.
@@ -44,15 +64,18 @@ public struct EPUBOptions: Sendable {
     public var stylesheet: String
     /// Whether the Markdown source is added as a linked, non-reading resource.
     public var includesSource: Bool
+    /// Files that the ``stylesheet`` names, such as fonts, at ``EPUBFile/folder`` and their name.
+    public var files: [EPUBFile]
 
     /// Creates options.
     public init(
         html: HTMLOptions = HTMLOptions(), stylesheet: String = EPUBWriter.defaultStylesheet,
-        includesSource: Bool = false
+        includesSource: Bool = false, files: [EPUBFile] = []
     ) {
         self.html = html
         self.stylesheet = stylesheet
         self.includesSource = includesSource
+        self.files = files
     }
 }
 
@@ -141,6 +164,11 @@ public struct EPUBWriter: Sendable {
                 "<item id=\"image-\(index + 1)\" href=\"images/\(resource.name)\""
                 + " media-type=\"\(resource.format.rawValue)\"/>"
         }
+        for (index, file) in options.files.enumerated() {
+            manifest +=
+                "<item id=\"file-\(index + 1)\" href=\"\(XMLText.escape(EPUBFile.folder + file.name))\""
+                + " media-type=\"\(XMLText.escape(file.mediaType))\"/>"
+        }
         var metadataXML =
             "<dc:identifier id=\"publication-id\">\(XMLText.escape(metadata.identifier))</dc:identifier>"
             + "<dc:title>\(escapedTitle)</dc:title><dc:language>\(language)</dc:language>"
@@ -174,6 +202,7 @@ public struct EPUBWriter: Sendable {
             ("EPUB/content.xhtml", Data(content.utf8)), ("EPUB/style.css", Data((HTMLWriter.openingStylesheet(for: html.opening) + options.stylesheet).utf8)),
         ]
         entries += body.value.resources.map { ("EPUB/images/" + $0.name, $0.data) }
+        entries += options.files.map { ("EPUB/" + EPUBFile.folder + $0.name, $0.data) }
         if options.includesSource { entries.append(("EPUB/source.md", Data(document.source.utf8))) }
         let data: Data
         do {
