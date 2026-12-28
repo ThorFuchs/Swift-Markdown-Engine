@@ -184,7 +184,8 @@ private let source = "# Title\n\nFirst.\n\nSecond.\n\nThird.\n"
     palette.update(query: "head")
     #expect(palette.matches.map(\.id).prefix(3) == ["heading", "heading1", "heading3"])
     palette.update(query: "chart")
-    #expect(palette.selected?.id == "diagram")
+    // Not the Mermaid block, whose "flowchart" contains the word.
+    #expect(palette.matches.map(\.id) == ["chart", "diagram"])
     palette.move(by: -1)
     #expect(palette.selection == palette.matches.count - 1)
     palette.update(query: "zzz")

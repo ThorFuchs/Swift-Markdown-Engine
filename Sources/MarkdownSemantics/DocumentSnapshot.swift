@@ -187,11 +187,13 @@ public struct SemanticOptions: Sendable, Hashable {
     /// every byte in a block; on in ``publication``.
     public var frontMatter: Bool
 
-    /// The diagram languages of Swift-Diagrams 0.3 and GitHub's math fence.
+    /// The diagram languages of Swift-Diagram-Engine and GitHub's math fence. `diagram` is that engine's own diagram
+    /// document: JSON with data and how to show it.
     public static let standard = SemanticOptions(
         mathLanguages: ["math"],
         diagramLanguages: [
             "mermaid", "plantuml", "dot", "graphviz", "vega-lite", "echarts", "g2", "observable-plot",
+            "diagram",
         ],
         maximumDepth: 64)
 
