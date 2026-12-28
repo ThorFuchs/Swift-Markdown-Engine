@@ -1,5 +1,5 @@
 {
-  "originHash" : "60f7cffa72cd54100a5b16dc03f9adddcdb98e33fdb384779d1de6f9c1d8d8d3",
+  "originHash" : "3324c42c094d19ee99877aa185a17e6774347c72621895b14cf5a9c242fa6836",
   "pins" : [
     {
       "identity" : "swift-antv",
@@ -287,6 +287,15 @@
       "state" : {
         "revision" : "5872d89a465b6e09e22dd3713052fccf8916b9da",
         "version" : "0.3.0"
+      }
+    },
+    {
+      "identity" : "swift-yaml",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ThorFuchs/Swift-YAML.git",
+      "state" : {
+        "revision" : "73ee00c78d77d936f6c8d07965590520e1a8bfcc",
+        "version" : "1.1.0"
       }
     },
     {
