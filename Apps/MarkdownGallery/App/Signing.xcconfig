@@ -1,0 +1,4 @@
+// Signing that belongs to a developer account stays out of Git: Signing.local.xcconfig, beside this file, sets
+//
+//     DEVELOPMENT_TEAM = <team ID>
+#include? "Signing.local.xcconfig"
