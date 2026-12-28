@@ -140,7 +140,7 @@ consumer graphs is in [EVIDENCE-2026-12-20.md](EVIDENCE-2026-12-20.md).
 External clients, built as separate packages:
 
 - `Clients/HeadlessClient`: `traits: []`, imports `SwiftMD`, `SwiftMDTypst`, `MarkdownCompiler`; resolves only
-  Swift-GFM, Swift-ZIP, Swift-Styles and its Swift-Color, links no math engine, runs the pilot with one parse.
+  Swift-GFM, Swift-ZIP, Swift-YAML with its Swift-JSON, Swift-Styles and its Swift-Color, links no math engine, runs the pilot with one parse.
 - `Clients/WriterParity`: the old build (Swift-MD by URL at `60b6ad0`) and the candidate (this package by
   path) produce byte-identical HTML, text and Typst for the pilot, in separate builds so no identity is
   duplicated.
@@ -244,13 +244,14 @@ source); macOS CI runs it strict, so every diagram must render in every target.
 
 - Front matter: `SemanticOptions.publication` (the CLI's setting) reads a leading YAML block as
   `DocumentSnapshot.frontMatter`; its bytes are blanked for the parser, so every later offset is unchanged.
+  Swift-YAML reads the values; an entry that is not valid YAML is left out with a warning.
   `title`, `author` and `lang` reach the HTML title and language, EPUB metadata, the Typst `document` and `text`
   set rules, and the PDF info dictionary; `CompilationRequest.metadata` overrides them. `.standard`, the
   default of `CompilationRequest` and `MarkdownSession`, keeps the block as Markdown, so a session snapshot and a
   build still agree; a host that wants metadata in both opts in for both.
 - PDF: `OutputTarget.pdf` hands the Typst project to an injected `PDFRenderer`; `MarkdownEnginePDF` supplies
   Swift-Typst's embedded compiler (no subprocess, reproducible bytes). A `traits: []` client still resolves only
-  Swift-GFM, Swift-ZIP, Swift-Styles and its Swift-Color.
+  Swift-GFM, Swift-ZIP, Swift-YAML with its Swift-JSON, Swift-Styles and its Swift-Color.
 - Pages: `CompilationRequest.stylesheets` adds trusted CSS to HTML and EPUB; the CLI adds
   `SwiftMathMLProvider.pageStylesheet`, without which array rules and row gaps of Swift Math's MathML are not
   drawn. `CompilationRequest.theme` styles both from a DocumentStyles `ResolvedTheme`: its rules follow the
@@ -341,7 +342,7 @@ the package graph has one `Diagrams` module. `MarkdownEngineDiagrams` adds `Diag
   DOCX takes diagrams only as PNG or JPEG (SVG with a raster fallback); the runtime gives SVG or PDF.
 - With the `Diagrams` trait on, SwiftPM resolves the Diagram Engine's whole graph, including its binary
   bridges, also on Linux. `Clients/HeadlessClient` (`traits: []`) still resolves only Swift-GFM,
-  Swift-ZIP, Swift-Styles and Swift-Color.
+  Swift-ZIP, Swift-YAML, Swift-JSON, Swift-Styles and Swift-Color.
 `MathMLToOMML` refuses MathML elements it does not map (`unsupported`); the DOCX writer then falls back
 to the next representation and strict publication refuses that fallback.
 

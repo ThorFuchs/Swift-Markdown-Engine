@@ -51,6 +51,9 @@ var dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/ThorFuchs/Swift-Highlight.git", from: "1.1.0"),
     // The deterministic stored archives of the EPUB, DOCX and ODT writers.
     .package(url: "https://github.com/ThorFuchs/Swift-ZIP.git", from: "0.1.0"),
+    // Front matter: YAML 1.2 values as Swift-JSON `JSON`.
+    .package(url: "https://github.com/ThorFuchs/Swift-YAML.git", from: "1.1.0"),
+    .package(url: "https://github.com/ThorFuchs/Swift-JSON.git", from: "2.0.0"),
     // DocumentStyles. Swift-DocStudio declares the same module, so a graph holds only one of the two.
     // Called Swift-Styles before 2.0.
     .package(url: "https://github.com/ThorFuchs/Swift-Style-Engine.git", from: "2.0.0"),
@@ -116,7 +119,9 @@ var targets: [Target] = [
     // MARK: Engine
     // Portable semantic core: source bytes, one parse, ordered occurrences,
     // block identities, artifact plans and provider contracts. No IO, no UI.
-    .target(name: "MarkdownSemantics", dependencies: ["SwiftMD", gfm]),
+    .target(name: "MarkdownSemantics", dependencies: [
+        "SwiftMD", gfm, .product(name: "YAML", package: "Swift-YAML"), .product(name: "JSON", package: "Swift-JSON"),
+    ]),
     // Frozen builds, writers and atomic publication for the CLI and API.
     .target(name: "MarkdownArtifacts", dependencies: ["MarkdownSemantics", "SwiftMD", gfm]),
     .target(name: "MarkdownCompiler", dependencies: [

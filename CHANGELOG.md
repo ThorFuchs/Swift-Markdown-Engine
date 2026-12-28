@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `FrontMatter.data` has every value of the front matter, nested ones too, as Swift-JSON `JSON`.
+- An entry of the front matter that is not valid YAML gives the warning `front-matter-invalid` with its line. The other
+  entries are still read. `FrontMatter.problems` has the same list.
+- `FrontMatter.read(_:)` reads the front matter of a source without parsing the Markdown.
+
+### Changed
+
+- Swift-YAML reads the values of the front matter as YAML 1.2, in place of a small reader of the engine. Values over
+  several lines, block text, `\u` escapes, comments after quotes and anchors are now right, and `author` can be a list of
+  names with details. Needs Swift-YAML 1.1.
+- Text between two `---` lines is no longer taken for front matter when a paragraph follows a blank line in it.
+- `FrontMatter.detect(parserText:)` only finds the block and no longer returns fields.
+- Reading a source with front matter in a cancelled task throws `SnapshotError.cancelled`.
+
 ## 1.0.0-rc.4
 
 The fourth candidate for 1.0. It brings `mdc` and the resolved versions up to the current releases of the engines.

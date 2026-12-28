@@ -116,6 +116,18 @@ public struct SourceText: Sendable, Hashable {
         originalOffset(ofParserOffset: range.lowerBound)..<originalOffset(ofParserOffset: range.upperBound)
     }
 
+    /// The original byte range of a line, counted from 1, without its line ending. Nil past the end.
+    func originalRange(ofLine line: Int) -> Range<Int>? {
+        var start = 0, current = 1
+        let text = parserText.utf8
+        for (offset, byte) in text.enumerated() where byte == 0x0A {
+            if current == line { return originalRange(ofParserRange: start..<offset) }
+            start = offset + 1
+            current += 1
+        }
+        return current == line ? originalRange(ofParserRange: start..<text.count) : nil
+    }
+
     /// The original bytes in a range, or nil when out of bounds.
     public func originalBytes(in range: Range<Int>) -> ArraySlice<UInt8>? {
         guard range.lowerBound >= 0, range.upperBound <= bytes.count else { return nil }

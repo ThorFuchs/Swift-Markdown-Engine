@@ -244,6 +244,8 @@ public enum SnapshotError: Error, Sendable, Hashable {
     case parser(String)
     /// The semantic projection refused the tree.
     case projection(String)
+    /// The task was cancelled while the source was read.
+    case cancelled
 }
 
 /// One immutable reading of one revision: original bytes, parse identity,
@@ -331,8 +333,7 @@ public struct DocumentSnapshot: Sendable {
         var parserText = source.parserText
         var frontMatter: FrontMatter?
         if options.frontMatter, let found = FrontMatter.detect(parserText: parserText) {
-            frontMatter = FrontMatter(
-                span: source.originalRange(ofParserRange: found.parserRange), raw: found.raw, fields: found.fields)
+            frontMatter = try FrontMatter.read(found, of: source)
             var bytes = Array(parserText.utf8)
             for index in found.parserRange where bytes[index] != 0x0A { bytes[index] = 0x20 }
             parserText = String(decoding: bytes, as: UTF8.self)
@@ -548,6 +549,13 @@ private struct Reader {
                 span: diagnostic.byteRange.map {
                     source.originalRange(ofParserRange: $0.lowerBound..<$0.upperBound)
                 })
+        }
+        for problem in frontMatter?.problems ?? [] {
+            diagnostics.append(
+                EngineDiagnostic(
+                    code: "front-matter-invalid", severity: .warning,
+                    message: "Front matter, line \(problem.line): \(problem.message). The entry is left out.",
+                    span: source.originalRange(ofLine: problem.line)))
         }
         if unranged > 0 {
             diagnostics.append(
