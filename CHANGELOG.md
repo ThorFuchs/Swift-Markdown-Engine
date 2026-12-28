@@ -1,9 +1,13 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc.4
+
+The fourth candidate for 1.0. It brings `mdc` and the resolved versions up to the current releases of the engines.
 
 ### Added
 
+- Chemical formulas with `\ce` and quantities with `\pu`, in the notation of mhchem, in every output. Typst, and so PDF,
+  approximates the alignment of some scripts and says so with a `math-approximated` warning. Needs Swift-Math-Engine 1.4.
 - A code block with the word `diagram` is a diagram. It holds a diagram document of Swift-Diagram-Engine: JSON with the
   data and how to show it. The reader, the block editor and every output treat it like Mermaid, with the style of the
   document. Drawing it needs the first version of Swift-Diagram-Engine with the language `diagram`. Before that, and on
@@ -12,9 +16,16 @@
 
 ### Changed
 
+- Swift-Math-Engine is required from 1.4.0.
+- The package resolves Swift-Math-Engine 1.4.1, Swift-Diagram-Engine 0.15.0, Swift-Style-Engine 2.0.0, Swift-JSON 2.2.0
+  and Swift-Liquid 4.2.1. The finished programs are built from these versions.
 - `DocumentStyles` comes from Swift-Style-Engine 2.0, the new name of Swift-Styles. Imports and output stay the same. If
   another package still asks for Swift-Styles, that one has to be 1.3.0 or newer. Xcode needs to be 27 or newer while both
   names are in one project.
+
+### Fixed
+
+- Long arrows in Word equations are written as characters of their own. Comes from Swift-Math-Engine 1.4.1.
 
 ## 1.0.0-rc.3
 
