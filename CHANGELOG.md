@@ -15,6 +15,21 @@
 - In Typst and PDF documents a formula in a footnote sees the macros defined before the footnote's text, as in the other
   formats. It saw only those defined before the reference, and was written as TeX if one was missing.
 
+## 1.0.0-rc.3
+
+The third candidate for 1.0. It carries the patterns and fonts of a style into the outputs.
+
+### Added
+
+- `CompilationRequest.supplement` brings the patterns and font files of a style, as a `ThemeSupplement` from Swift-Styles.
+  HTML embeds the fonts, EPUB packs them, and Typst and PDF are typeset with them. What a target can't show, such as a
+  pattern in Word, is a `theme-loss` warning. Without a supplement every output stays the same. Needs Swift-Styles 1.1.
+- `EPUBOptions.files` adds files that the style sheet names, such as fonts.
+
+### Changed
+
+- Swift-Styles is required from 1.1.0.
+
 ## 1.0.0-rc.2
 
 The second candidate for 1.0. It fixes what the first one showed wrongly and requires Swift-Styles 1.0.

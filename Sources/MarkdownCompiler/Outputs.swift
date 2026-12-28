@@ -39,7 +39,8 @@ public enum OutputTarget: String, Sendable, Hashable, CaseIterable {
     /// An EPUB 3.3 publication with MathML and the Markdown source as a
     /// linked, non-reading resource.
     case epub
-    /// A Typst project: `main.typ`, named assets and `theme.typ` if the request has a theme.
+    /// A Typst project: `main.typ`, named assets and `theme.typ` if the request has a theme. With a supplement also
+    /// `supplement.typ` and `fonts/`, which the Typst program reads with `--font-path fonts`.
     case typst
     /// A WordprocessingML document with native equations.
     case docx
@@ -124,15 +125,19 @@ extension FrozenBuild {
         let officeMath = "application/omml+xml"
         let formats = target == .docx ? nil : Set(converters.map(\.to)).subtracting([officeMath])
         let (store, bindingDiagnostics) = resolution.artifactStore(convertingTo: formats)
-        let base = diagnostics + bindingDiagnostics
+        let base = diagnostics + bindingDiagnostics + (try supplementDiagnostics(for: target))
         let mode: ThemeMode = parameters.appearance == .dark ? .dark : .light
         switch target {
         case .html:
             let options = HTMLOptions(mathFormats: [.mathML, .svg, .png, .jpeg], codeTokenizer: codeTokenizer, opening: opening)
             let themed = theme.map { [CSSThemeProjector.stylesheet(for: $0, mode: mode)] } ?? []
+            // The page is one file, so it carries its fonts.
+            let supplemented = [supplement?.text(for: .page(mode)) {
+                "data:\($0.mediaType);base64,\($0.data.base64EncodedString())"
+            }].compactMap { $0 }
             let page = try HTMLWriter(options: options).page(
                 snapshot.semantic, title: title, language: language,
-                stylesheet: ([HTMLWriter.defaultStylesheet] + themed + stylesheets).joined(separator: "\n"),
+                stylesheet: ([HTMLWriter.defaultStylesheet] + themed + supplemented + stylesheets).joined(separator: "\n"),
                 artifacts: store,
                 container: .html, date: Date(timeIntervalSince1970: 0))
             return BuildOutput(
@@ -140,10 +145,12 @@ extension FrozenBuild {
                 diagnostics: base + engineDiagnostics(page.diagnostics))
         case .epub:
             let themed = theme.map { [CSSThemeProjector.epubStylesheet(for: $0)] } ?? []
+            let supplemented = [supplement?.text(for: .book) { EPUBFile.folder + $0.name }].compactMap { $0 }
             let options = EPUBOptions(
                 html: HTMLOptions(mathFormats: [.mathML, .svg, .png, .jpeg], codeTokenizer: codeTokenizer, opening: opening),
-                stylesheet: ([EPUBWriter.defaultStylesheet] + themed + stylesheets).joined(separator: "\n"),
-                includesSource: true)
+                stylesheet: ([EPUBWriter.defaultStylesheet] + themed + supplemented + stylesheets).joined(separator: "\n"),
+                includesSource: true,
+                files: supplement?.files(for: .book).map { EPUBFile(name: $0.name, mediaType: $0.mediaType, data: $0.data) } ?? [])
             let metadata = EPUBMetadata(
                 title: title, language: language,
                 identifier: "urn:sha256:\(snapshot.source.sha256)",
@@ -223,6 +230,28 @@ extension FrozenBuild {
         }
     }
 
+    /// Checks that the supplement belongs to the theme, and says what the target leaves out.
+    func supplementDiagnostics(for target: OutputTarget) throws -> [EngineDiagnostic] {
+        guard let supplement else { return [] }
+        guard let theme else {
+            throw ThemeSupplementError.themeMismatch(expected: supplement.styleIdentity, found: "")
+        }
+        try supplement.validate(for: theme)
+        let language: ThemeTarget
+        switch target {
+        case .html, .epub: language = .css
+        case .typst, .pdf: language = .typst
+        case .docx: language = .docx
+        case .odt: language = .odt
+        case .latex: language = .latex
+        case .text, .trace, .manifest: return []
+        }
+        return supplement.losses(in: language).map {
+            EngineDiagnostic(
+                code: "theme-loss:\($0.property.rawValue)", severity: .warning, message: "\($0.role.rawValue): \($0.reason)")
+        }
+    }
+
     /// The Typst project: `main.typ` with document metadata set rules, and
     /// its assets, and the theme as the module `theme.typ`.
     func typstProject(_ store: ArtifactStore) throws -> (
@@ -255,6 +284,12 @@ extension FrozenBuild {
             if Self.hasDarkCode(theme.mode(mode)) { preamble.append("#set raw(theme: none)") }
             preamble.append(TypstThemeProjector.importLines(path: options.path, mode: mode).trimmingCharacters(in: .newlines))
             files.append((options.path, Array(TypstThemeProjector.module(for: theme, options: options).source.utf8)))
+            if let module = supplement?.texts[.typst] {
+                let path = "supplement.typ"
+                preamble.append(ThemeSupplement.typstImportLines(path: path, mode: mode).trimmingCharacters(in: .newlines))
+                files.append((path, Array(module.utf8)))
+            }
+            files += (supplement?.files ?? []).map { (PDFRenderer.fontFolder + $0.name, Array($0.data)) }
         }
         return (preamble.joined(separator: "\n") + "\n\n" + typst.value.source, files, typst.diagnostics)
     }
@@ -300,7 +335,7 @@ extension FrozenBuild {
                 "width": parameters.width.map { "\($0)" } ?? "auto", "scale": "\(parameters.scale)",
                 "theme": parameters.themeIdentity, "fonts": parameters.fontsDigest,
                 "appearance": parameters.appearance.rawValue,
-            ],
+            ].merging(supplement.map { ["supplement": $0.digest] } ?? [:]) { first, _ in first },
             providers: providers.map {
                 .init(name: $0.name, version: $0.version, testDouble: $0.isTestDouble)
             },
