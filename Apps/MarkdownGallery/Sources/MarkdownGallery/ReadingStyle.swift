@@ -25,7 +25,7 @@ struct ReadingStyle: Identifiable {
 
     func paper(for scheme: ColorScheme) -> Color { scheme == .dark ? darkPaper : lightPaper }
 
-    static let all: [ReadingStyle] = (BuiltinThemes.readerPresets + BuiltinThemes.all).map(ReadingStyle.init)
+    static let all: [ReadingStyle] = (BuiltinThemes.readerPresets + BuiltinThemes.all).map { ReadingStyle($0) }
     static let standard = all[0]
 
     static func named(_ name: String) -> ReadingStyle { all.first { $0.name == name } ?? standard }

@@ -4,22 +4,22 @@ public import SwiftUI
 extension FocusedValues {
     /// The model of the front window.
     @Entry var galleryModel: GalleryModel?
-    /// Puts the cursor into the search field.
-    @Entry var searchAction: (() -> Void)?
+    /// Whether the search field of the front window is in use.
+    @Entry var searchIsActive: Binding<Bool>?
 }
 
 /// The gallery's menus.
 public struct GalleryCommands: Commands {
     @FocusedValue(\.galleryModel) private var model
-    @FocusedValue(\.searchAction) private var search
+    @FocusedBinding(\.searchIsActive) private var isSearching
 
     public init() {}
 
     public var body: some Commands {
         CommandGroup(after: .textEditing) {
-            Button("Search the Reference") { search?() }
+            Button("Search the Reference") { isSearching = true }
                 .keyboardShortcut("f", modifiers: [.command, .option])
-                .disabled(search == nil)
+                .disabled(isSearching == nil)
         }
         CommandGroup(after: .sidebar) {
             Group {
