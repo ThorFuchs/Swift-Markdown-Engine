@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- A code block with the word `diagram` is a diagram. It holds a diagram document of Swift-Diagram-Engine: JSON with the
+  data and how to show it. The reader, the block editor and every output treat it like Mermaid, with the style of the
+  document. Drawing it needs the first version of Swift-Diagram-Engine with the language `diagram`. Before that, and on
+  Linux, the source stays with a diagnostic, and strict publication refuses it like any diagram that isn't drawn.
+- The block palette has "Chart", which starts with a small diagram document.
+
 ## 1.0.0-rc.3
 
 The third candidate for 1.0. It carries the patterns and fonts of a style into the outputs.

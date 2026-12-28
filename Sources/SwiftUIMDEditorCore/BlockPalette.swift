@@ -44,8 +44,10 @@ public struct BlockTemplate: Sendable, Hashable, Identifiable {
         BlockTemplate(id: "image", title: "Image", mnemonic: "I", keywords: ["picture", "figure"],
                       source: "![](image.png)", caret: 2),
         BlockTemplate(id: "diagram", title: "Diagram", mnemonic: "D",
-                      keywords: ["mermaid", "flowchart", "chart"],
+                      keywords: ["mermaid", "flowchart"],
                       source: "```mermaid\nflowchart LR\n  A --> B\n```", caret: 11),
+        BlockTemplate(id: "chart", title: "Chart", keywords: ["data", "bar", "column", "json"],
+                      source: chartSource, caret: 11),
         BlockTemplate(id: "heading1", title: "Heading 1", keywords: ["title", "h1"], source: "# "),
         BlockTemplate(id: "heading3", title: "Heading 3", keywords: ["h3"], source: "### "),
         BlockTemplate(id: "numbered", title: "Numbered List", keywords: ["ordered", "list"], source: "1. "),
@@ -55,6 +57,29 @@ public struct BlockTemplate: Sendable, Hashable, Identifiable {
                       source: "$$\n\n$$", caret: 3),
         BlockTemplate(id: "divider", title: "Divider", keywords: ["rule", "line", "separator"], source: "---"),
     ]
+
+    /// A small diagram document of Swift-Diagram-Engine: the rows, what is known about the columns, and the diagram type.
+    private static let chartSource = """
+        ```diagram
+        {
+          "version": 1,
+          "source": {
+            "columns": {
+              "region": { "order": ["North", "South"] },
+              "sales": { "unit": "items" }
+            },
+            "rows": [
+              { "region": "North", "sales": 12 },
+              { "region": "South", "sales": 18 }
+            ]
+          },
+          "projection": {
+            "type": "keyed-measures/bar/vertical-category-column",
+            "roles": { "category": "region", "value": "sales" }
+          }
+        }
+        ```
+        """
 }
 
 /// The launcher and slash palette of an insertion slot: the templates that
