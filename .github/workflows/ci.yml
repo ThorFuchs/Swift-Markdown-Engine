@@ -97,6 +97,7 @@ jobs:
               ':(glob,exclude)Docs/Site/**' ':(glob,exclude)Scripts/Docs/**' \
               ':(glob,exclude)Examples/QuickStart/**' ':(glob,exclude)Examples/SiteGallery/**' \
               ':(exclude).github/workflows/docs-site.yml' \
+              ':(glob,exclude)Apps/**' ':(exclude).github/workflows/markdown-gallery.yml' \
               ':(exclude)Sources/SwiftMD/SwiftMD.docc' \
               ':(exclude)Sources/SwiftUIMDCore/SwiftUIMDCore.docc'; then
             apple=false
