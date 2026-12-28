@@ -149,9 +149,21 @@ import SwiftMathML
         #expect(frontMatter.title == "A" && frontMatter.language == "de" && frontMatter["tags"] == nil)
         #expect(snapshot.diagnostics.map(\.code) == ["front-matter-invalid", "front-matter-invalid"])
         #expect(snapshot.diagnostics.allSatisfy { $0.severity == .warning })
+        let first = try #require(snapshot.diagnostics.first?.span)
+        #expect(String(decoding: source.bytes[first], as: UTF8.self) == "tags: [a, b")
         let last = try #require(snapshot.diagnostics.last?.span)
         #expect(String(decoding: source.bytes[last], as: UTF8.self) == "lang: en")
         #expect(snapshot.blocks.map(\.kind) == [.paragraph], "broken YAML never shows up as text")
+    }
+
+    @Test func aSecondDocumentInFrontMatterIsReported() throws {
+        let snapshot = try DocumentSnapshot.read(
+            SourceText("---\ntitle: A\n--- x\nlang: de\n---\nBody\n"), revision: DocumentRevision(1),
+            profile: .viewMarkdownV1, options: .publication)
+        let frontMatter = try #require(snapshot.frontMatter)
+        #expect(frontMatter.fields.isEmpty)
+        #expect(snapshot.diagnostics.map(\.code) == ["front-matter-invalid"])
+        #expect(snapshot.blocks.map(\.kind) == [.paragraph])
     }
 
     @Test func metadataIsOneLineWithoutControlCharacters() throws {
