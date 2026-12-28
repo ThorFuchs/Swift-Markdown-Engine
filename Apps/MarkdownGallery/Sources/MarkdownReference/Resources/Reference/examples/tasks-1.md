@@ -1,0 +1,3 @@
+- [x] Buy flour
+- [ ] Feed the starter
+- [ ] Bake

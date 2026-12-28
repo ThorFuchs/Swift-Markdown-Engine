@@ -1,0 +1,1620 @@
+{
+  "chapters": [
+    {
+      "id": "text",
+      "title": "Text",
+      "symbol": "textformat",
+      "summary": "Words, paragraphs and headings.",
+      "entries": [
+        {
+          "id": "paragraphs",
+          "title": "Paragraphs and line breaks",
+          "syntax": "text\\",
+          "summary": "A blank line starts a new paragraph. A single newline only joins two lines with a space.",
+          "origin": "commonmark",
+          "support": {
+            "github": {
+              "level": "partly",
+              "note": "Comments keep single newlines, files don’t."
+            },
+            "gitlab": {
+              "level": "yes"
+            },
+            "obsidian": {
+              "level": "partly",
+              "note": "Keeps single newlines until Strict line breaks is on."
+            },
+            "pandoc": {
+              "level": "yes"
+            }
+          },
+          "pitfall": "Comments on GitHub and notes in Obsidian keep every single newline. In files and in most other programs it disappears.",
+          "keywords": [
+            "newline",
+            "enter",
+            "return",
+            "br",
+            "hard break",
+            "soft break",
+            "wrap"
+          ],
+          "examples": [
+            {
+              "title": "A blank line separates",
+              "file": "paragraphs-1.md",
+              "note": "The newline inside the first paragraph becomes a space."
+            },
+            {
+              "title": "Keep a line break",
+              "file": "paragraphs-2.md",
+              "note": "A backslash is easier to see than two spaces, and editors don’t trim it."
+            }
+          ]
+        },
+        {
+          "id": "headings",
+          "title": "Headings",
+          "syntax": "# Heading",
+          "summary": "One to six number signs, then a space. The number is the level.",
+          "origin": "commonmark",
+          "pitfall": "Without the space, #Heading stays text. Leave a blank line before a heading: Pandoc needs it.",
+          "keywords": [
+            "title",
+            "section",
+            "h1",
+            "h2",
+            "h3",
+            "setext",
+            "atx",
+            "hash"
+          ],
+          "related": [
+            "heading-links",
+            "heading-ids"
+          ],
+          "examples": [
+            {
+              "title": "Six levels",
+              "file": "headings-1.md"
+            },
+            {
+              "title": "Underlined",
+              "file": "headings-2.md",
+              "note": "The older form, called Setext. It has two levels only."
+            }
+          ]
+        },
+        {
+          "id": "emphasis",
+          "title": "Italic and bold",
+          "syntax": "*italic* **bold**",
+          "summary": "One asterisk or underscore for italic, two for bold, three for both.",
+          "origin": "commonmark",
+          "pitfall": "No spaces inside the marks: ** bold ** stays text.",
+          "keywords": [
+            "strong",
+            "em",
+            "emphasis",
+            "asterisk",
+            "underscore",
+            "star",
+            "cursive"
+          ],
+          "examples": [
+            {
+              "title": "Asterisks",
+              "file": "emphasis-1.md"
+            },
+            {
+              "title": "Underscores",
+              "file": "emphasis-2.md"
+            },
+            {
+              "title": "Inside a word",
+              "file": "emphasis-3.md",
+              "note": "Only asterisks work inside a word."
+            },
+            {
+              "title": "Nested",
+              "file": "emphasis-4.md"
+            }
+          ]
+        },
+        {
+          "id": "strikethrough",
+          "title": "Strikethrough",
+          "syntax": "~~gone~~",
+          "summary": "Two tildes on each side cross a text out.",
+          "origin": "gfm",
+          "keywords": [
+            "delete",
+            "del",
+            "crossed out",
+            "tilde",
+            "strike"
+          ],
+          "related": [
+            "sub-superscript"
+          ],
+          "examples": [
+            {
+              "title": "Two tildes",
+              "file": "strikethrough-1.md"
+            }
+          ]
+        },
+        {
+          "id": "code-spans",
+          "title": "Code in a sentence",
+          "syntax": "`code`",
+          "summary": "Backticks show text exactly as it is written.",
+          "origin": "commonmark",
+          "keywords": [
+            "inline code",
+            "monospace",
+            "backtick",
+            "literal",
+            "verbatim"
+          ],
+          "related": [
+            "fenced-code"
+          ],
+          "examples": [
+            {
+              "title": "One backtick",
+              "file": "code-spans-1.md"
+            },
+            {
+              "title": "Nothing inside is Markdown",
+              "file": "code-spans-2.md"
+            },
+            {
+              "title": "With a backtick inside",
+              "file": "code-spans-3.md",
+              "note": "Take more backticks outside than there are inside."
+            }
+          ]
+        },
+        {
+          "id": "escapes",
+          "title": "Escapes",
+          "syntax": "\\*",
+          "summary": "A backslash before a punctuation mark takes its meaning away.",
+          "origin": "commonmark",
+          "keywords": [
+            "backslash",
+            "literal",
+            "special characters"
+          ],
+          "related": [
+            "entities"
+          ],
+          "examples": [
+            {
+              "title": "Literal marks",
+              "file": "escapes-1.md"
+            },
+            {
+              "title": "Which characters",
+              "file": "escapes-2.md",
+              "note": "Every punctuation mark of ASCII can be escaped."
+            }
+          ]
+        },
+        {
+          "id": "entities",
+          "title": "Special characters",
+          "syntax": "&copy;",
+          "summary": "Named and numbered HTML entities stand for characters. You can also type the character itself.",
+          "origin": "commonmark",
+          "keywords": [
+            "html entity",
+            "unicode",
+            "symbol",
+            "copyright",
+            "nbsp",
+            "ampersand"
+          ],
+          "related": [
+            "escapes"
+          ],
+          "examples": [
+            {
+              "title": "By name",
+              "file": "entities-1.md"
+            },
+            {
+              "title": "By number",
+              "file": "entities-2.md"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "links",
+      "title": "Links and images",
+      "symbol": "link",
+      "summary": "Addresses, references and pictures.",
+      "entries": [
+        {
+          "id": "links",
+          "title": "Links",
+          "syntax": "[text](address)",
+          "summary": "The text in square brackets, the address right behind it in round ones.",
+          "origin": "commonmark",
+          "pitfall": "No space between ] and (.",
+          "keywords": [
+            "url",
+            "hyperlink",
+            "href",
+            "website",
+            "address"
+          ],
+          "related": [
+            "reference-links",
+            "autolinks",
+            "heading-links"
+          ],
+          "examples": [
+            {
+              "title": "Text and address",
+              "file": "links-1.md"
+            },
+            {
+              "title": "With a title",
+              "file": "links-2.md",
+              "note": "Browsers show the title when the pointer rests on the link."
+            },
+            {
+              "title": "Spaces in the address",
+              "file": "links-3.md",
+              "note": "Put the address in angle brackets, or write each space as %20."
+            }
+          ]
+        },
+        {
+          "id": "reference-links",
+          "title": "Reference links",
+          "syntax": "[text][label]",
+          "summary": "The address stands elsewhere in the document, so long addresses don’t disturb the text.",
+          "origin": "commonmark",
+          "keywords": [
+            "label",
+            "definition",
+            "footnote link",
+            "url"
+          ],
+          "related": [
+            "links"
+          ],
+          "examples": [
+            {
+              "title": "A label",
+              "file": "reference-links-1.md"
+            },
+            {
+              "title": "The text is the label",
+              "file": "reference-links-2.md",
+              "note": "Upper and lower case don’t matter in a label."
+            }
+          ]
+        },
+        {
+          "id": "autolinks",
+          "title": "Addresses in angle brackets",
+          "syntax": "<https://…>",
+          "summary": "An address or an email address in angle brackets becomes a link.",
+          "origin": "commonmark",
+          "keywords": [
+            "url",
+            "email",
+            "mailto",
+            "autolink"
+          ],
+          "related": [
+            "bare-links"
+          ],
+          "examples": [
+            {
+              "title": "Web and mail",
+              "file": "autolinks-1.md"
+            }
+          ]
+        },
+        {
+          "id": "bare-links",
+          "title": "Bare addresses",
+          "syntax": "https://…",
+          "summary": "Some programs link an address without any marks.",
+          "origin": "gfm",
+          "support": {
+            "github": {
+              "level": "yes"
+            },
+            "gitlab": {
+              "level": "yes"
+            },
+            "obsidian": {
+              "level": "yes"
+            },
+            "pandoc": {
+              "level": "partly",
+              "note": "With the extension autolink_bare_uris."
+            }
+          },
+          "keywords": [
+            "url",
+            "autolink",
+            "www",
+            "plain link"
+          ],
+          "related": [
+            "autolinks"
+          ],
+          "examples": [
+            {
+              "title": "Just the address",
+              "file": "bare-links-1.md",
+              "note": "The full stop at the end isn’t part of the link."
+            }
+          ]
+        },
+        {
+          "id": "heading-links",
+          "title": "Links to a heading",
+          "syntax": "[text](#heading)",
+          "summary": "The address is a number sign and the heading in lower case, with hyphens for spaces.",
+          "origin": "common",
+          "support": {
+            "github": {
+              "level": "yes"
+            },
+            "gitlab": {
+              "level": "yes"
+            },
+            "obsidian": {
+              "level": "partly",
+              "note": "Uses the heading as written, with %20 for spaces."
+            },
+            "pandoc": {
+              "level": "yes"
+            }
+          },
+          "keywords": [
+            "anchor",
+            "jump",
+            "table of contents",
+            "section",
+            "fragment",
+            "internal link"
+          ],
+          "related": [
+            "headings",
+            "heading-ids"
+          ],
+          "examples": [
+            {
+              "title": "Jump within the document",
+              "file": "heading-links-1.md"
+            }
+          ]
+        },
+        {
+          "id": "images",
+          "title": "Images",
+          "syntax": "![text](file)",
+          "summary": "Like a link with an exclamation mark. The text says what the picture shows.",
+          "origin": "commonmark",
+          "pitfall": "Markdown has no syntax for the size of a picture. Each program that offers one has its own.",
+          "keywords": [
+            "picture",
+            "photo",
+            "img",
+            "alt text",
+            "figure",
+            "size"
+          ],
+          "related": [
+            "links"
+          ],
+          "examples": [
+            {
+              "title": "A picture",
+              "file": "images-1.md"
+            },
+            {
+              "title": "With a title",
+              "file": "images-2.md"
+            },
+            {
+              "title": "By reference",
+              "file": "images-3.md"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lists",
+      "title": "Lists",
+      "symbol": "list.bullet",
+      "summary": "Bullets, numbers and boxes to tick.",
+      "entries": [
+        {
+          "id": "bullets",
+          "title": "Bulleted lists",
+          "syntax": "- item",
+          "summary": "A hyphen, an asterisk or a plus sign, then a space.",
+          "origin": "commonmark",
+          "pitfall": "Leave a blank line before a list: Pandoc needs it.",
+          "keywords": [
+            "unordered",
+            "ul",
+            "bullet",
+            "dash",
+            "hyphen",
+            "points"
+          ],
+          "related": [
+            "nested-lists",
+            "tasks"
+          ],
+          "examples": [
+            {
+              "title": "A short list",
+              "file": "bullets-1.md"
+            },
+            {
+              "title": "Room between the items",
+              "file": "bullets-2.md",
+              "note": "A blank line between items makes each one a paragraph."
+            },
+            {
+              "title": "A new mark starts a new list",
+              "file": "bullets-3.md"
+            }
+          ]
+        },
+        {
+          "id": "numbers",
+          "title": "Numbered lists",
+          "syntax": "1. item",
+          "summary": "A number, a full stop or closing parenthesis, then a space.",
+          "origin": "commonmark",
+          "pitfall": "A line that starts with a year and a full stop becomes a list. Write 1984\\. instead.",
+          "keywords": [
+            "ordered",
+            "ol",
+            "enumeration",
+            "steps",
+            "numbering"
+          ],
+          "related": [
+            "nested-lists"
+          ],
+          "examples": [
+            {
+              "title": "In order",
+              "file": "numbers-1.md"
+            },
+            {
+              "title": "Always one",
+              "file": "numbers-2.md",
+              "note": "Only the first number counts. That spares renumbering."
+            },
+            {
+              "title": "Start elsewhere",
+              "file": "numbers-3.md"
+            },
+            {
+              "title": "With a parenthesis",
+              "file": "numbers-4.md"
+            }
+          ]
+        },
+        {
+          "id": "nested-lists",
+          "title": "Nested lists",
+          "syntax": "  - item",
+          "summary": "Indent to where the text of the item above starts: two spaces under a hyphen, three under “1.”.",
+          "origin": "commonmark",
+          "pitfall": "Four spaces always work for bullets and one-digit numbers.",
+          "keywords": [
+            "indent",
+            "sublist",
+            "level",
+            "tab"
+          ],
+          "related": [
+            "bullets",
+            "numbers"
+          ],
+          "examples": [
+            {
+              "title": "Bullets in bullets",
+              "file": "nested-lists-1.md"
+            },
+            {
+              "title": "Mixed",
+              "file": "nested-lists-2.md"
+            },
+            {
+              "title": "More than one paragraph",
+              "file": "nested-lists-3.md"
+            }
+          ]
+        },
+        {
+          "id": "tasks",
+          "title": "Task lists",
+          "syntax": "- [ ] task",
+          "summary": "Square brackets after the mark make a box: with a space it is open, with an x it is done.",
+          "origin": "gfm",
+          "pitfall": "The brackets need a space inside: [] stays text.",
+          "keywords": [
+            "checkbox",
+            "todo",
+            "to-do",
+            "checklist",
+            "done"
+          ],
+          "related": [
+            "bullets"
+          ],
+          "examples": [
+            {
+              "title": "Open and done",
+              "file": "tasks-1.md"
+            },
+            {
+              "title": "In steps",
+              "file": "tasks-2.md"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blocks",
+      "title": "Blocks",
+      "symbol": "square.stack",
+      "summary": "Quotes, code, tables and rules.",
+      "entries": [
+        {
+          "id": "quotes",
+          "title": "Quotes",
+          "syntax": "> text",
+          "summary": "A greater-than sign before each line.",
+          "origin": "commonmark",
+          "keywords": [
+            "blockquote",
+            "citation",
+            "cite"
+          ],
+          "related": [
+            "alerts"
+          ],
+          "examples": [
+            {
+              "title": "A quote",
+              "file": "quotes-1.md"
+            },
+            {
+              "title": "A quote in a quote",
+              "file": "quotes-2.md"
+            },
+            {
+              "title": "With other blocks",
+              "file": "quotes-3.md"
+            }
+          ]
+        },
+        {
+          "id": "alerts",
+          "title": "Alerts",
+          "syntax": "> [!NOTE]",
+          "summary": "A quote whose first line names one of five kinds.",
+          "origin": "common",
+          "support": {
+            "github": {
+              "level": "yes"
+            },
+            "gitlab": {
+              "level": "yes"
+            },
+            "obsidian": {
+              "level": "yes",
+              "note": "Called callouts, with more kinds and titles of your own."
+            },
+            "pandoc": {
+              "level": "partly",
+              "note": "With the extension alerts, and when reading gfm."
+            }
+          },
+          "pitfall": "A program that doesn’t know alerts shows a plain quote that starts with [!NOTE].",
+          "keywords": [
+            "callout",
+            "admonition",
+            "note",
+            "warning",
+            "tip",
+            "box",
+            "hint"
+          ],
+          "related": [
+            "quotes"
+          ],
+          "examples": [
+            {
+              "title": "The five kinds",
+              "file": "alerts-1.md"
+            }
+          ]
+        },
+        {
+          "id": "fenced-code",
+          "title": "Code blocks",
+          "syntax": "```language",
+          "summary": "Three backticks before and after. The word behind them names the language for the colours.",
+          "origin": "commonmark",
+          "keywords": [
+            "fence",
+            "syntax highlighting",
+            "source",
+            "backticks",
+            "pre",
+            "snippet"
+          ],
+          "related": [
+            "code-spans",
+            "indented-code",
+            "mermaid"
+          ],
+          "examples": [
+            {
+              "title": "With a language",
+              "file": "fenced-code-1.md"
+            },
+            {
+              "title": "Without",
+              "file": "fenced-code-2.md"
+            },
+            {
+              "title": "A fence inside a fence",
+              "file": "fenced-code-3.md",
+              "note": "The outer fence is longer than the inner one."
+            },
+            {
+              "title": "Tildes",
+              "file": "fenced-code-4.md"
+            }
+          ]
+        },
+        {
+          "id": "indented-code",
+          "title": "Indented code",
+          "syntax": "    code",
+          "summary": "Four spaces before each line also make a code block. A fence is clearer and can name a language.",
+          "origin": "commonmark",
+          "pitfall": "Text that you only wanted to indent turns into code.",
+          "keywords": [
+            "pre",
+            "four spaces",
+            "tab"
+          ],
+          "related": [
+            "fenced-code"
+          ],
+          "examples": [
+            {
+              "title": "Four spaces",
+              "file": "indented-code-1.md"
+            }
+          ]
+        },
+        {
+          "id": "tables",
+          "title": "Tables",
+          "syntax": "| a | b |",
+          "summary": "Pipes between the columns, a row of hyphens below the header.",
+          "origin": "gfm",
+          "pitfall": "A cell holds one line only: no lists, no paragraphs.",
+          "keywords": [
+            "columns",
+            "rows",
+            "grid",
+            "pipe",
+            "cells",
+            "align"
+          ],
+          "examples": [
+            {
+              "title": "Header and rows",
+              "file": "tables-1.md"
+            },
+            {
+              "title": "Alignment",
+              "file": "tables-2.md",
+              "note": "Colons in the row of hyphens align the column."
+            },
+            {
+              "title": "Marks inside cells",
+              "file": "tables-3.md"
+            },
+            {
+              "title": "The short form",
+              "file": "tables-4.md",
+              "note": "The outer pipes may go, and the columns needn’t line up."
+            }
+          ]
+        },
+        {
+          "id": "rules",
+          "title": "Horizontal rules",
+          "syntax": "---",
+          "summary": "Three or more hyphens, asterisks or underscores on their own line.",
+          "origin": "commonmark",
+          "pitfall": "Leave a blank line above. Right under a line of text, --- turns that line into a heading.",
+          "keywords": [
+            "hr",
+            "divider",
+            "separator",
+            "thematic break",
+            "line"
+          ],
+          "related": [
+            "headings"
+          ],
+          "examples": [
+            {
+              "title": "Three hyphens",
+              "file": "rules-1.md"
+            },
+            {
+              "title": "Other marks",
+              "file": "rules-2.md"
+            }
+          ]
+        },
+        {
+          "id": "html",
+          "title": "HTML",
+          "syntax": "<kbd>",
+          "summary": "Markdown lets HTML through for what it can’t say itself. Each program allows its own set of tags.",
+          "origin": "commonmark",
+          "support": {
+            "github": {
+              "level": "partly",
+              "note": "A fixed set of tags."
+            },
+            "gitlab": {
+              "level": "partly",
+              "note": "A fixed set of tags."
+            },
+            "obsidian": {
+              "level": "partly",
+              "note": "No Markdown inside HTML."
+            },
+            "pandoc": {
+              "level": "yes"
+            },
+            "engine": {
+              "level": "no",
+              "note": "Shows the tags as text, because Markdown can come from strangers."
+            }
+          },
+          "keywords": [
+            "tag",
+            "kbd",
+            "details",
+            "summary",
+            "collapse",
+            "sub",
+            "sup",
+            "underline",
+            "br"
+          ],
+          "related": [
+            "comments",
+            "sub-superscript"
+          ],
+          "examples": [
+            {
+              "title": "In a sentence",
+              "file": "html-1.md"
+            },
+            {
+              "title": "A block that opens",
+              "file": "html-2.md"
+            }
+          ]
+        },
+        {
+          "id": "comments",
+          "title": "Comments",
+          "syntax": "<!-- note -->",
+          "summary": "An HTML comment stays in the source and doesn’t appear in the text.",
+          "origin": "commonmark",
+          "support": {
+            "github": {
+              "level": "yes"
+            },
+            "gitlab": {
+              "level": "yes"
+            },
+            "obsidian": {
+              "level": "yes",
+              "note": "Has %%note%% as well."
+            },
+            "pandoc": {
+              "level": "yes"
+            },
+            "engine": {
+              "level": "no",
+              "note": "Shows the comment as text, as it does with all HTML."
+            }
+          },
+          "keywords": [
+            "hidden",
+            "invisible",
+            "note",
+            "todo"
+          ],
+          "related": [
+            "html"
+          ],
+          "examples": [
+            {
+              "title": "A note to yourself",
+              "file": "comments-1.md"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "notes",
+      "title": "Notes and metadata",
+      "symbol": "note.text",
+      "summary": "What belongs to the whole document.",
+      "entries": [
+        {
+          "id": "footnotes",
+          "title": "Footnotes",
+          "syntax": "[^1]",
+          "summary": "A label with a caret in the text, and the note anywhere in the document.",
+          "origin": "common",
+          "keywords": [
+            "note",
+            "reference",
+            "caret",
+            "endnote",
+            "source"
+          ],
+          "related": [
+            "inline-footnotes"
+          ],
+          "examples": [
+            {
+              "title": "A note",
+              "file": "footnotes-1.md",
+              "note": "The label can be a word. The reader sees a number."
+            },
+            {
+              "title": "Used twice",
+              "file": "footnotes-2.md"
+            },
+            {
+              "title": "A long note",
+              "file": "footnotes-3.md",
+              "note": "Indent further paragraphs by four spaces."
+            }
+          ]
+        },
+        {
+          "id": "front-matter",
+          "title": "Front matter",
+          "syntax": "--- title: … ---",
+          "summary": "Fields between two lines of hyphens at the very start: title, author, date, tags.",
+          "origin": "common",
+          "support": {
+            "github": {
+              "level": "yes",
+              "note": "In files, shown as a table."
+            },
+            "gitlab": {
+              "level": "yes",
+              "note": "In files and wikis, shown as a box."
+            },
+            "obsidian": {
+              "level": "yes",
+              "note": "Called properties."
+            },
+            "pandoc": {
+              "level": "yes"
+            }
+          },
+          "pitfall": "It has to start on the first line. Which fields count depends on the program.",
+          "keywords": [
+            "yaml",
+            "metadata",
+            "properties",
+            "title",
+            "author",
+            "tags",
+            "header"
+          ],
+          "examples": [
+            {
+              "title": "Title and author",
+              "file": "front-matter-1.md"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "formulas",
+      "title": "Formulas",
+      "symbol": "function",
+      "summary": "Mathematics in TeX.",
+      "entries": [
+        {
+          "id": "math-inline",
+          "title": "Formulas in a sentence",
+          "syntax": "$x^2$",
+          "summary": "TeX between two dollar signs.",
+          "origin": "common",
+          "pitfall": "No space right after the first or before the last dollar sign.",
+          "keywords": [
+            "math",
+            "latex",
+            "tex",
+            "equation",
+            "dollar",
+            "katex",
+            "mathjax"
+          ],
+          "related": [
+            "math-display"
+          ],
+          "examples": [
+            {
+              "title": "Dollar signs",
+              "file": "math-inline-1.md"
+            },
+            {
+              "title": "Dollars that are money",
+              "file": "math-inline-2.md",
+              "note": "A backslash keeps a dollar sign a dollar sign."
+            }
+          ]
+        },
+        {
+          "id": "math-display",
+          "title": "Formulas on their own line",
+          "syntax": "$$ … $$",
+          "summary": "Two dollar signs before and after.",
+          "origin": "common",
+          "keywords": [
+            "math",
+            "latex",
+            "tex",
+            "equation",
+            "block",
+            "matrix",
+            "cases",
+            "aligned",
+            "integral",
+            "fraction"
+          ],
+          "related": [
+            "math-inline",
+            "math-fence"
+          ],
+          "examples": [
+            {
+              "title": "Two dollar signs",
+              "file": "math-display-1.md"
+            },
+            {
+              "title": "Lines that line up",
+              "file": "math-display-2.md",
+              "note": "The ampersand marks where the lines align, two backslashes end a line."
+            },
+            {
+              "title": "Matrices and cases",
+              "file": "math-display-3.md"
+            }
+          ]
+        },
+        {
+          "id": "math-fence",
+          "title": "Formulas in a code block",
+          "syntax": "```math",
+          "summary": "A code block with the language math holds a formula.",
+          "origin": "common",
+          "support": {
+            "github": {
+              "level": "yes"
+            },
+            "gitlab": {
+              "level": "yes"
+            },
+            "obsidian": {
+              "level": "no"
+            },
+            "pandoc": {
+              "level": "partly",
+              "note": "With the extension tex_math_gfm, and when reading gfm."
+            }
+          },
+          "keywords": [
+            "math",
+            "latex",
+            "tex",
+            "fence",
+            "equation"
+          ],
+          "related": [
+            "math-display",
+            "fenced-code"
+          ],
+          "examples": [
+            {
+              "title": "The language math",
+              "file": "math-fence-1.md"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "diagrams",
+      "title": "Diagrams",
+      "symbol": "point.3.connected.trianglepath.dotted",
+      "summary": "Drawings written as text in a code block.",
+      "entries": [
+        {
+          "id": "mermaid",
+          "title": "Mermaid",
+          "syntax": "```mermaid",
+          "summary": "Flowcharts, sequences, timelines and more. The most widely understood of the diagram languages.",
+          "origin": "common",
+          "support": {
+            "github": {
+              "level": "yes"
+            },
+            "gitlab": {
+              "level": "yes"
+            },
+            "obsidian": {
+              "level": "yes"
+            },
+            "pandoc": {
+              "level": "no",
+              "note": "Stays a code block. Filters exist."
+            }
+          },
+          "keywords": [
+            "flowchart",
+            "diagram",
+            "sequence",
+            "graph",
+            "chart",
+            "pie"
+          ],
+          "related": [
+            "plantuml",
+            "graphviz",
+            "fenced-code"
+          ],
+          "examples": [
+            {
+              "title": "A flowchart",
+              "file": "mermaid-1.md"
+            },
+            {
+              "title": "A sequence",
+              "file": "mermaid-2.md"
+            },
+            {
+              "title": "A pie",
+              "file": "mermaid-3.md"
+            }
+          ]
+        },
+        {
+          "id": "plantuml",
+          "title": "PlantUML",
+          "syntax": "```plantuml",
+          "summary": "UML diagrams from text.",
+          "origin": "common",
+          "support": {
+            "github": {
+              "level": "no"
+            },
+            "gitlab": {
+              "level": "yes",
+              "note": "On your own server, an administrator turns it on."
+            },
+            "obsidian": {
+              "level": "no"
+            },
+            "pandoc": {
+              "level": "no"
+            }
+          },
+          "keywords": [
+            "uml",
+            "sequence",
+            "class diagram",
+            "diagram"
+          ],
+          "related": [
+            "mermaid"
+          ],
+          "examples": [
+            {
+              "title": "A sequence",
+              "file": "plantuml-1.md"
+            }
+          ]
+        },
+        {
+          "id": "graphviz",
+          "title": "Graphviz",
+          "syntax": "```dot",
+          "summary": "Graphs in the DOT language. The words dot and graphviz mean the same here.",
+          "origin": "here",
+          "support": {
+            "github": {
+              "level": "no"
+            },
+            "gitlab": {
+              "level": "partly",
+              "note": "With ```graphviz, when an administrator has turned Kroki on."
+            },
+            "obsidian": {
+              "level": "no"
+            },
+            "pandoc": {
+              "level": "no"
+            }
+          },
+          "keywords": [
+            "dot",
+            "graph",
+            "network",
+            "tree",
+            "diagram"
+          ],
+          "related": [
+            "mermaid"
+          ],
+          "examples": [
+            {
+              "title": "A graph",
+              "file": "graphviz-1.md"
+            }
+          ]
+        },
+        {
+          "id": "vega-lite",
+          "title": "Vega-Lite",
+          "syntax": "```vega-lite",
+          "summary": "Charts from JSON.",
+          "origin": "here",
+          "support": {
+            "github": {
+              "level": "no"
+            },
+            "gitlab": {
+              "level": "no"
+            },
+            "obsidian": {
+              "level": "no"
+            },
+            "pandoc": {
+              "level": "no"
+            }
+          },
+          "keywords": [
+            "chart",
+            "json",
+            "bar",
+            "statistics",
+            "plot"
+          ],
+          "related": [
+            "echarts",
+            "mermaid"
+          ],
+          "examples": [
+            {
+              "title": "Bars",
+              "file": "vega-lite-1.md"
+            }
+          ]
+        },
+        {
+          "id": "echarts",
+          "title": "ECharts",
+          "syntax": "```echarts",
+          "summary": "Charts from an ECharts option in JSON.",
+          "origin": "here",
+          "support": {
+            "github": {
+              "level": "no"
+            },
+            "gitlab": {
+              "level": "no"
+            },
+            "obsidian": {
+              "level": "no"
+            },
+            "pandoc": {
+              "level": "no"
+            }
+          },
+          "keywords": [
+            "chart",
+            "json",
+            "line",
+            "business",
+            "plot"
+          ],
+          "related": [
+            "vega-lite"
+          ],
+          "examples": [
+            {
+              "title": "A line",
+              "file": "echarts-1.md"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dialects",
+      "title": "Other dialects",
+      "symbol": "globe",
+      "summary": "Marks that only some programs know. Here, too, they stay text.",
+      "entries": [
+        {
+          "id": "highlight",
+          "title": "Highlighted text",
+          "syntax": "==text==",
+          "summary": "Two equals signs mark a text as with a felt pen.",
+          "origin": "dialect",
+          "support": {
+            "github": {
+              "level": "no"
+            },
+            "gitlab": {
+              "level": "no"
+            },
+            "obsidian": {
+              "level": "yes"
+            },
+            "pandoc": {
+              "level": "partly",
+              "note": "With the extension mark."
+            },
+            "engine": {
+              "level": "no"
+            }
+          },
+          "keywords": [
+            "mark",
+            "marker",
+            "yellow",
+            "highlighter"
+          ],
+          "related": [
+            "emphasis"
+          ],
+          "examples": [
+            {
+              "title": "Two equals signs",
+              "file": "highlight-1.md"
+            }
+          ]
+        },
+        {
+          "id": "sub-superscript",
+          "title": "Subscript and superscript",
+          "syntax": "H~2~O x^2^",
+          "summary": "Single tildes lower a text, carets raise it. The HTML tags sub and sup work in more programs, and a formula in most.",
+          "origin": "dialect",
+          "support": {
+            "github": {
+              "level": "no"
+            },
+            "gitlab": {
+              "level": "no"
+            },
+            "obsidian": {
+              "level": "no"
+            },
+            "pandoc": {
+              "level": "yes"
+            },
+            "engine": {
+              "level": "no"
+            }
+          },
+          "pitfall": "On GitHub and here, single tildes cross the text out: H~2~O.",
+          "keywords": [
+            "sub",
+            "sup",
+            "index",
+            "exponent",
+            "power",
+            "chemistry"
+          ],
+          "related": [
+            "html",
+            "math-inline",
+            "strikethrough"
+          ],
+          "examples": [
+            {
+              "title": "Carets",
+              "file": "sub-superscript-1.md"
+            },
+            {
+              "title": "As a formula",
+              "file": "sub-superscript-2.md",
+              "note": "This form also works here."
+            }
+          ]
+        },
+        {
+          "id": "definition-lists",
+          "title": "Definition lists",
+          "syntax": ": meaning",
+          "summary": "A term, and below it a colon with its meaning.",
+          "origin": "dialect",
+          "support": {
+            "github": {
+              "level": "no"
+            },
+            "gitlab": {
+              "level": "yes"
+            },
+            "obsidian": {
+              "level": "no"
+            },
+            "pandoc": {
+              "level": "yes"
+            },
+            "engine": {
+              "level": "no"
+            }
+          },
+          "keywords": [
+            "glossary",
+            "term",
+            "dl",
+            "description list"
+          ],
+          "related": [
+            "bullets"
+          ],
+          "examples": [
+            {
+              "title": "Term and meaning",
+              "file": "definition-lists-1.md"
+            }
+          ]
+        },
+        {
+          "id": "emoji",
+          "title": "Emoji by name",
+          "syntax": ":smile:",
+          "summary": "A name between colons. The character itself works everywhere.",
+          "origin": "dialect",
+          "support": {
+            "github": {
+              "level": "yes"
+            },
+            "gitlab": {
+              "level": "yes"
+            },
+            "obsidian": {
+              "level": "no"
+            },
+            "pandoc": {
+              "level": "partly",
+              "note": "With the extension emoji."
+            },
+            "engine": {
+              "level": "no"
+            }
+          },
+          "keywords": [
+            "shortcode",
+            "smiley",
+            "emoticon",
+            "icon"
+          ],
+          "related": [
+            "entities"
+          ],
+          "examples": [
+            {
+              "title": "Name and character",
+              "file": "emoji-1.md"
+            }
+          ]
+        },
+        {
+          "id": "wiki-links",
+          "title": "Wiki links",
+          "syntax": "[[Page]]",
+          "summary": "Two square brackets link to another note by its name.",
+          "origin": "dialect",
+          "support": {
+            "github": {
+              "level": "partly",
+              "note": "In wikis."
+            },
+            "gitlab": {
+              "level": "partly",
+              "note": "In wikis."
+            },
+            "obsidian": {
+              "level": "yes"
+            },
+            "pandoc": {
+              "level": "partly",
+              "note": "With an extension for wiki links."
+            },
+            "engine": {
+              "level": "no"
+            }
+          },
+          "keywords": [
+            "internal link",
+            "note",
+            "double brackets",
+            "vault"
+          ],
+          "related": [
+            "links"
+          ],
+          "examples": [
+            {
+              "title": "A page and a text",
+              "file": "wiki-links-1.md"
+            }
+          ]
+        },
+        {
+          "id": "heading-ids",
+          "title": "Your own heading names",
+          "syntax": "# Title {#name}",
+          "summary": "A name in braces behind the heading, for links to it.",
+          "origin": "dialect",
+          "support": {
+            "github": {
+              "level": "no"
+            },
+            "gitlab": {
+              "level": "no"
+            },
+            "obsidian": {
+              "level": "no"
+            },
+            "pandoc": {
+              "level": "yes"
+            },
+            "engine": {
+              "level": "no"
+            }
+          },
+          "keywords": [
+            "anchor",
+            "id",
+            "attribute",
+            "permalink"
+          ],
+          "related": [
+            "heading-links"
+          ],
+          "examples": [
+            {
+              "title": "A short name",
+              "file": "heading-ids-1.md"
+            }
+          ]
+        },
+        {
+          "id": "inline-footnotes",
+          "title": "Footnotes in place",
+          "syntax": "^[note]",
+          "summary": "The note stands right where it belongs, without a label.",
+          "origin": "dialect",
+          "support": {
+            "github": {
+              "level": "no"
+            },
+            "gitlab": {
+              "level": "no"
+            },
+            "obsidian": {
+              "level": "yes",
+              "note": "In Reading view."
+            },
+            "pandoc": {
+              "level": "yes"
+            },
+            "engine": {
+              "level": "no"
+            }
+          },
+          "keywords": [
+            "note",
+            "caret",
+            "inline note"
+          ],
+          "related": [
+            "footnotes"
+          ],
+          "examples": [
+            {
+              "title": "In the sentence",
+              "file": "inline-footnotes-1.md"
+            }
+          ]
+        },
+        {
+          "id": "table-of-contents",
+          "title": "Table of contents",
+          "syntax": "[[_TOC_]]",
+          "summary": "A mark that the program replaces with the list of headings.",
+          "origin": "dialect",
+          "support": {
+            "github": {
+              "level": "no",
+              "note": "Offers an outline in the menu of a file."
+            },
+            "gitlab": {
+              "level": "yes"
+            },
+            "obsidian": {
+              "level": "no",
+              "note": "Has an outline in the sidebar."
+            },
+            "pandoc": {
+              "level": "no",
+              "note": "Has the option --toc."
+            },
+            "engine": {
+              "level": "no"
+            }
+          },
+          "keywords": [
+            "toc",
+            "outline",
+            "contents",
+            "overview"
+          ],
+          "related": [
+            "headings",
+            "heading-links"
+          ],
+          "examples": [
+            {
+              "title": "GitLab’s mark",
+              "file": "table-of-contents-1.md"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

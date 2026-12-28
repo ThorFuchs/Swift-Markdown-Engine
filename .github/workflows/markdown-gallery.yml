@@ -1,0 +1,68 @@
+name: Markdown Gallery
+# Apps/MarkdownGallery: reads every example on Linux, draws every page on a Mac and builds the app for Mac and iPhone.
+# It is no part of the engine's qualification and doesn't hold up a release.
+on:
+  pull_request:
+    paths:
+      - 'Apps/MarkdownGallery/**'
+      - '.github/workflows/markdown-gallery.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'Apps/MarkdownGallery/**'
+      - 'Sources/**'
+      - 'Package.swift'
+      - '.github/workflows/markdown-gallery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: markdown-gallery-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+    working-directory: Apps/MarkdownGallery
+jobs:
+  reference:
+    name: Reference (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Swift 6.4.2
+        run: |
+          curl -sSfL https://download.swift.org/swift-6.4.2-release/ubuntu2404/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-ubuntu24.04.tar.gz | sudo tar xz -C /opt
+          echo /opt/swift-6.4.2-RELEASE-ubuntu24.04/usr/bin >> $GITHUB_PATH
+      - run: swift test
+  app:
+    name: App (Mac, iPhone and iPad)
+    needs: reference
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tests
+        env:
+          GALLERY_PICTURES: ${{ runner.temp }}/pictures
+        run: swift test --no-parallel
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: markdown-gallery-pictures
+          path: ${{ runner.temp }}/pictures
+          retention-days: 14
+      - name: Build the app for Mac
+        run: >-
+          xcodebuild build -project App/MarkdownGallery.xcodeproj -scheme "Markdown Gallery"
+          -destination 'generic/platform=macOS' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Build the app for iPhone and iPad
+        run: >-
+          xcodebuild build -project App/MarkdownGallery.xcodeproj -scheme "Markdown Gallery"
+          -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -quiet
