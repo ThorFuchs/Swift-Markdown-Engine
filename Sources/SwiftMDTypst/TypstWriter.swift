@@ -104,6 +104,13 @@ public struct TypstWriter: Sendable {
     /// are Typst's own `outline`.
     public var opening: DocumentOpening?
 
+    /// The macros in effect at a formula in source order, for a host that knows them, such as a compiler.
+    ///
+    /// Typst has a footnote at its first reference, but its text may stand after definitions that follow
+    /// the reference. At a formula listed here these macros come before those of the formulas written
+    /// earlier; the other formulas see only the latter.
+    public var macroContexts: [ArtifactOccurrence: [String: String]] = [:]
+
     /// How a ``PagePart`` starts: with `#page` and its arguments, or with `page-landscape` and `page-index` of a page
     /// style's module, which the host imports. Such a document must not stand in a block or box.
     public var pageParts = PagePartCommands.plain
@@ -146,8 +153,8 @@ public struct TypstWriter: Sendable {
         -> WriterOutput<TypstDocument>
     {
         var renderer = TypstRenderer(
-            document: document, artifacts: artifacts, math: math, macros: macros, marksBlocks: marksBlocks,
-            hasContents: opening?.contents != nil)
+            document: document, artifacts: artifacts, math: math, macros: macros, macroContexts: macroContexts,
+            marksBlocks: marksBlocks, hasContents: opening?.contents != nil)
         let body = try renderer.runs(pageParts)
         let parts = [opening.map { renderer.opening($0) } ?? "", body].filter { !$0.isEmpty }
         let value = TypstDocument(
@@ -164,6 +171,8 @@ private struct TypstRenderer {
     let marksBlocks: Bool
     /// The macros the next formula sees.
     private var macros: [String: String]
+    /// The macros in effect at single formulas in source order.
+    private let macroContexts: [ArtifactOccurrence: [String: String]]
     private(set) var diagnostics: [SemanticDiagnostic] = []
     private(set) var files: [(path: String, data: Data)] = []
     private var filePaths: [Data: String] = [:]
@@ -181,7 +190,8 @@ private struct TypstRenderer {
 
     init(
         document: SemanticDocument, artifacts: ArtifactStore, math: TypstWriter.MathRenderer?,
-        macros: [String: String], marksBlocks: Bool, hasContents: Bool
+        macros: [String: String], macroContexts: [ArtifactOccurrence: [String: String]], marksBlocks: Bool,
+        hasContents: Bool
     ) {
         self.hasContents = hasContents
         self.marksBlocks = marksBlocks
@@ -189,6 +199,7 @@ private struct TypstRenderer {
         self.artifacts = artifacts
         self.math = math
         self.macros = macros
+        self.macroContexts = macroContexts
         anchors = Set(document.headings.map(\.anchor))
     }
 
@@ -292,7 +303,7 @@ private struct TypstRenderer {
                 parts.append("#raw(\(self.literal(literal.droppingFinalLineEnding)), block: true\(lang))")
             case .math(let tex):
                 let occurrence = cursor.next(.math(tex: tex, display: true))
-                if let math = convert(tex, display: true) {
+                if let math = convert(tex, display: true, at: occurrence) {
                     if let tag = math.tag {
                         parts.append("#math.equation(block: true, numbering: _ => \(literal(tag)), $ \(math.body) $)")
                     } else {
@@ -429,7 +440,7 @@ private struct TypstRenderer {
             case .math(let tex):
                 let request = ArtifactRequest.math(tex: tex, display: false)
                 let occurrence = cursor.next(request)
-                if let math = convert(tex, display: false) {
+                if let math = convert(tex, display: false, at: occurrence) {
                     if let tag = math.tag {
                         diagnostics.append(
                             SemanticDiagnostic(
@@ -490,8 +501,10 @@ private struct TypstRenderer {
     }
 
     /// Typst math from the host, threading macros from formula to formula.
-    private mutating func convert(_ tex: String, display: Bool) -> TypstMath? {
+    private mutating func convert(_ tex: String, display: Bool, at occurrence: ArtifactOccurrence?) -> TypstMath? {
         guard let math else { return nil }
+        let context = occurrence.flatMap { macroContexts[$0] } ?? [:]
+        let macros = self.macros.merging(context) { _, inSource in inSource }
         let result: TypstMath
         do {
             result = try math(TypstMathRequest(tex: tex, display: display, macros: macros))
@@ -503,7 +516,7 @@ private struct TypstRenderer {
                     byteRange: range))
             return nil
         }
-        if let next = result.macros { macros = next }
+        if let next = result.macros { self.macros = next }
         if !result.isExact {
             let notes = result.notes.isEmpty ? "" : ": " + result.notes.joined(separator: "; ")
             diagnostics.append(

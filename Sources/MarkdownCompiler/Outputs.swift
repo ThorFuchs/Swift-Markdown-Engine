@@ -259,6 +259,7 @@ extension FrozenBuild {
     ) {
         var writer = TypstWriter(math: typstMath)
         writer.opening = opening
+        writer.macroContexts = resolution.mathContexts()
         let typst = try writer.write(snapshot.semantic, artifacts: store)
         var preamble: [String] = []
         let meta = documentMetadata
@@ -279,6 +280,8 @@ extension FrozenBuild {
         if let theme {
             let mode: ThemeMode = parameters.appearance == .dark ? .dark : .light
             let options = TypstThemeOptions(generator: "Swift-Markdown-Engine")
+            // The colors Typst gives words of code are made for white paper. A theme with its own replaces this rule.
+            if Self.hasDarkCode(theme.mode(mode)) { preamble.append("#set raw(theme: none)") }
             preamble.append(TypstThemeProjector.importLines(path: options.path, mode: mode).trimmingCharacters(in: .newlines))
             files.append((options.path, Array(TypstThemeProjector.module(for: theme, options: options).source.utf8)))
             if let module = supplement?.texts[.typst] {
@@ -289,6 +292,20 @@ extension FrozenBuild {
             files += (supplement?.files ?? []).map { (PDFRenderer.fontFolder + $0.name, Array($0.data)) }
         }
         return (preamble.joined(separator: "\n") + "\n\n" + typst.value.source, files, typst.diagnostics)
+    }
+
+    /// Whether code stands on a background too dark for Typst's own colors for words. Black text has a contrast
+    /// of 21 to 1 on white; below 13 to 1 Typst's gray comments fall under 3 to 1, and its blue on dark paper too.
+    static func hasDarkCode(_ mode: ResolvedThemeMode) -> Bool {
+        let background =
+            switch mode.style(for: .code).surface {
+            case .solid(let color)?: [color]
+            case .linear(let first, let last, _)?: [first, last]
+            case nil: [mode.paper]
+            }
+        return background.contains { color in
+            ThemeHex.contrast("#000000", color.hex).map { $0 < 13 } ?? false
+        }
     }
 
     /// A Typst string literal.

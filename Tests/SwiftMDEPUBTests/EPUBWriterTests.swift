@@ -150,3 +150,54 @@ private func artifacts() -> ArtifactStore {
     #expect(css.contains("\nimg.appearance-dark { display: none; }"))
     #expect(css.contains("@media (prefers-color-scheme: dark) { img.appearance-light { display: none; }"))
 }
+
+/// The files of a publication with one drawing.
+private func drawing(_ svg: String) throws -> String {
+    var artifacts = ArtifactStore()
+    artifacts.add(Artifact(data: Data(svg.utf8), format: .svg), for: .diagram(language: "mermaid", source: "a\n"))
+    let output = try write("```mermaid\na\n```\n", artifacts: artifacts)
+    return try #require(TestSupport.text(output.value, "EPUB/images/image-0001.svg"))
+}
+
+@Test func repeatedIdentifiersOfADrawingAreRemoved() throws {
+    // As PlantUML writes a message: an empty group, then the drawn one.
+    let written = try drawing(
+        """
+        <svg xmlns="http://www.w3.org/2000/svg"><!-- <a> --><g class="m" id="p-msg1" data-line="2"/><g id='p-1'/>\
+        <g class="m" id="p-msg1" data-line="2"><text>a &gt; b</text></g><use href="#p-msg1"/></svg>
+        """)
+    #expect(
+        written == """
+            <svg xmlns="http://www.w3.org/2000/svg"><!-- <a> --><g class="m" id="p-msg1" data-line="2"/><g id='p-1'/>\
+            <g class="m" data-line="2"><text>a &gt; b</text></g><use href="#p-msg1"/></svg>
+            """)
+    // A rule for the id needs both.
+    let styled = "<svg xmlns=\"http://www.w3.org/2000/svg\"><style>#a{fill:red}</style><g id=\"a\"/><g id=\"a\"/></svg>"
+    #expect(try drawing(styled) == styled)
+}
+
+@Test func paragraphsInTheLabelsOfADrawingBecomeText() throws {
+    func svg(_ rules: String, _ label: String, extra: String = "") -> String {
+        "<svg id=\"m\" xmlns=\"http://www.w3.org/2000/svg\">\(extra)<style>\(rules)</style><foreignObject width=\"9\" height=\"9\">"
+            + "<div xmlns=\"http://www.w3.org/1999/xhtml\">\(label)</div></foreignObject></svg>"
+    }
+    // As Mermaid writes a label.
+    let written = try drawing(
+        svg("#m p{margin:0;}#m .up p,#m span&gt;p:first-child{top:0;}", "<span class=\"nodeLabel\"><p>a<br />b</p><p class=\"c\">d</p></span>"))
+    #expect(
+        written
+            == svg(
+                "#m .epub-paragraph{margin:0;}#m .up .epub-paragraph,#m span&gt;.epub-paragraph:first-child{top:0;}",
+                "<span class=\"nodeLabel\"><bdi dir=\"ltr\" class=\"epub-paragraph\">a<br />b</bdi>"
+                    + "<bdi dir=\"ltr\" class=\"epub-paragraph c\">d</bdi></span>",
+                extra: "<style>.epub-paragraph{display:block;margin:1em 0;}</style>"))
+    // A paragraph may stand in a `div`.
+    let valid = svg("p{margin:0}", "<p>a</p>")
+    #expect(try drawing(valid) == valid)
+}
+
+@Test func aDrawingThatCannotBeReadStaysAsItIs() throws {
+    for svg in ["<svg><g id=\"a\"/><g id=\"a\"/>", "<svg><g id=\"a\"/><g id=\"a\"></svg>", "<svg", "<svg a>", ""] {
+        #expect(try drawing(svg) == svg)
+    }
+}

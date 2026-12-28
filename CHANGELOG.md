@@ -4,6 +4,7 @@
 
 ### Added
 
+- `TypstWriter.macroContexts`: the macros in effect at single formulas, for a host that knows them in source order.
 - `FrontMatter.data` has every value of the front matter, nested ones too, as Swift-JSON `JSON`.
 - An entry of the front matter that is not valid YAML gives the warning `front-matter-invalid` with its line. The other
   entries are still read. `FrontMatter.problems` has the same list.
@@ -17,6 +18,15 @@
 - Text between two `---` lines is no longer taken for front matter when a paragraph follows a blank line in it.
 - `FrontMatter.detect(parserText:)` only finds the block and no longer returns fields.
 - Reading a source with front matter in a cancelled task throws `SnapshotError.cancelled`.
+
+### Fixed
+
+- EPUB publications with Mermaid or PlantUML diagrams pass EPUBCheck. The writer removes repeated ids from a drawing
+  and replaces the paragraphs in Mermaid's labels, which look the same.
+- Code in Typst and PDF documents with a dark theme can be read. Typst's own colors for words are made for white paper,
+  so on a dark background words are plain now unless the theme has colors for them.
+- In Typst and PDF documents a formula in a footnote sees the macros defined before the footnote's text, as in the other
+  formats. It saw only those defined before the reference, and was written as TeX if one was missing.
 
 ## 1.0.0-rc.4
 

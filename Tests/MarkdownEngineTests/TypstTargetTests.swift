@@ -44,6 +44,30 @@ import Testing
         for asset in assets { #expect(main.contains("\"\(asset)\"")) }
     }
 
+    /// Typst writes a footnote at its reference, but its formulas see the macros in source order, as in the
+    /// other formats: `\w` is defined after the reference, `\z` is changed after it.
+    @Test func footnotesSeeTheMacrosDefinedBeforeTheirText() async throws {
+        let math = SwiftMathMLProvider()
+        let markdown = """
+            Start $\\gdef\\z{a}$ $\\z+1$.[^n]
+
+            Then $\\gdef\\w{c}\\gdef\\z{b}$ $\\z+2$.
+
+            [^n]: Note $\\w+\\z$.
+
+            """
+        let build = try await Compiler.build(
+            CompilationRequest(
+                source: SourceText(markdown), providers: [math], mathContext: math,
+                typstMath: SwiftMathTypstRenderer.renderer(), policy: .strict))
+        let output = try build.write(.typst)
+        #expect(output.diagnostics.isEmpty, "\(output.diagnostics)")
+        let main = String(decoding: output.files[0].data, as: UTF8.self)
+        #expect(main.contains(#"$a\+1$"#))
+        #expect(main.contains(##"#footnote[Note $c\+b$.]"##))
+        #expect(main.contains(#"$b\+2$"#))
+    }
+
     @Test(.enabled(if: typst != nil, "set TYPST_BIN to the pinned Typst CLI"))
     func typstProjectCompilesWithThePinnedToolchain() async throws {
         let binary = try #require(Self.typst)

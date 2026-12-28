@@ -59,6 +59,9 @@ let output = try writer.write(try SemanticDocument(markdown: markdown), artifact
   output, footnotes included. Each request carries the macros returned for the
   formula before, so `\gdef` and `\newcommand` with `globalGroup` work across
   the document. Start values go in `TypstWriter(math:macros:preamble:)`.
+  A footnote stands at its reference in the output, but its text may follow later
+  definitions in the source. A host that knows the macros at each formula in
+  source order, as the document compiler does, sets `TypstWriter.macroContexts`.
 - **Fonts.** The preamble is put before `TypstDocument.prelude` in
   `TypstDocument.source`. `TypstFontPreset` sets the text, heading, code and
   math fonts. Only `computerModern` is built into Typst; the others need their
