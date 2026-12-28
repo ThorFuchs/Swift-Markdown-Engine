@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.0-rc.4
+
+The fourth candidate for 1.0. It brings `mdc` and the resolved versions up to the current releases of the engines.
+
+### Added
+
+- Chemical formulas with `\ce` and quantities with `\pu`, in the notation of mhchem, in every output. Typst, and so PDF,
+  approximates the alignment of some scripts and says so with a `math-approximated` warning. Needs Swift-Math-Engine 1.4.
+
+### Changed
+
+- Swift-Math-Engine is required from 1.4.0.
+- The package resolves Swift-Math-Engine 1.4.1, Swift-Diagram-Engine 0.14.0, Swift-Styles 1.2.0, Swift-JSON 2.2.0 and
+  Swift-Liquid 4.2.1. The finished programs are built from these versions.
+
+### Fixed
+
+- Long arrows in Word equations are written as characters of their own. Comes from Swift-Math-Engine 1.4.1.
+
 ## 1.0.0-rc.3
 
 The third candidate for 1.0. It carries the patterns and fonts of a style into the outputs.

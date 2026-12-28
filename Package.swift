@@ -55,7 +55,7 @@ var dependencies: [Package.Dependency] = [
     // `ThemeSupplement` is new in 1.1.
     .package(url: "https://github.com/ThorFuchs/Swift-Styles.git", from: "1.1.0"),
     // Trait `Math`: SwiftUIMDMath on Apple platforms, MarkdownEngineMath everywhere.
-    .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", from: "1.2.1"),
+    .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", from: "1.4.0"),
     // Trait `Diagrams`: SwiftUIMDDiagrams on Apple platforms, MarkdownEngineDiagrams everywhere.
     // Replaces Swift-Diagrams 0.3, whose products the Diagram Engine keeps, so `Diagrams` exists once.
     .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", from: "0.8.0"),
