@@ -10,6 +10,12 @@
   Linux, the source stays with a diagnostic, and strict publication refuses it like any diagram that isn't drawn.
 - The block palette has "Chart", which starts with a small diagram document.
 
+### Changed
+
+- `DocumentStyles` comes from Swift-Style-Engine 2.0, the new name of Swift-Styles. Imports and output stay the same. If
+  another package still asks for Swift-Styles, that one has to be 1.3.0 or newer. Xcode needs to be 27 or newer while both
+  names are in one project.
+
 ## 1.0.0-rc.3
 
 The third candidate for 1.0. It carries the patterns and fonts of a style into the outputs.
