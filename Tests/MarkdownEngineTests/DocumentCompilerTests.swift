@@ -27,7 +27,7 @@ import SwiftMathML
         lang: de-AT
         tags: [optik, "licht"]
         summary: |
-          not read
+          a block scalar
         ---
 
         # Erste Überschrift
@@ -47,8 +47,8 @@ import SwiftMathML
         #expect(frontMatter.author == "Ada, Grace")
         #expect(frontMatter.language == "de-AT")
         #expect(frontMatter["tags"] == "optik, licht")
-        #expect(frontMatter["summary"] == nil, "block scalars stay raw")
-        #expect(frontMatter.raw.contains("not read"))
+        #expect(frontMatter["summary"] == "a block scalar")
+        #expect(frontMatter.raw.contains("  a block scalar"))
         let closing = Array(Self.frontMatterDocument.utf8)
         #expect(Array(closing[frontMatter.span.upperBound - 4..<frontMatter.span.upperBound]) == Array("---\n".utf8))
 
@@ -60,7 +60,7 @@ import SwiftMathML
         let span = try #require(math.span)
         #expect(String(decoding: source.bytes[span], as: UTF8.self) == "$x^2$")
         #expect(SemanticTrace.render(snapshot).contains("front-matter span=0..\(frontMatter.span.upperBound) "
-            + "fields=title,author,lang,tags"))
+            + "fields=title,author,lang,tags,summary"))
     }
 
     @Test func frontMatterSpansMapToOriginalBytesWithCRLFAndBOM() throws {
@@ -90,6 +90,7 @@ import SwiftMathML
         "---\ntitle: never closed\n\nBody\n",  // no closing delimiter
         "\n---\ntitle: not first\n---\n",  // not on the first line
         "----\ntitle: x\n----\n",  // four dashes
+        "---\nNote: this is text\n\nA paragraph.\n\n---\nEnd\n",  // two rules around text that starts like an entry
     ])
     func textThatIsNoFrontMatterStaysMarkdown(_ markdown: String) throws {
         let snapshot = try DocumentSnapshot.read(
@@ -106,6 +107,77 @@ import SwiftMathML
         #expect(frontMatter.title == "It's here")
         #expect(frontMatter.date == "2026-12-20")
         #expect(snapshot.blocks.map(\.kind) == [.paragraph])
+    }
+
+    @Test func frontMatterIsReadAsYAML() throws {
+        let markdown = """
+            ---
+            title: A long
+              title
+            subtitle: "\\u00C4ther" # say "hi"
+            version: 1.10
+            authors:
+              - name: Ada
+                site: example.org
+              - Grace
+            params:
+              math: true
+            draft: ~
+            ---
+            Body
+
+            """
+        let snapshot = try DocumentSnapshot.read(
+            SourceText(markdown), revision: DocumentRevision(1), profile: .viewMarkdownV1, options: .publication)
+        let frontMatter = try #require(snapshot.frontMatter)
+        #expect(frontMatter.title == "A long title")
+        #expect(frontMatter.subtitle == "Äther")
+        #expect(frontMatter["version"] == "1.10", "a number keeps its spelling")
+        #expect(frontMatter.author == "Ada, Grace")
+        #expect(frontMatter["params"] == nil && frontMatter["draft"] == nil)
+        #expect(frontMatter.data.objectValue?["params"]?.objectValue?["math"] == .boolean(true))
+        #expect(frontMatter.problems.isEmpty && snapshot.diagnostics.isEmpty)
+    }
+
+    @Test(arguments: ["\n", "\r\n"])
+    func brokenEntriesOfFrontMatterAreReportedAndLeftOut(_ ending: String) throws {
+        let markdown = "---\ntitle: A\ntags: [a, b\nlang: de\nlang: en\n---\nBody\n".replacingOccurrences(of: "\n", with: ending)
+        let source = SourceText(markdown)
+        let snapshot = try DocumentSnapshot.read(
+            source, revision: DocumentRevision(1), profile: .viewMarkdownV1, options: .publication)
+        let frontMatter = try #require(snapshot.frontMatter)
+        #expect(frontMatter.title == "A" && frontMatter.language == "de" && frontMatter["tags"] == nil)
+        #expect(snapshot.diagnostics.map(\.code) == ["front-matter-invalid", "front-matter-invalid"])
+        #expect(snapshot.diagnostics.allSatisfy { $0.severity == .warning })
+        let first = try #require(snapshot.diagnostics.first?.span)
+        #expect(String(decoding: source.bytes[first], as: UTF8.self) == "tags: [a, b")
+        let last = try #require(snapshot.diagnostics.last?.span)
+        #expect(String(decoding: source.bytes[last], as: UTF8.self) == "lang: en")
+        #expect(snapshot.blocks.map(\.kind) == [.paragraph], "broken YAML never shows up as text")
+    }
+
+    @Test func aSecondDocumentInFrontMatterIsReported() throws {
+        let snapshot = try DocumentSnapshot.read(
+            SourceText("---\ntitle: A\n--- x\nlang: de\n---\nBody\n"), revision: DocumentRevision(1),
+            profile: .viewMarkdownV1, options: .publication)
+        let frontMatter = try #require(snapshot.frontMatter)
+        #expect(frontMatter.fields.isEmpty)
+        #expect(snapshot.diagnostics.map(\.code) == ["front-matter-invalid"])
+        #expect(snapshot.blocks.map(\.kind) == [.paragraph])
+    }
+
+    @Test func metadataIsOneLineWithoutControlCharacters() throws {
+        let read = try FrontMatter.read(SourceText("---\ntitle: \"a\\tb\\n\\0c\"\n---\n"))
+        #expect(read?.title == "a b c")
+        #expect(read?["title"] == "a\tb\n\0c")
+    }
+
+    @Test func aCancelledReadThrowsInsteadOfDroppingMetadata() async {
+        let result = await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return Result { try FrontMatter.read(SourceText("---\ntitle: A\n---\n")) }
+        }.value
+        #expect(throws: SnapshotError.cancelled) { try result.get() }
     }
 
     @Test func writersUseFrontMatterAndRequestMetadataWins() async throws {

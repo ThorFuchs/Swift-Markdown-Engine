@@ -5,6 +5,19 @@
 ### Added
 
 - `TypstWriter.macroContexts`: the macros in effect at single formulas, for a host that knows them in source order.
+- `FrontMatter.data` has every value of the front matter, nested ones too, as Swift-JSON `JSON`.
+- An entry of the front matter that is not valid YAML gives the warning `front-matter-invalid` with its line. The other
+  entries are still read. `FrontMatter.problems` has the same list.
+- `FrontMatter.read(_:)` reads the front matter of a source without parsing the Markdown.
+
+### Changed
+
+- Swift-YAML reads the values of the front matter as YAML 1.2, in place of a small reader of the engine. Values over
+  several lines, block text, `\u` escapes, comments after quotes and anchors are now right, and `author` can be a list of
+  names with details. Needs Swift-YAML 1.1.
+- Text between two `---` lines is no longer taken for front matter when a paragraph follows a blank line in it.
+- `FrontMatter.detect(parserText:)` only finds the block and no longer returns fields.
+- Reading a source with front matter in a cancelled task throws `SnapshotError.cancelled`.
 
 ### Fixed
 
@@ -14,6 +27,33 @@
   so on a dark background words are plain now unless the theme has colors for them.
 - In Typst and PDF documents a formula in a footnote sees the macros defined before the footnote's text, as in the other
   formats. It saw only those defined before the reference, and was written as TeX if one was missing.
+
+## 1.0.0-rc.4
+
+The fourth candidate for 1.0. It brings `mdc` and the resolved versions up to the current releases of the engines.
+
+### Added
+
+- Chemical formulas with `\ce` and quantities with `\pu`, in the notation of mhchem, in every output. Typst, and so PDF,
+  approximates the alignment of some scripts and says so with a `math-approximated` warning. Needs Swift-Math-Engine 1.4.
+- A code block with the word `diagram` is a diagram. It holds a diagram document of Swift-Diagram-Engine: JSON with the
+  data and how to show it. The reader, the block editor and every output treat it like Mermaid, with the style of the
+  document. Drawing it needs the first version of Swift-Diagram-Engine with the language `diagram`. Before that, and on
+  Linux, the source stays with a diagnostic, and strict publication refuses it like any diagram that isn't drawn.
+- The block palette has "Chart", which starts with a small diagram document.
+
+### Changed
+
+- Swift-Math-Engine is required from 1.4.0.
+- The package resolves Swift-Math-Engine 1.4.1, Swift-Diagram-Engine 0.15.0, Swift-Style-Engine 2.0.0, Swift-JSON 2.2.0
+  and Swift-Liquid 4.2.1. The finished programs are built from these versions.
+- `DocumentStyles` comes from Swift-Style-Engine 2.0, the new name of Swift-Styles. Imports and output stay the same. If
+  another package still asks for Swift-Styles, that one has to be 1.3.0 or newer. Xcode needs to be 27 or newer while both
+  names are in one project.
+
+### Fixed
+
+- Long arrows in Word equations are written as characters of their own. Comes from Swift-Math-Engine 1.4.1.
 
 ## 1.0.0-rc.3
 

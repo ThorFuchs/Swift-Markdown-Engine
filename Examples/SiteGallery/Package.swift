@@ -12,7 +12,7 @@ var dependencies: [Target.Dependency] = [
     .product(name: "MarkdownEngineDiagrams", package: "Swift-Markdown-Engine"),
     .product(name: "MarkdownEngineHighlight", package: "Swift-Markdown-Engine"),
     .product(name: "MarkdownEnginePDF", package: "Swift-Markdown-Engine"),
-    .product(name: "DocumentStyles", package: "Swift-Styles"),
+    .product(name: "DocumentStyles", package: "Swift-Style-Engine"),
     .product(name: "DiagramRuntime", package: "Swift-Diagram-Engine"),
     .product(name: "DiagramEngines", package: "Swift-Diagram-Engine"),
     // The themes name fonts, and a build machine has to have them.
@@ -37,7 +37,7 @@ let package = Package(
     platforms: [.macOS(.v15)],
     dependencies: [
         .package(name: "Swift-Markdown-Engine", path: "../.."),
-        .package(url: "https://github.com/ThorFuchs/Swift-Styles.git", "0.5.0"..<"2.0.0"),
+        .package(url: "https://github.com/ThorFuchs/Swift-Style-Engine.git", from: "2.0.0"),
         .package(url: "https://github.com/ThorFuchs/Swift-Fonts.git", "0.1.0"..<"2.0.0"),
         .package(url: "https://github.com/ThorFuchs/Swift-Diagram-Engine.git", from: "0.8.0"),
     ],

@@ -12,7 +12,7 @@ iPadOS 27 that shows what to write beside what comes out.
 - **What goes wrong.** The mistake that is made most often, where there is one.
 - **Search.** By name (*table*), by another word for it (*checkbox*, *callout*) or by the marks (`[^`, `$$`).
 - **Playground.** A page of your own. It is kept between launches.
-- **Styles.** The themes of Swift-Styles for all results.
+- **Styles.** The themes of Swift-Style-Engine for all results.
 
 It loads nothing from the network. Pictures appear only when they come with the app, and links open in the browser
 after a click.
