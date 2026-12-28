@@ -62,8 +62,8 @@ Two products are excepted, because their API shows types of
 They can change with a minor version until Swift-Diagram-Engine reaches 1.0.
 
 Candidates such as `1.0.0-rc.3` are prereleases. The `DocumentStyles` types that `MarkdownCompiler`, `SwiftUIMDCore` and
-`SwiftUIMDDocumentStyles` show come from [Swift-Styles](https://github.com/ThorFuchs/Swift-Styles), which is stable from
-1.0.0 on.
+`SwiftUIMDDocumentStyles` show come from [Swift-Style-Engine](https://github.com/ThorFuchs/Swift-Style-Engine), which follows semantic
+versioning.
 
 ## Documentation
 

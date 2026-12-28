@@ -52,8 +52,8 @@ var dependencies: [Package.Dependency] = [
     // The deterministic stored archives of the EPUB, DOCX and ODT writers.
     .package(url: "https://github.com/ThorFuchs/Swift-ZIP.git", from: "0.1.0"),
     // DocumentStyles. Swift-DocStudio declares the same module, so a graph holds only one of the two.
-    // `ThemeSupplement` is new in 1.1.
-    .package(url: "https://github.com/ThorFuchs/Swift-Styles.git", from: "1.1.0"),
+    // Called Swift-Styles before 2.0.
+    .package(url: "https://github.com/ThorFuchs/Swift-Style-Engine.git", from: "2.0.0"),
     // Trait `Math`: SwiftUIMDMath on Apple platforms, MarkdownEngineMath everywhere.
     .package(url: "https://github.com/ThorFuchs/Swift-Math-Engine.git", from: "1.2.1"),
     // Trait `Diagrams`: SwiftUIMDDiagrams on Apple platforms, MarkdownEngineDiagrams everywhere.
@@ -92,11 +92,11 @@ var targets: [Target] = [
     .target(name: "SwiftUIMDCore", dependencies: [
         "MarkdownPageMarks", gfm,
         // The shared role and property vocabulary; Foundation only.
-        .product(name: "DocumentStyles", package: "Swift-Styles"),
+        .product(name: "DocumentStyles", package: "Swift-Style-Engine"),
     ]),
     .testTarget(name: "SwiftUIMDCoreTests", dependencies: [
         "SwiftUIMDCore", gfm,
-        .product(name: "DocumentStyles", package: "Swift-Styles"),
+        .product(name: "DocumentStyles", package: "Swift-Style-Engine"),
     ]),
     .target(name: "SwiftUIMDEditorCore", dependencies: ["SwiftUIMDCore"]),
     .testTarget(name: "SwiftUIMDEditorCoreTests", dependencies: ["SwiftUIMDEditorCore", "SwiftUIMDCore"]),
@@ -106,11 +106,11 @@ var targets: [Target] = [
     ]),
     .target(name: "SwiftUIMDDocumentStyles", dependencies: [
         "SwiftUIMDCore",
-        .product(name: "DocumentStyles", package: "Swift-Styles"),
+        .product(name: "DocumentStyles", package: "Swift-Style-Engine"),
     ]),
     .testTarget(name: "SwiftUIMDDocumentStylesTests", dependencies: [
         "SwiftUIMDDocumentStyles", "SwiftUIMDCore",
-        .product(name: "DocumentStyles", package: "Swift-Styles"),
+        .product(name: "DocumentStyles", package: "Swift-Style-Engine"),
     ]),
 
     // MARK: Engine
@@ -123,7 +123,7 @@ var targets: [Target] = [
         "MarkdownArtifacts", "MarkdownSemantics", "SwiftMD", "SwiftMDHTML", "SwiftMDText", "SwiftMDEPUB", "SwiftMDTypst", "SwiftMDDOCX",
         "SwiftMDODT",
         // The theme of HTML and EPUB pages; Foundation only.
-        .product(name: "DocumentStyles", package: "Swift-Styles"),
+        .product(name: "DocumentStyles", package: "Swift-Style-Engine"),
     ]),
     // Interactive path: streaming, revisions, edits, lazy block plans.
     .target(name: "MarkdownSession", dependencies: ["MarkdownSemantics", "SwiftUIMDCore"]),
@@ -144,7 +144,7 @@ var targets: [Target] = [
     // The style of a theme's diagrams, for the native views and for exported documents.
     .target(name: "MarkdownDiagramStyle", dependencies: [
         "SwiftUIMDCore", "SwiftUIMDDocumentStyles",
-        .product(name: "DocumentStyles", package: "Swift-Styles"),
+        .product(name: "DocumentStyles", package: "Swift-Style-Engine"),
         .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
     ]),
     // Real diagram provider: an injected Diagram Engine runtime; reports missing backends.
@@ -176,7 +176,7 @@ var targets: [Target] = [
         "MarkdownEngineHighlight", "MarkdownEnginePDF", "MarkdownSessionEditing", "SwiftUIMDEditorCore",
         "MarkdownCommandLine", "MarkdownCLI",
         "SwiftMD", "SwiftUIMDCore", "SwiftUIMDDocumentStyles", "SwiftMDTestSupport", gfm,
-        .product(name: "DocumentStyles", package: "Swift-Styles"),
+        .product(name: "DocumentStyles", package: "Swift-Style-Engine"),
         .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
         .product(name: "DiagramRuntime", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
         .product(name: "SwiftMathML", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
@@ -199,7 +199,7 @@ targets += [
     // SwiftUI-MD PR 61: diagrams take on the document style (DiagramDocumentStyle).
     .target(name: "SwiftUIMDDiagrams", dependencies: [
         "SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDDocumentStyles", "MarkdownDiagramStyle",
-        .product(name: "DocumentStyles", package: "Swift-Styles"),
+        .product(name: "DocumentStyles", package: "Swift-Style-Engine"),
         .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
         .product(name: "DiagramEngines", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
     ]),
@@ -214,7 +214,7 @@ targets += [
     .testTarget(name: "SwiftUIMDDiagramsTests", dependencies: [
         "SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDDiagrams", "SwiftUIMDDocumentStyles",
         "MarkdownArtifacts", "MarkdownEngineDiagrams", "MarkdownSemantics",
-        .product(name: "DocumentStyles", package: "Swift-Styles"),
+        .product(name: "DocumentStyles", package: "Swift-Style-Engine"),
         .product(name: "Diagrams", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
         .product(name: "DiagramRuntime", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),
         .product(name: "DiagramEngines", package: "Swift-Diagram-Engine", condition: .when(traits: ["Diagrams"])),

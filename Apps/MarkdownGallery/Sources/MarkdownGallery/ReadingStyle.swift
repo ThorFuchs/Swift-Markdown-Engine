@@ -8,7 +8,7 @@ import SwiftUIMDDocumentStyles
 import SwiftUIMDHighlight
 import SwiftUIMDMath
 
-/// A theme of Swift-Styles with everything that `MarkdownView` needs to draw in it.
+/// A theme of Swift-Style-Engine with everything that `MarkdownView` needs to draw in it.
 @MainActor
 struct ReadingStyle: Identifiable {
     let name: String
