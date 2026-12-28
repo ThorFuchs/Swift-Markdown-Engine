@@ -121,5 +121,59 @@ final class MermaidDouble: DiagramEngine {
         }
         #expect(reason.contains("graphviz"), "\(reason)")
     }
+
+    /// A diagram document is a diagram like any other: the engine gets the JSON exactly as it stands in the block, and
+    /// a mistake in it keeps the source.
+    @Test func diagramDocumentsReachTheEngineUnchanged() async throws {
+        let json = "{\n  \"version\": 1,\n\n  \"rows\": [2.10]\n}\n"
+        let source = try SourceText("```diagram\n\(json)```\n")
+        let snapshot = try DocumentSnapshot.read(source, revision: DocumentRevision(1), profile: .viewMarkdownV1)
+        #expect(snapshot.occurrences.map(\.kind) == [.diagram(language: "diagram")])
+
+        let drawn = try await Compiler.build(
+            CompilationRequest(source: source, providers: [await documents(refusing: false)], policy: .strict))
+        let html = String(decoding: try drawn.write(.html).files[0].data, as: UTF8.self)
+        #expect(html.contains("<figure class=\"diagram\">"))
+        let artwork = try #require(drawn.result(for: drawn.snapshot.occurrences[0].id)).get()
+        #expect(String(decoding: artwork.data, as: UTF8.self).contains("<desc>\(json.utf8.count)</desc>"))
+
+        let refused = try await Compiler.build(
+            CompilationRequest(source: source, providers: [await documents(refusing: true)], policy: .preview))
+        guard case .failure(.representation(let reason))? = refused.result(for: refused.snapshot.occurrences[0].id) else {
+            Issue.record("expected the engine's own message")
+            return
+        }
+        #expect(reason.contains("source.columns.region.order"))
+        #expect(!refused.blockingProblems.isEmpty)
+        #expect(String(decoding: try refused.write(.html).files[0].data, as: UTF8.self).contains("2.10"))
+    }
+
+    @MainActor
+    private func documents(refusing: Bool) throws -> DiagramRuntimeProvider {
+        let descriptor = DocumentDouble.descriptor
+        return DiagramRuntimeProvider(
+            runtime: DiagramRuntime(registry: try DiagramRegistry([.init(descriptor: descriptor) { DocumentDouble(refusing: refusing) }])),
+            isTestDouble: true)
+    }
+}
+
+/// Swift-Diagram-Engine's language for diagram documents, as a test double.
+@MainActor
+final class DocumentDouble: DiagramEngine {
+    static let descriptor = DiagramEngineDescriptor(
+        language: DiagramLanguage(id: "diagram")!, displayName: "Diagram document (test double)", engineVersion: "test-double-1",
+        upstreamVersion: "0", package: "MarkdownEngineTests", fenceNames: ["diagram"], fileExtensions: ["diagram.json"],
+        sourceFormat: .json, maximumSourceLength: 10_000)
+    let refusing: Bool
+
+    init(refusing: Bool) { self.refusing = refusing }
+
+    func render(_ request: DiagramRequest) async throws -> DiagramArtwork {
+        if refusing { throw DiagramError.parse("source.columns.region.order: This is not declared.") }
+        let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><desc>\(request.source.utf8.count)</desc></svg>"
+        return DiagramArtwork(
+            language: request.language, pdf: Data("%PDF".utf8), svg: svg, width: 120, height: 30,
+            engineVersion: Self.descriptor.engineVersion)
+    }
 }
 #endif
