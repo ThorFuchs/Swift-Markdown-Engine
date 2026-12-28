@@ -63,7 +63,7 @@ private struct Sidebar: View {
         .searchable(text: $model.search, placement: .sidebar, prompt: "Bold, table, [^1]")
         .searchFocused($isSearching)
         .onSubmit(of: .search) { if let first = results.first { model.page = .entry(first.id) } }
-        .focusedSceneValue(\.searchIsActive, $isSearching)
+        .focusedSceneValue(\.searchIsActive, Binding { isSearching } set: { isSearching = $0 })
         .navigationTitle("Markdown")
     }
 
