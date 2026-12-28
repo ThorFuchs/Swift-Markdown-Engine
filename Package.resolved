@@ -1,5 +1,5 @@
 {
-  "originHash" : "9e4bde1e9497b42450d6a21bdc8916800a21a2e99ce051311fb37b621dbcb8b2",
+  "originHash" : "60f7cffa72cd54100a5b16dc03f9adddcdb98e33fdb384779d1de6f9c1d8d8d3",
   "pins" : [
     {
       "identity" : "swift-antv",
@@ -87,8 +87,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-Diagram-Engine.git",
       "state" : {
-        "revision" : "c50c9ff9e8fdfa13e700c1222c316ee5d8507099",
-        "version" : "0.14.0"
+        "revision" : "58c3e6738cb53ae48c4d9dc63af967297bd3ce15",
+        "version" : "0.15.0"
       }
     },
     {
@@ -96,8 +96,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-DiagramKit.git",
       "state" : {
-        "revision" : "13fdb312d451bb8e9ddfc68ff1c030932e95291b",
-        "version" : "0.3.5"
+        "revision" : "236d735af09c04f6c3f3dda4c89818d6792c7698",
+        "version" : "0.3.6"
       }
     },
     {
@@ -186,8 +186,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-Mermaid.git",
       "state" : {
-        "revision" : "5e592447610c5592eec103c5111167c99963935f",
-        "version" : "0.5.0"
+        "revision" : "cdeca0872fd2bf60f0c6d134f9b45b316f8cba28",
+        "version" : "0.5.1"
       }
     },
     {
@@ -218,12 +218,21 @@
       }
     },
     {
+      "identity" : "swift-style-engine",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ThorFuchs/Swift-Style-Engine.git",
+      "state" : {
+        "revision" : "49967e698cadbf3d1be296498ec7e251eeb5e4ae",
+        "version" : "2.0.0"
+      }
+    },
+    {
       "identity" : "swift-styles",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-Styles.git",
       "state" : {
-        "revision" : "e965b0e6190a7d2b52fe2ada0abbd67d76d2ff46",
-        "version" : "1.2.0"
+        "revision" : "021b453e00b42b94578f4c1a1ae65f63e9cf6b8b",
+        "version" : "1.3.0"
       }
     },
     {
@@ -231,8 +240,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ThorFuchs/Swift-Temporal-Graphics.git",
       "state" : {
-        "revision" : "f7498c25ea516320118b43a5aff7e8331628aaa0",
-        "version" : "0.6.1"
+        "revision" : "15e152492b48933dd795cf98de7fb97c48ac2e8e",
+        "version" : "0.6.2"
       }
     },
     {

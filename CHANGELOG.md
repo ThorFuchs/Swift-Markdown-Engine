@@ -17,8 +17,11 @@ The fourth candidate for 1.0. It brings `mdc` and the resolved versions up to th
 ### Changed
 
 - Swift-Math-Engine is required from 1.4.0.
-- The package resolves Swift-Math-Engine 1.4.1, Swift-Diagram-Engine 0.14.0, Swift-Styles 1.2.0, Swift-JSON 2.2.0 and
-  Swift-Liquid 4.2.1. The finished programs are built from these versions.
+- The package resolves Swift-Math-Engine 1.4.1, Swift-Diagram-Engine 0.15.0, Swift-Style-Engine 2.0.0, Swift-JSON 2.2.0
+  and Swift-Liquid 4.2.1. The finished programs are built from these versions.
+- `DocumentStyles` comes from Swift-Style-Engine 2.0, the new name of Swift-Styles. Imports and output stay the same. If
+  another package still asks for Swift-Styles, that one has to be 1.3.0 or newer. Xcode needs to be 27 or newer while both
+  names are in one project.
 
 ### Fixed
 

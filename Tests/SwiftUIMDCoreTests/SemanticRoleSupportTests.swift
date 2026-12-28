@@ -26,7 +26,7 @@ private typealias Contract = SemanticStyleContract
     #expect(Role.nativeCatalog.count == 38)
     #expect(Set(Role.nativeCatalog).count == 38)
     // Roles DocumentStyles 0.1 has and the native renderer doesn't style.
-    // A newer Swift-Styles may add more; these stay named.
+    // A newer Swift-Style-Engine may add more; these stay named.
     let missing = Set(Role.allCases).subtracting(Role.nativeCatalog)
     #expect(missing.isSuperset(of: [
         .figureCaption, .alertNote, .alertTip, .alertImportant, .alertWarning, .alertCaution,

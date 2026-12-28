@@ -9,7 +9,7 @@ let package = Package(
     platforms: [.macOS(.v15)],
     dependencies: [
         .package(name: "Swift-Markdown-Engine", path: "../.."),
-        .package(url: "https://github.com/ThorFuchs/Swift-Styles.git", "0.5.0"..<"2.0.0"),
+        .package(url: "https://github.com/ThorFuchs/Swift-Style-Engine.git", from: "2.0.0"),
     ],
     targets: [
         .executableTarget(name: "BuildDocument", dependencies: [
@@ -19,7 +19,7 @@ let package = Package(
         ]),
         .executableTarget(name: "ThemedDocument", dependencies: [
             .product(name: "MarkdownCompiler", package: "Swift-Markdown-Engine"),
-            .product(name: "DocumentStyles", package: "Swift-Styles"),
+            .product(name: "DocumentStyles", package: "Swift-Style-Engine"),
         ]),
         .executableTarget(name: "LiveDocument", dependencies: [
             .product(name: "MarkdownSession", package: "Swift-Markdown-Engine"),

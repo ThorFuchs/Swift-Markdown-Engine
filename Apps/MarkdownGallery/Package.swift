@@ -41,8 +41,8 @@ products += [
     .executable(name: "markdown-gallery", targets: ["MarkdownGalleryMac"]),
 ]
 dependencies += [
-    // The reader themes and, since 1.2, PaperAndGlass.
-    .package(url: "https://github.com/ThorFuchs/Swift-Styles.git", from: "1.2.0"),
+    // The reader themes and PaperAndGlass.
+    .package(url: "https://github.com/ThorFuchs/Swift-Style-Engine.git", from: "2.0.0"),
     // The source editor and its Markdown grammar; `codeEditorSizing` is new in 1.13.
     .package(url: "https://github.com/ThorFuchs/Swift-Highlight.git", from: "1.13.0"),
 ]
@@ -57,8 +57,8 @@ targets += [
             .product(name: "SwiftUIMDDiagrams", package: "Swift-Markdown-Engine"),
             .product(name: "SwiftUIMDHighlight", package: "Swift-Markdown-Engine"),
             .product(name: "SwiftUIMDDocumentStyles", package: "Swift-Markdown-Engine"),
-            .product(name: "DocumentStyles", package: "Swift-Styles"),
-            .product(name: "PaperAndGlass", package: "Swift-Styles"),
+            .product(name: "DocumentStyles", package: "Swift-Style-Engine"),
+            .product(name: "PaperAndGlass", package: "Swift-Style-Engine"),
             .product(name: "SwiftHighlight", package: "Swift-Highlight"),
             .product(name: "SwiftHighlightSwiftUI", package: "Swift-Highlight"),
             .product(name: "SwiftHighlightEditor", package: "Swift-Highlight"),
