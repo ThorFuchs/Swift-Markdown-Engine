@@ -10,7 +10,7 @@ Diese Notiz beschreibt, wie der Blockeditor aus SwiftUI-MD auf die interaktive S
 |---|---|---|
 | SwiftUI-MD [PR 60](https://github.com/ThorFuchs/SwiftUI-MD/pull/60) | `265e414` | `SwiftUIMDEditorCore`: Modi, Navigation, Strukturbefehle, Slash-Palette, semantischer Zoom, Mitlesen |
 | Engine [PR 1](https://github.com/ThorFuchs/Swift-Markdown-Engine/pull/1) | `c0356a7` | [`MarkdownSession`](../Sources/MarkdownSession/MarkdownSession.swift), [`BlockIdentity.reconcile`](../Sources/MarkdownSemantics/DocumentSnapshot.swift), [AS-BUILT](AS-BUILT.md) |
-| Atlas [ADR-001](https://github.com/ThorFuchs/Swift-Platform-Atlas/blob/a6cbf4d5a2601de0a4a0b0ae7096675a2650a4db/docs/engines/ADR-001.md#vom-editor-zur%C3%BCck-zur-quelle) | `a6cbf4d` | „Vom Editor zurück zur Quelle“: Host hält Datei, Cursor, Fokus und Undo. Ein Edit benennt Basisrevision und Bytebereich. Die Engine liefert betroffene Blöcke, Quellen und Diagnosen. |
+| Atlas ADR-001 | `a6cbf4d` | „Vom Editor zurück zur Quelle“: Host hält Datei, Cursor, Fokus und Undo. Ein Edit benennt Basisrevision und Bytebereich. Die Engine liefert betroffene Blöcke, Quellen und Diagnosen. |
 
 ## Verantwortung
 
