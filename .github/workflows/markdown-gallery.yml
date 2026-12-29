@@ -10,8 +10,6 @@ on:
     branches: [main]
     paths:
       - 'Apps/MarkdownGallery/**'
-      - 'Sources/**'
-      - 'Package.swift'
       - '.github/workflows/markdown-gallery.yml'
   workflow_dispatch:
 permissions:
@@ -52,26 +50,12 @@ jobs:
         env:
           GALLERY_PICTURES: ${{ runner.temp }}/pictures
         run: swift test --no-parallel
-      # Temporary: which part of the page brings the window down.
-      - name: Crash report
-        if: failure()
-        run: |
-          python3 Scripts/crash.py || ls -la ~/Library/Logs/DiagnosticReports
-          log show --last 6m --style compact --predicate 'process CONTAINS "swiftpm-testing" AND (messageType == error OR messageType == fault)' | cut -c1-900 | tail -40
-      - name: Variants
-        if: failure()
-        run: |
-          view=Sources/MarkdownGallery/Views/EntryView.swift; editor=Sources/MarkdownGallery/Views/SourceEditor.swift
-          try() { echo "::group::$1"; if swift test --no-parallel --filter theWindow 2>&1 | grep -vE '^\[|Downloading|Fetch' | tail -25; then :; fi; echo "::endgroup::"; git checkout -q Sources; }
-          sed -i '' 's/\.codeEditorSizing(\.fitsContent)/.frame(height: 160)/' $view; try "editor scrolls"
-          sed -i '' 's/codeLineWrapping(true)/codeLineWrapping(false)/' $editor; try "no wrapping"
-          sed -i '' 's/ResultView(source: source.wrappedValue, style: model.style, scroll: scroll)/Text(source.wrappedValue)/' $view; try "no result"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
           name: markdown-gallery-pictures
           path: ${{ runner.temp }}/pictures
-          retention-days: 14
+          retention-days: 3
       - name: Build the app for Mac
         run: >-
           xcodebuild build -project App/MarkdownGallery.xcodeproj -scheme "Markdown Gallery"

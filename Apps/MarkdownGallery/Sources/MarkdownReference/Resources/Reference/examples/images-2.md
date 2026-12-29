@@ -1,1 +1,1 @@
-![Three ways to score a loaf](images/loaves.png "Loaves")
+![Three loaves](images/loaves.png "Loaves")
