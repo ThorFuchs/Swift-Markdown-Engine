@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc.5
+
+The fifth candidate for 1.0. It reads front matter with Swift-YAML and corrects diagrams in EPUB, code in dark PDF
+documents and formulas in footnotes.
 
 ### Added
 
@@ -18,6 +21,8 @@
 - Text between two `---` lines is no longer taken for front matter when a paragraph follows a blank line in it.
 - `FrontMatter.detect(parserText:)` only finds the block and no longer returns fields.
 - Reading a source with front matter in a cancelled task throws `SnapshotError.cancelled`.
+- The package resolves Swift-Math-Engine 1.4.2, Swift-Chart-Graphics 0.10.0 and Swift-Composition-Graphics 0.12.0. The
+  finished programs are built from these versions. Swift-Styles, the old name of Swift-Style-Engine, is no longer needed.
 
 ### Fixed
 
@@ -27,6 +32,8 @@
   so on a dark background words are plain now unless the theme has colors for them.
 - In Typst and PDF documents a formula in a footnote sees the macros defined before the footnote's text, as in the other
   formats. It saw only those defined before the reference, and was written as TeX if one was missing.
+- An arrow with a label, such as in `\ce{A ->[k] B}`, stands on the line in Word, with its label above. Comes from
+  Swift-Math-Engine 1.4.2.
 
 ## 1.0.0-rc.4
 
