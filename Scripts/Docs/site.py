@@ -637,6 +637,10 @@ class Site:
                   'gallery_documents': self.gallery_documents}
         return makers[key]() if key in makers else None
 
+    @property
+    def candidate(self):
+        return self.args.mode == 'release' and '-' in self.version
+
     def base_values(self):
         a = self.args
         line = f'from: "{self.version}"' if a.mode == 'release' else f'revision: "{a.sha}"'
@@ -650,7 +654,7 @@ class Site:
             'release_url': esc(a.release_url or f'{self.repo_url}/tree/{a.sha}'),
             'release_date': esc(format_date(a.release_date)) if a.release_date else '',
             'build_date': format_date(a.build_time), 'site_root': self.prefix,
-            'preview_note': ' (preview of an unreleased revision)' if a.mode == 'preview' else '',
+            'preview_note': ' (preview of an unreleased revision)' if a.mode == 'preview' else ' (release candidate)' if self.candidate else '',
             'package_line': esc(f'.package(url: "{self.repo_url}.git", {line})'),
         }
 
@@ -698,9 +702,12 @@ class Site:
 </header>'''
 
     def preview_banner(self):
+        v = self.values
+        if self.candidate:
+            return (f'<aside class="preview-banner candidate" aria-label="Release candidate">\n  <div class="wrap"><strong>Release candidate.</strong> This site documents '
+                    f'<a href="{v["release_url"]}">{v["version"]}</a>. Details can still change before {v["version"].split("-")[0]}.</div>\n</aside>')
         if self.args.mode != 'preview':
             return ''
-        v = self.values
         return (f'<aside class="preview-banner" aria-label="Preview">\n  <div class="wrap"><strong>Preview.</strong> This site documents revision '
                 f'<a href="{v["source_tree"]}"><code>{v["sha_short"]}</code></a>, which is not a published release.</div>\n</aside>')
 

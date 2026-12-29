@@ -4,21 +4,21 @@
     python3 Scripts/Docs/resolve-release.py            in GitHub Actions: decide
     python3 Scripts/Docs/resolve-release.py --recheck TAG SHA
                                                        before deploying: is TAG at SHA
-                                                       still the current stable release?
+                                                       still the documented release?
 
-Only the current stable release is ever published:
+Only one release is ever published, the documented release:
 
   pull_request       preview of the pull request's head commit; never published.
-  release            only a published, non-draft, non-prerelease release whose tag
-                     is a stable version (1.2.3) and is the highest stable release.
-                     An older tag, a prerelease or a draft builds nothing.
-  workflow_dispatch  only from the default branch: rebuilds the current stable
-                     release (for the first setup, or to restore the live site).
+  release            only if the published release is the documented release.
+                     Any other tag or a draft builds nothing.
+  workflow_dispatch  only from the default branch: rebuilds the documented release
+                     (for the first setup, or to restore the live site).
                      Any other ref fails.
 
-The current stable release is the highest semantic version among the
-repository's published, non-draft, non-prerelease releases. Its commit is the
-one its tag points to now (annotated tags are followed).
+The documented release is the highest stable version from 1.0.0 on. Older ones lack
+what the examples use. Until 1.0.0 is out it is the newest release candidate
+(1.0.0-rc.5), and the pages say so. Drafts never count. The commit is the one the tag
+points to now (annotated tags are followed).
 
 Outputs (GITHUB_OUTPUT): build, deploy, mode, ref, sha, tag, release_url,
 release_date and reason. Uses GITHUB_TOKEN, GITHUB_REPOSITORY,
@@ -34,6 +34,9 @@ import urllib.parse
 import urllib.request
 
 STABLE = re.compile(r'^v?(\d+)\.(\d+)\.(\d+)$')
+CANDIDATE = re.compile(r'^v?(\d+)\.(\d+)\.(\d+)-rc\.(\d+)$')
+# The first version that the examples of the site can be built with.
+FIRST = (1, 0, 0)
 
 
 class Rejected(Exception):
@@ -44,17 +47,19 @@ class Rejected(Exception):
         self.fatal = fatal
 
 
-def stable_version(tag):
-    found = STABLE.match(tag or '')
+def version_in(pattern, tag):
+    found = pattern.match(tag or '')
     return tuple(int(x) for x in found.groups()) if found else None
 
 
-def latest_stable(releases):
-    candidates = [r for r in releases
-                  if not r.get('draft') and not r.get('prerelease') and stable_version(r.get('tag_name'))]
-    if not candidates:
-        return None
-    return max(candidates, key=lambda r: stable_version(r['tag_name']))
+def documented_release(releases):
+    """The highest stable release from FIRST on, or else the newest candidate from there on."""
+    for pattern, prerelease in ((STABLE, False), (CANDIDATE, True)):
+        found = [(version, r) for r in releases if not r.get('draft') and bool(r.get('prerelease')) == prerelease
+                 for version in [version_in(pattern, r.get('tag_name'))] if version and version[:3] >= FIRST]
+        if found:
+            return max(found, key=lambda pair: pair[0])[1]
+    return None
 
 
 def release_plan(release, sha):
@@ -79,33 +84,29 @@ def decide(event_name, event, ref, default_branch, releases, tag_sha):
             raise Rejected(f'release {tag} was {event.get("action")}, not published')
         if release.get('draft'):
             raise Rejected(f'release {tag} is a draft')
-        if release.get('prerelease'):
-            raise Rejected(f'release {tag} is a prerelease')
-        if not stable_version(tag):
-            raise Rejected(f'tag {tag} is not a stable version')
-        current = latest_stable(releases)
+        current = documented_release(releases)
         if not current or current['tag_name'] != tag:
             newest = current['tag_name'] if current else 'none'
-            raise Rejected(f'release {tag} is not the newest stable release ({newest})')
+            raise Rejected(f'release {tag} is not the documented release ({newest})')
         plan = release_plan(current, tag_sha(tag))
-        plan['reason'] = f'published stable release {tag}'
+        plan['reason'] = f'published release {tag}'
         return plan
     if event_name == 'workflow_dispatch':
         if ref != f'refs/heads/{default_branch}':
             raise Rejected(f'a manual rebuild runs only from {default_branch}, not {ref}', fatal=True)
-        current = latest_stable(releases)
+        current = documented_release(releases)
         if not current:
-            raise Rejected('there is no stable release to publish', fatal=True)
+            raise Rejected('there is no release to publish', fatal=True)
         plan = release_plan(current, tag_sha(current['tag_name']))
-        plan['reason'] = f'manual rebuild of the current stable release {current["tag_name"]}'
+        plan['reason'] = f'manual rebuild of the documented release {current["tag_name"]}'
         return plan
     raise Rejected(f'event {event_name} does not build the site', fatal=True)
 
 
 def recheck(tag, sha, releases, tag_sha):
-    current = latest_stable(releases)
+    current = documented_release(releases)
     if not current or current['tag_name'] != tag:
-        raise Rejected(f'{tag} is no longer the newest stable release '
+        raise Rejected(f'{tag} is no longer the documented release '
                        f'({current["tag_name"] if current else "none"}); not publishing a stale build', fatal=True)
     now = tag_sha(tag)
     if now != sha:
@@ -159,7 +160,7 @@ def main(argv):
         except Rejected as rejected:
             print(f'::error::{rejected}')
             return 1
-        print(f'{argv[1]} at {argv[2]} is still the current stable release')
+        print(f'{argv[1]} at {argv[2]} is still the documented release')
         return 0
     event_name = os.environ['GITHUB_EVENT_NAME']
     event = json.load(open(os.environ['GITHUB_EVENT_PATH']))
