@@ -3,7 +3,8 @@
 One static site: a start page, a page for each format, a syntax guide, the themes, a gallery
 of whole documents and the DocC documentation of every product. Its address is
 `https://thorfuchs.github.io/Swift-Markdown-Engine/`. It publishes only **the newest stable
-release**, built from that release's tag. Pull requests get a checked preview, marked as
+release**, built from that release's tag. Until 1.0.0 is out it shows the newest candidate of it, and
+every page says so. 0.5.1 and older can't be shown, because the examples use newer API. Pull requests get a checked preview, marked as
 such, which is never published.
 
 | Path below `/Swift-Markdown-Engine/` | Content | Comes from |
@@ -12,7 +13,7 @@ such, which is never published.
 | `files/<document>/<mode>/` | every format of the example documents | written by the documented commit |
 | `wall/<theme>/<mode>/` | one document in every theme | written by the documented commit |
 | `pictures/` | photographs of those files | Chrome, Poppler and LibreOffice |
-| `fonts/` | the free fonts that the files name, with their licences | Swift-Styles and Swift-Fonts |
+| `fonts/` | the free fonts that the files name, with their licences | Swift-Style-Engine and Swift-Fonts |
 | `<Module>/documentation/…/` | DocC of each product | catalogues and symbol graphs of the documented commit |
 | `build-info.json` | version, commits, routes, dependencies | the build |
 
@@ -101,26 +102,25 @@ checked in a browser by hand.
 | Event | Builds | Publishes |
 | --- | --- | --- |
 | Pull request to `main` that touches sources, site files or these scripts | the head commit | no; keeps preview and inputs for 14 days |
-| `release.yml` created a release | the newest stable release | yes |
-| Release published by hand: stable and the highest version | the tag's commit | yes |
+| `release.yml` created a stable release, or a candidate of 1.0.0 | the documented release | yes |
+| Release published by hand, if it is the documented release | the tag's commit | yes |
 | Any other release | nothing, with a notice | no |
-| Run workflow, from `main` | the newest stable release | yes; fails if there is none |
+| Run workflow, from `main` | the documented release | yes; fails if there is none |
 
 Only the deploy job may write Pages, and it never runs for a pull request. Just before
-publishing it asks again for the newest stable release and refuses if that changed. Afterwards
+publishing it asks again for the documented release and refuses if that changed. Afterwards
 it reads the live site until it serves the new commit.
 
 ## Turning on GitHub Pages (once, by the owner)
 
 1. **Settings → Pages → Source: GitHub Actions.**
-2. Publish a release whose tag contains `Docs/Site`, `Scripts/Docs` and the catalogues; 0.5.0
-   and older do not.
+2. **Actions → Documentation site → Run workflow** on `main`.
 3. **Settings → Environments → `github-pages`:** keep `main` as deployment branch. Add the tag
    rule `*.*.*` only if you publish releases by hand.
 4. Open the site, then add its address to the README and the repository's website field.
 
 If something went wrong, the live site keeps its last good version. **Actions → Documentation
-site → Run workflow** on `main` rebuilds the newest stable release.
+site → Run workflow** on `main` rebuilds the documented release.
 
 ## Origin
 

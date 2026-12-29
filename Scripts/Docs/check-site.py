@@ -241,6 +241,9 @@ class Checker:
                 self.fail('version', f'{page}: a preview lacks its preview banner')
             if self.info.get('mode') == 'release' and 'class="preview-banner"' in text:
                 self.fail('version', f'{page}: a release shows the preview banner')
+            candidate = self.info.get('mode') == 'release' and '-' in (version or '')
+            if candidate != ('class="preview-banner candidate"' in text):
+                self.fail('version', f'{page}: the note about a release candidate is ' + ('missing' if candidate else 'wrong here'))
             if page == 'index.html':
                 line = f'from: "{version}")' if self.info.get('mode') == 'release' else f'revision: "{commit}")'
                 if line not in text.replace('&quot;', '"'):

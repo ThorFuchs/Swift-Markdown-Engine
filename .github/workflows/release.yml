@@ -6,7 +6,7 @@
 # becomes a prerelease: SwiftPM picks it only for a requirement that names a prerelease itself.
 #
 # A release that a workflow creates starts no other workflow, so the last step starts
-# docs-site.yml, which publishes the documentation of the newest stable release.
+# docs-site.yml, which publishes the documentation of the newest release.
 name: Release
 
 on:
@@ -57,10 +57,10 @@ jobs:
           kind=()
           if [[ "$version" == *-rc.* ]]; then kind=(--prerelease); fi
           gh release create "$version" --target "$GITHUB_SHA" --title "$version" --notes-file "$RUNNER_TEMP/notes.md" "${kind[@]}"
-          # The site shows the newest stable release, so a candidate leaves it alone.
-          [[ "$version" == *-* ]] || echo "stable=true" >> "$GITHUB_OUTPUT"
+          # Until 1.0.0 is out the site shows its newest candidate. Later candidates leave it alone.
+          if [[ "$version" != *-* || "$version" == 1.0.0-rc.* ]]; then echo "documented=true" >> "$GITHUB_OUTPUT"; fi
       - name: Build and publish the documentation site
-        if: steps.release.outputs.stable == 'true'
+        if: steps.release.outputs.documented == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run docs-site.yml --repo "$GITHUB_REPOSITORY" --ref main

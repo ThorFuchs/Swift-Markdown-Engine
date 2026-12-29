@@ -6,16 +6,16 @@ name: Documentation site
 #   pull_request        builds and checks a preview of the pull request's head and
 #                       keeps it as a run artifact. It has no deployment rights.
 #   release published   builds the release tag's commit and publishes it, but only
-#                       for the newest stable release: an older tag, a prerelease
-#                       or a draft builds nothing.
+#                       for the documented release: the newest stable one, or
+#                       until 1.0.0 its newest candidate. Others build nothing.
 #   workflow_dispatch   from the default branch only: rebuilds and publishes the
-#                       current stable release. release.yml starts it after a release,
+#                       documented release. release.yml starts it after a release,
 #                       because a release that a workflow creates starts no other.
 #
 # The scripts come from this workflow's own commit ("tooling"), the documented package
 # from the selected commit ("source"), in separate checkouts. Building needs only read
 # access; the deploy job alone may write Pages, rechecks just before publishing that its
-# build is still the current stable release, and publishes what the same run checked.
+# build is still the documented release, and publishes what the same run checked.
 #
 # Adapted from .github/workflows/docs-site.yml of Swift Diagram Engine and Swift Math
 # Engine (Apache-2.0).
@@ -249,7 +249,7 @@ jobs:
         with:
           sparse-checkout: Scripts/Docs
           persist-credentials: false
-      - name: Still the current stable release
+      - name: Still the documented release
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 Scripts/Docs/resolve-release.py --recheck "$TAG" "$SHA"

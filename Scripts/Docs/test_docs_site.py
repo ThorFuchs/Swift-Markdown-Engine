@@ -101,17 +101,17 @@ class ReleaseDecisions(unittest.TestCase):
         self.assertEqual((plan['deploy'], plan['mode'], plan['tag'], plan['sha']), (True, 'release', '1.0.1', 'a' * 40))
 
     def test_older_tag_is_not_published(self):
-        with self.assertRaisesRegex(resolve.Rejected, 'not the newest stable release'):
+        with self.assertRaisesRegex(resolve.Rejected, 'not the documented release'):
             self.decide('release', published('1.0.0'))
 
     def test_prerelease_and_draft_are_not_published(self):
-        with self.assertRaisesRegex(resolve.Rejected, 'prerelease'):
+        with self.assertRaisesRegex(resolve.Rejected, 'not the documented release'):
             self.decide('release', published('1.1.0-rc.1', prerelease=True))
         with self.assertRaisesRegex(resolve.Rejected, 'draft'):
             self.decide('release', published('2.0.0', draft=True))
 
     def test_prerelease_version_without_flag_is_not_published(self):
-        with self.assertRaisesRegex(resolve.Rejected, 'not a stable version'):
+        with self.assertRaisesRegex(resolve.Rejected, 'not the documented release'):
             self.decide('release', published('1.1.0-rc.1'))
 
     def test_edited_release_is_not_published(self):
@@ -135,8 +135,21 @@ class ReleaseDecisions(unittest.TestCase):
             self.assertTrue(context.exception.fatal)
 
     def test_manual_rebuild_without_stable_release_fails(self):
-        with self.assertRaisesRegex(resolve.Rejected, 'no stable release'):
-            self.decide('workflow_dispatch', {}, ref='refs/heads/main', releases=[release('1.0.0-rc.1', prerelease=True)])
+        with self.assertRaisesRegex(resolve.Rejected, 'no release'):
+            self.decide('workflow_dispatch', {}, ref='refs/heads/main', releases=[release('0.5.1'), release('0.6.0-rc.1', prerelease=True)])
+
+    def test_newest_candidate_is_documented_until_the_first_stable_release(self):
+        candidates = [release('0.5.1'), release('1.0.0-rc.9', prerelease=True), release('1.0.0-rc.10', prerelease=True),
+                      release('1.0.0-rc.11', draft=True, prerelease=True)]
+        self.assertEqual(resolve.documented_release(candidates)['tag_name'], '1.0.0-rc.10')
+        plan = resolve.decide('release', published('1.0.0-rc.10', prerelease=True), 'x', 'main', candidates, lambda tag: 'd' * 40)
+        self.assertEqual((plan['deploy'], plan['mode'], plan['tag']), (True, 'release', '1.0.0-rc.10'))
+        with self.assertRaisesRegex(resolve.Rejected, 'not the documented release'):
+            self.decide('release', published('0.5.1'), releases=candidates)
+        stable = candidates + [release('1.0.0'), release('1.1.0-rc.1', prerelease=True)]
+        self.assertEqual(resolve.documented_release(stable)['tag_name'], '1.0.0')
+        with self.assertRaisesRegex(resolve.Rejected, 'no longer the documented release'):
+            resolve.recheck('1.0.0-rc.10', 'd' * 40, stable, lambda tag: 'd' * 40)
 
     def test_pull_request_is_a_preview(self):
         event = {'pull_request': {'number': 7, 'head': {'sha': 'd' * 40}}}
@@ -145,11 +158,11 @@ class ReleaseDecisions(unittest.TestCase):
 
     def test_highest_version_wins_over_list_order(self):
         newer = [release('1.0.10'), release('1.0.9'), release('1.0.2')]
-        self.assertEqual(resolve.latest_stable(newer)['tag_name'], '1.0.10')
+        self.assertEqual(resolve.documented_release(newer)['tag_name'], '1.0.10')
 
     def test_recheck_refuses_stale_builds(self):
         resolve.recheck('1.0.1', 'a' * 40, RELEASES, SHAS.__getitem__)
-        with self.assertRaisesRegex(resolve.Rejected, 'no longer the newest'):
+        with self.assertRaisesRegex(resolve.Rejected, 'no longer the documented release'):
             resolve.recheck('1.0.1', 'a' * 40, RELEASES + [release('1.1.0')], SHAS.__getitem__)
         with self.assertRaisesRegex(resolve.Rejected, 'moved'):
             resolve.recheck('1.0.1', 'e' * 40, RELEASES, SHAS.__getitem__)
@@ -292,6 +305,15 @@ class Checks(unittest.TestCase):
 
     def test_clean_site_passes(self):
         self.assertEqual(self.run_check('--expect-version', '1.0.0', '--expect-modules', 'M'), 0, self.output)
+
+    def test_candidate_must_be_marked(self):
+        self.info.update(tag='1.0.0-rc.1', version='1.0.0-rc.1')
+        self.write_info()
+        self.assertFails('the note about a release candidate is missing')
+
+    def test_stable_release_must_not_be_marked_as_candidate(self):
+        self.put('index.html', self.files['index.html'] + '<aside class="preview-banner candidate"></aside>')
+        self.assertFails('the note about a release candidate is wrong here')
 
     def test_missing_asset_fails(self):
         os.remove(os.path.join(self.site, 'pic.svg'))
