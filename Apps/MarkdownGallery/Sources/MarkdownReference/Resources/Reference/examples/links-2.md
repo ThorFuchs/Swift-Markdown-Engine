@@ -1,1 +1,1 @@
-[CommonMark](https://commonmark.org "Start page")
+[CommonMark](https://commonmark.org "Homepage")
