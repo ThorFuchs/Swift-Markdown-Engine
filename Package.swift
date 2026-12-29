@@ -107,6 +107,7 @@ var targets: [Target] = [
         "SwiftUIMDCore",
         .product(name: "SwiftHighlight", package: "Swift-Highlight", condition: .when(traits: ["Highlighting"])),
     ]),
+    .testTarget(name: "SwiftUIMDHighlightTests", dependencies: ["SwiftUIMDHighlight", "SwiftUIMDCore"]),
     .target(name: "SwiftUIMDDocumentStyles", dependencies: [
         "SwiftUIMDCore",
         .product(name: "DocumentStyles", package: "Swift-Style-Engine"),
@@ -213,6 +214,7 @@ targets += [
         .product(name: "SwiftMathNative", package: "Swift-Math-Engine", condition: .when(traits: ["Math"])),
     ]),
     .testTarget(name: "SwiftUIMDMathTests", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDMath"]),
+    .testTarget(name: "SwiftUIMDHighlightNativeTests", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDHighlight"]),
     .executableTarget(name: "SwiftUIMDSpecimen", dependencies: ["SwiftUIMD", "SwiftUIMDCore"]),
     .target(name: "SwiftUIMDEditor", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDEditorCore"]),
     .testTarget(name: "SwiftUIMDTests", dependencies: ["SwiftUIMD", "SwiftUIMDCore", "SwiftUIMDEditor"]),
