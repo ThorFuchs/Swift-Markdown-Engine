@@ -74,7 +74,7 @@ img { max-width: 100%; height: auto; }
   .js .site-nav a { padding: 12px; }
 }
 .preview-banner { background: var(--warn-bg); color: var(--warn-ink); font-size: 15px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.preview-banner a { color: inherit; }
+.preview-banner a { color: inherit; white-space: nowrap; }
 
 /* Hero */
 .hero { padding: 64px 0 56px; background: linear-gradient(160deg, var(--wash) 40%, var(--accent-soft)); }
