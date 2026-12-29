@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import SwiftHighlight
+import SwiftHighlightApple
 import SwiftHighlightEditor
 import SwiftHighlightSwiftUI
 import SwiftUI
