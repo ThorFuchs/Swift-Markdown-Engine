@@ -1,1 +1,1 @@
-A word in *italic*, one in **bold** and one in ***both***.
+One word *italic*, one **bold**, one ***both***.

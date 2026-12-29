@@ -136,10 +136,10 @@ private struct ExampleCard: View {
             let layout = isWide
                 ? AnyLayout(HStackLayout(alignment: .top, spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
             layout {
-                SourceEditor(text: source)
-                    .codeEditorSizing(.fitsContent)
+                SourceEditor(text: source, fitsContent: true)
                     .padding(.vertical, Spacing.s)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .background(SourceEditor.background)
                 Divider()
                 ResultView(source: source.wrappedValue, style: model.style, scroll: scroll)
                     .padding(Spacing.l)

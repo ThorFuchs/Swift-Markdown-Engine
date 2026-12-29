@@ -8,8 +8,15 @@
   ] },
   "mark": "bar",
   "encoding": {
-    "x": { "field": "day", "type": "nominal", "sort": null },
-    "y": { "field": "loaves", "type": "quantitative" }
+    "x": {
+      "field": "day",
+      "type": "nominal",
+      "sort": null
+    },
+    "y": {
+      "field": "loaves",
+      "type": "quantitative"
+    }
   }
 }
 ```

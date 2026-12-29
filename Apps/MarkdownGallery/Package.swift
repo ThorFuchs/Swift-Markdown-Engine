@@ -60,6 +60,7 @@ targets += [
             .product(name: "DocumentStyles", package: "Swift-Style-Engine"),
             .product(name: "PaperAndGlass", package: "Swift-Style-Engine"),
             .product(name: "SwiftHighlight", package: "Swift-Highlight"),
+            .product(name: "SwiftHighlightApple", package: "Swift-Highlight"),
             .product(name: "SwiftHighlightSwiftUI", package: "Swift-Highlight"),
             .product(name: "SwiftHighlightEditor", package: "Swift-Highlight"),
         ]),

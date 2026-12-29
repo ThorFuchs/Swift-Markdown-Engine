@@ -107,6 +107,15 @@ private let reference = try! Reference.bundled()
     }
 
     /// The pitfalls name what really happens.
+    /// The editor beside a result shows about 48 characters of a line.
+    @Test func linesFitTheEditor() throws {
+        for example in try Reference.bundled().entries.flatMap(\.examples) {
+            for line in example.source.split(separator: "\n") where !line.contains("$schema") {
+                #expect(line.count <= 48, "\(example.id): \(line)")
+            }
+        }
+    }
+
     @Test func pitfallsAreTrue() throws {
         #expect(try kinds(of: "#Heading").contains("heading") == false)
         #expect(try plainText(of: "** bold **").contains("**"))

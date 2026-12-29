@@ -1,1 +1,2 @@
-Read the [CommonMark specification](https://commonmark.org).
+Read the
+[specification](https://commonmark.org).

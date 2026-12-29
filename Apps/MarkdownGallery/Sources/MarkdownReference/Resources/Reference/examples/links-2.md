@@ -1,1 +1,1 @@
-[CommonMark](https://commonmark.org "A strongly defined Markdown")
+[CommonMark](https://commonmark.org "Homepage")
