@@ -67,6 +67,9 @@ versioning.
 
 ## Documentation
 
+**[thorfuchs.github.io/Swift-Markdown-Engine](https://thorfuchs.github.io/Swift-Markdown-Engine/)** shows every format,
+the syntax, the themes, whole example documents and the API reference of every module.
+
 - [Architecture](Docs/Architecture.md)
 - [Finished programs](Docs/CLI-PROGRAMS.md) of `mdc` for macOS and Linux
 - [Three small programs to start from](Examples/QuickStart/Sources)
